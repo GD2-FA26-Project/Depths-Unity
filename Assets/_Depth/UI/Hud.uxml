@@ -1,0 +1,54 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- The dive HUD. Structure only: how it looks is in Hud.uss, the values are filled in by Hud.cs.
+         Elements with a "name" are the ones Hud.cs looks up; don't rename them without changing Hud.cs. -->
+    <Style src="Hud.uss" />
+
+    <ui:VisualElement name="hud" class="hud" picking-mode="Ignore">
+
+        <!-- Top: hull (left), salvage and depth (right) -->
+        <ui:VisualElement class="row row--top" picking-mode="Ignore">
+            <ui:VisualElement class="panel hull-panel">
+                <ui:Label name="hull-label" text="HULL 100%" class="panel-title" />
+                <ui:VisualElement class="bar">
+                    <ui:VisualElement name="hull-fill" class="bar-fill bar-fill--hull" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:VisualElement class="panel">
+                <ui:Label name="salvage-label" text="Salvage: 0" />
+                <ui:Label name="depth-label" text="Depth: 0 m" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Middle: extraction meter, only visible while the claw is latched -->
+        <ui:VisualElement name="extract-panel" class="panel extract-panel">
+            <ui:Label text="EXTRACTING - PULL AWAY!" class="panel-title" />
+            <ui:VisualElement class="bar">
+                <ui:VisualElement name="extract-fill" class="bar-fill bar-fill--extract" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Bottom: weapon slots (left), oxygen (right) -->
+        <ui:VisualElement class="row row--bottom" picking-mode="Ignore">
+            <ui:VisualElement class="slots" picking-mode="Ignore">
+                <ui:VisualElement name="slot-1" class="panel slot">
+                    <ui:Label text="WEAPON SLOT 2" class="panel-title" />
+                    <ui:Label name="slot-1-name" text="-" />
+                </ui:VisualElement>
+                <ui:VisualElement name="slot-0" class="panel slot">
+                    <ui:Label text="WEAPON SLOT 1" class="panel-title" />
+                    <ui:Label name="slot-0-name" text="-" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:VisualElement class="panel oxygen-panel">
+                <ui:Label text="OXYGEN" class="panel-title" />
+                <ui:VisualElement class="oxygen-bar">
+                    <ui:VisualElement name="oxygen-fill" class="oxygen-fill" />
+                </ui:VisualElement>
+                <ui:Label name="oxygen-label" text="100%" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+</ui:UXML>

@@ -1,0 +1,59 @@
+using UnityEngine;
+
+namespace Depths.Enemies
+{
+    /// <summary>
+    /// The definition of one enemy species: how it moves, how far it sees, how hard it is to stun.
+    /// Each species is one asset (e.g. Crab.asset) in _Depth/Data/Enemies.
+    ///
+    /// Create one: right-click in the Project window > Create > Depths > Enemy.
+    /// Use it: drag the asset into the Data field of the Enemy component on that species' prefab.
+    /// </summary>
+    [CreateAssetMenu(fileName = "NewEnemy", menuName = "Depths/Enemy")]
+    public class EnemyData : ScriptableObject
+    {
+        [Tooltip("Name shown to the player (enemy notes in the base).")]
+        public string displayName = "New Enemy";
+
+        [Header("Movement")]
+        [Tooltip("Top speed while chasing, in units per second.")]
+        public float moveSpeed = 2.5f;
+
+        [Tooltip("How quickly it speeds up, slows down and recovers from knockback. Higher = snappier.")]
+        public float acceleration = 6f;
+
+        [Header("Senses")]
+        [Tooltip("Starts chasing when the sub comes this close, in units.")]
+        public float detectionRange = 8f;
+
+        [Tooltip("Gives up the chase when the sub gets this far away, in units. Should be larger than Detection Range.")]
+        public float loseInterestRange = 12f;
+
+        [Header("Attack")]
+        [Tooltip("Hull damage dealt to the sub when this enemy touches it.")]
+        public float contactDamage = 15f;
+
+        [Tooltip("How hard touching it pushes the sub away, in units per second.")]
+        public float contactPush = 6f;
+
+        [Tooltip("Seconds between two contact hits, so staying in contact doesn't drain the hull every frame.")]
+        public float attackCooldown = 1f;
+
+        [Header("Stun")]
+        [Tooltip("How much stun it takes to stun this enemy. Each weapon hit adds its Stun value.")]
+        public float stunThreshold = 100f;
+
+        [Tooltip("How long it stays stunned, in seconds.")]
+        public float stunDuration = 3f;
+
+        [Tooltip("How fast the stun meter drains when it is not being hit, per second.")]
+        public float stunDecayPerSecond = 15f;
+
+        [Header("Extraction")]
+        [Tooltip("How much salvage the claw brings back when this enemy's core is extracted.")]
+        public int salvageAmount = 3;
+
+        [Tooltip("After extraction it flees for this many seconds, then disappears for good.")]
+        public float fleeDuration = 5f;
+    }
+}
