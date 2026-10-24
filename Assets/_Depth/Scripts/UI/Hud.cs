@@ -1,5 +1,6 @@
 using Depths.Combat;
 using Depths.Core;
+using Depths.Player;
 using Depths.Progression;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -7,15 +8,19 @@ using UnityEngine.UIElements;
 namespace Depths.UI
 {
     /// <summary>
-    /// The dive HUD: hull, salvage, depth, weapon slots, oxygen and the extraction meter.
-    /// It only READS the RunState asset every frame and shows it; it never changes the game.
-    /// It is hidden while the game is at the base, and it also draws the end-of-dive fade (both read from GameFlow).
+    /// THE DIVE HUD: hull, salvage, depth, weapon slots, oxygen and the extraction meter.
+    ///
+    /// Owns: showing the RunState's values (read every frame).
+    /// Never does: change the game. It only reads the RunState and GameFlow's phase.
+    ///
+    /// Visibility rule: hidden while GameFlow's phase is AtBase; shown from the launch on
+    /// (the screen fade is drawn by GameFlow, not here).
     ///
     /// The layout is in _Depth/UI/Hud.uxml and its looks in Hud.uss. This script finds the elements
     /// by the names given in Hud.uxml (the constants below) and fills in their values.
     ///
     /// Setup: a GameObject with a UIDocument (Source Asset = Hud.uxml, Panel Settings assigned)
-    /// and this component with the RunState asset assigned.
+    /// and this component with the RunState asset assigned. The scene also needs a GameFlow.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     public class Hud : MonoBehaviour
@@ -24,7 +29,6 @@ namespace Depths.UI
 
         // Element names in Hud.uxml. If you rename an element there, change it here too.
         private const string HudName = "hud";
-        private const string FadeName = "fade";
         private const string HullLabelName = "hull-label";
         private const string HullFillName = "hull-fill";
         private const string SalvageLabelName = "salvage-label";
@@ -33,17 +37,13 @@ namespace Depths.UI
         private const string OxygenLabelName = "oxygen-label";
         private const string ExtractPanelName = "extract-panel";
         private const string ExtractFillName = "extract-fill";
-        private const string SlotName = "slot-";           // + slot number: "slot-0", "slot-1"
+        private const string SlotName = "slot-";           // + slot number: "slot-0", "slot-1"; one per Submarine.SlotCount
         private const string SlotWeaponNameSuffix = "-name"; // "slot-0-name"
 
         // The class Hud.uss uses to highlight the selected weapon slot.
         private const string SelectedSlotClass = "slot--selected";
 
-        // How many slots Hud.uxml has.
-        private const int SlotCount = 2;
-
         private VisualElement hud;
-        private VisualElement fade;
         private Label hullLabel;
         private VisualElement hullFill;
         private Label salvageLabel;
@@ -52,8 +52,8 @@ namespace Depths.UI
         private Label oxygenLabel;
         private VisualElement extractPanel;
         private VisualElement extractFill;
-        private VisualElement[] slots = new VisualElement[SlotCount];
-        private Label[] slotWeaponNames = new Label[SlotCount];
+        private VisualElement[] slots = new VisualElement[Submarine.SlotCount];
+        private Label[] slotWeaponNames = new Label[Submarine.SlotCount];
 
         // ---------------------------------------------------------------- Unity events
 
@@ -64,7 +64,6 @@ namespace Depths.UI
             VisualElement root = GetComponent<UIDocument>().rootVisualElement;
 
             hud = root.Q<VisualElement>(HudName);
-            fade = root.Q<VisualElement>(FadeName);
             hullLabel = root.Q<Label>(HullLabelName);
             hullFill = root.Q<VisualElement>(HullFillName);
             salvageLabel = root.Q<Label>(SalvageLabelName);
@@ -74,10 +73,20 @@ namespace Depths.UI
             extractPanel = root.Q<VisualElement>(ExtractPanelName);
             extractFill = root.Q<VisualElement>(ExtractFillName);
 
-            for (int i = 0; i < SlotCount; i++)
+            for (int i = 0; i < Submarine.SlotCount; i++)
             {
                 slots[i] = root.Q<VisualElement>(SlotName + i);
                 slotWeaponNames[i] = root.Q<Label>(SlotName + i + SlotWeaponNameSuffix);
+            }
+        }
+
+        // Start runs after every object's OnEnable, so a GameFlow in the scene has registered itself by now.
+        private void Start()
+        {
+            if (GameFlow.Current == null)
+            {
+                Debug.LogError("Hud: the scene needs a GameFlow.");
+                enabled = false;
             }
         }
 
@@ -85,7 +94,6 @@ namespace Depths.UI
         private void Update()
         {
             ShowOnlyDuringDive();
-            ShowFade();
             ShowHull();
             ShowSalvageAndDepth();
             ShowOxygen();
@@ -95,7 +103,7 @@ namespace Depths.UI
 
         // ---------------------------------------------------------------- Each part of the HUD
 
-        // At the base the HUD is hidden (the fade is a separate element, so it still works there).
+        // Visibility rule: hidden at the base, shown from the launch on.
         private void ShowOnlyDuringDive()
         {
             if (GameFlow.Current.GetPhase() == GamePhase.AtBase)
@@ -106,12 +114,6 @@ namespace Depths.UI
             {
                 hud.style.display = DisplayStyle.Flex;
             }
-        }
-
-        // The black cover: fades in when the dive is over, and back out after the reload.
-        private void ShowFade()
-        {
-            fade.style.opacity = GameFlow.Current.GetFadeAmount();
         }
 
         private void ShowHull()
@@ -137,7 +139,7 @@ namespace Depths.UI
         // Each slot shows its weapon's name; the selected one is highlighted.
         private void ShowWeaponSlots()
         {
-            for (int i = 0; i < SlotCount; i++)
+            for (int i = 0; i < Submarine.SlotCount; i++)
             {
                 WeaponData weapon = null;
                 if (run.Weapons != null && i < run.Weapons.Length)

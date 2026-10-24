@@ -28,7 +28,10 @@
             </ui:VisualElement>
         </ui:VisualElement>
 
-        <!-- Bottom: weapon slots (left), oxygen (right) -->
+        <!-- Bottom: weapon slots (left), oxygen (right).
+             One slot-N element per weapon slot (Submarine.SlotCount). Changing the number of slots:
+             see the change checklist in ARCHITECTURE.md. -->
+
         <ui:VisualElement class="row row--bottom" picking-mode="Ignore">
             <ui:VisualElement class="slots" picking-mode="Ignore">
                 <ui:VisualElement name="slot-1" class="panel slot">
@@ -51,7 +54,4 @@
         </ui:VisualElement>
 
     </ui:VisualElement>
-
-    <!-- Black cover over the whole screen for the end-of-dive fade. Drawn last, so it covers everything. -->
-    <ui:VisualElement name="fade" class="fade" picking-mode="Ignore" />
 </ui:UXML>

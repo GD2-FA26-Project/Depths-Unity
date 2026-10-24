@@ -4,14 +4,17 @@ using UnityEngine;
 namespace Depths.Progression
 {
     /// <summary>
-    /// Everything about the CURRENT dive: hull, oxygen, salvage carried, depth, equipped weapons.
+    /// RUN STATE: the numbers of the CURRENT dive: hull, oxygen, salvage carried, depth, equipped weapons.
     /// One shared asset (like the InputReader), so any script can reach it by an Inspector field.
-    ///   - The Submarine writes these values while it plays.
+    ///
+    /// Owns: the values only. Never does: any logic (no rules, no decisions).
+    ///   - The Submarine writes these values while it plays (it is the only writer).
     ///   - The HUD only reads them. It never needs to know the Submarine exists.
     ///
     /// The values are NOT saved in the asset file (they only exist while playing).
-    /// StartRun resets them at the start of every dive, which also clears leftovers from the
-    /// previous Play session (domain reload is disabled).
+    /// StartRun resets them at the start of every dive (GameFlow → Submarine.StartRun → here).
+    /// Until then they still hold the previous dive's values (also across scene reloads and Play sessions,
+    /// since it is an asset), so don't read them at the base.
     ///
     /// Create it once: right-click in _Depth/Settings > Create > Depths > Run State.
     /// Use it: [SerializeField] private RunState run;  then e.g.  run.Salvage += 3;
@@ -37,7 +40,11 @@ namespace Depths.Progression
         /// <summary>How deep the sub is, in meters below the surface (y = 0). Display only, for now.</summary>
         public float Depth { get; set; }
 
-        /// <summary>The weapons in the sub's slots for this dive (entries may be null = empty slot).</summary>
+        /// <summary>
+        /// The weapons in the sub's slots for this dive (entries may be null = empty slot).
+        /// Note: this IS the Submarine's own slot array (the same object, not a copy), so changing a slot
+        /// on the sub (Submarine.SetWeapon) changes it here too.
+        /// </summary>
         public WeaponData[] Weapons { get; private set; }
 
         /// <summary>Which weapon slot is selected: 0 = first slot (key 1), 1 = second slot (key 2).</summary>
@@ -48,7 +55,8 @@ namespace Depths.Progression
 
         /// <summary>
         /// Resets everything for a new dive: full hull and oxygen, no salvage, first slot selected.
-        /// Call once when the dive starts (currently: when the Submarine wakes up; later: game flow).
+        /// Call once when the dive starts. Game flow does this through Submarine.StartRun(),
+        /// because the sub holds the starting hull, air and weapons.
         ///
         /// Example:  run.StartRun(maxHull, maxOxygen, weaponSlots);
         /// </summary>

@@ -1,0 +1,6 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- The screen fade, drawn by GameFlow. One black element over the whole screen;
+         GameFlow.cs changes its opacity (0 = clear, 1 = black). Don't rename it without changing GameFlow.cs. -->
+    <Style src="Fade.uss" />
+    <ui:VisualElement name="fade" class="fade" picking-mode="Ignore" />
+</ui:UXML>

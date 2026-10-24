@@ -1,0 +1,12 @@
+/* The screen fade (GameFlow). Covers the whole screen in black.
+   It starts fully black, so the first frame of a scene doesn't flash before GameFlow fades it in. */
+
+.fade {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgb(0, 0, 0);
+    opacity: 1;
+}

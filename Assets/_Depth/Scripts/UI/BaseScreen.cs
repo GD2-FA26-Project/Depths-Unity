@@ -9,20 +9,24 @@ using UnityEngine.UIElements;
 namespace Depths.UI
 {
     /// <summary>
-    /// The base at the surface: the main menu, the loadout screen, and the launch into the sea.
+    /// THE BASE SCREEN: the menus at the surface and the base's two camera views.
     ///   - Shore view:   UPGRADES and CREATURE LOG (M6, disabled for now) and GO DIVING.
     ///   - Loadout view: the camera glides to the sub. Pick a weapon per slot; the sub shows it on its
-    ///                   turret right away. START DIVING launches, BACK returns to the shore view.
-    ///   - Launch:       the menu hides, the base cameras switch off (so Cinemachine blends to the
-    ///                   zoomed-out DiveCamera that follows the sub), and the sub's autopilot drives it
-    ///                   into the sea, then hands it to the player.
-    /// While the base screen is up, the sub is parked (controls off, no air used).
+    ///                   turret right away. START DIVING asks GameFlow to start the dive; BACK returns.
+    ///
+    /// Owns: the base menus, the ShoreView / LoadoutView cameras, and the weapon picks (put on the sub).
+    /// Never does: decide phases or control the sub (that is GameFlow). It only ASKS GameFlow.StartDive().
+    ///
+    /// Visibility rule: shown only while GameFlow's phase is AtBase. When the phase changes (the launch),
+    /// it closes itself: the menu hides and both base cameras switch off, so Cinemachine blends to the
+    /// DiveCamera (the zoom-out that follows the sub). It never reopens in the same scene: every return
+    /// to the base reloads the scene.
     ///
     /// The layout is in _Depth/UI/Base.uxml and its looks in Base.uss (same pattern as the Hud).
     ///
     /// Setup: a GameObject "BaseScreen" with a UIDocument (Source Asset = Base.uxml, Panel Settings assigned)
     /// and this component. Put the ShoreView and LoadoutView cameras under it as children and assign them,
-    /// and fill Weapon Choices with the weapon assets the player may pick.
+    /// and fill Weapon Choices with the weapon assets the player may pick. The scene also needs a GameFlow.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     public class BaseScreen : MonoBehaviour
@@ -38,13 +42,6 @@ namespace Depths.UI
         [Tooltip("The weapons the player can pick, in the order the dropdowns list them.")]
         [SerializeField] private WeaponData[] weaponChoices;
 
-        [Header("Launch")]
-        [Tooltip("The keys the autopilot holds during the launch, like WASD: (1, -1) = right + down.")]
-        [SerializeField] private Vector2 launchSteering = new Vector2(1f, -1f);
-
-        [Tooltip("Seconds the autopilot drives before the player takes over.")]
-        [SerializeField] private float launchSeconds = 2f;
-
         // Element names in Base.uxml. If you rename an element there, change it here too.
         private const string ScreenName = "base-screen";
         private const string MenuPanelName = "menu-panel";
@@ -55,13 +52,10 @@ namespace Depths.UI
         private const string StartDivingButtonName = "start-diving-button";
         private const string BackButtonName = "back-button";
         private const string SlotDropdownName = "slot-";              // + slot number + suffix
-        private const string SlotDropdownSuffix = "-dropdown";        // "slot-0-dropdown"
+        private const string SlotDropdownSuffix = "-dropdown";        // "slot-0-dropdown"; one per Submarine.SlotCount
 
-        // How many slot dropdowns Base.uxml has.
-        private const int SlotCount = 2;
-
-        // Camera priorities: the higher one is shown. Both are above the DiveCamera (Priority off = 0),
-        // so a base camera stays in charge until the launch switches them off.
+        // Camera priorities: the higher one is shown. CHANGE CHECKLIST: both must stay ABOVE the DiveCamera's
+        // Priority (unchecked = 0), so a base camera is in charge until the base closes and switches them off.
         private const int ShownPriority = 10;
         private const int HiddenPriority = 5;
 
@@ -69,8 +63,8 @@ namespace Depths.UI
         private VisualElement screen;
         private VisualElement menuPanel;
         private VisualElement loadoutPanel;
-        private DropdownField[] slotDropdowns = new DropdownField[SlotCount];
-        private int[] chosenIndex = new int[SlotCount];   // which weaponChoices entry each slot has; -1 = none
+        private DropdownField[] slotDropdowns = new DropdownField[Submarine.SlotCount];
+        private int[] chosenIndex = new int[Submarine.SlotCount];   // which weaponChoices entry each slot has; -1 = none
 
         // ---------------------------------------------------------------- Unity events
 
@@ -79,14 +73,12 @@ namespace Depths.UI
         private void Start()
         {
             sub = Submarine.Current;
-            if (sub == null)
+            if (sub == null || GameFlow.Current == null)
             {
-                Debug.LogError("BaseScreen: there is no Submarine in the scene.");
+                Debug.LogError("BaseScreen: the scene needs a Submarine and a GameFlow.");
                 enabled = false;
                 return;
             }
-            sub.Park();
-            GameFlow.Current.EnterBase();   // The HUD hides while we're at the base.
 
             VisualElement root = GetComponent<UIDocument>().rootVisualElement;
             screen = root.Q<VisualElement>(ScreenName);
@@ -97,7 +89,7 @@ namespace Depths.UI
             // clicked. "+=" adds our method to the button's "clicked" list; the button calls it on a click.
             root.Q<Button>(GoDivingButtonName).clicked += OpenLoadout;
             root.Q<Button>(BackButtonName).clicked += OpenMenu;
-            root.Q<Button>(StartDivingButtonName).clicked += Launch;
+            root.Q<Button>(StartDivingButtonName).clicked += StartDiving;
 
             // Upgrades and the creature log come in M6.
             root.Q<Button>(UpgradesButtonName).SetEnabled(false);
@@ -109,6 +101,13 @@ namespace Depths.UI
 
         private void Update()
         {
+            // Visibility rule: the base is only open while the game is at the base.
+            if (GameFlow.Current.GetPhase() != GamePhase.AtBase)
+            {
+                Close();
+                return;
+            }
+
             PutChosenWeaponsOnSub();
         }
 
@@ -132,25 +131,27 @@ namespace Depths.UI
             loadoutView.Priority = ShownPriority;
         }
 
-        // Leaves the base: one smooth move from the loadout view into the dive.
-        private void Launch()
+        // START DIVING: only a request. GameFlow starts the dive and changes the phase,
+        // and Update then sees the new phase and closes the base.
+        private void StartDiving()
+        {
+            GameFlow.Current.StartDive();
+        }
+
+        // Hides the menu and switches both base cameras off. The DiveCamera is then the only camera left,
+        // so Cinemachine blends to it, using the Default Blend on the Main Camera's CinemachineBrain.
+        private void Close()
         {
             screen.style.display = DisplayStyle.None;
-
-            // With both base cameras off, the DiveCamera is the only one left. Cinemachine blends to it
-            // (it follows the sub and is zoomed out), using the Default Blend on the Main Camera's CinemachineBrain.
             shoreView.gameObject.SetActive(false);
             loadoutView.gameObject.SetActive(false);
 
-            sub.StartAutopilot(launchSteering, launchSeconds);
-            GameFlow.Current.StartDive();   // The HUD appears.
-
-            enabled = false;   // The base's job is done: stop Update (polling the dropdowns).
+            enabled = false;   // Closed for good in this scene: stop Update.
         }
 
         // ---------------------------------------------------------------- Weapon picks
 
-        // Lists the weapon choices in both dropdowns, each starting on the weapon the sub already has
+        // Lists the weapon choices in every slot dropdown, each starting on the weapon the sub already has
         // in that slot (set on the Sub prefab).
         private void FillWeaponDropdowns(VisualElement root)
         {
@@ -160,7 +161,7 @@ namespace Depths.UI
                 weaponNames.Add(weapon.displayName);
             }
 
-            for (int i = 0; i < SlotCount; i++)
+            for (int i = 0; i < Submarine.SlotCount; i++)
             {
                 slotDropdowns[i] = root.Q<DropdownField>(SlotDropdownName + i + SlotDropdownSuffix);
                 slotDropdowns[i].choices = weaponNames;
@@ -178,7 +179,7 @@ namespace Depths.UI
         // it goes into the sub's slot, and the sub shows it on the turret at once.
         private void PutChosenWeaponsOnSub()
         {
-            for (int i = 0; i < SlotCount; i++)
+            for (int i = 0; i < Submarine.SlotCount; i++)
             {
                 int index = slotDropdowns[i].index;
                 if (index >= 0 && index != chosenIndex[i])
