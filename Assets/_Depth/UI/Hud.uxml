@@ -51,4 +51,7 @@
         </ui:VisualElement>
 
     </ui:VisualElement>
+
+    <!-- Black cover over the whole screen for the end-of-dive fade. Drawn last, so it covers everything. -->
+    <ui:VisualElement name="fade" class="fade" picking-mode="Ignore" />
 </ui:UXML>

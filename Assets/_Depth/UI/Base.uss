@@ -1,0 +1,76 @@
+/* How the base screen looks. Works like CSS: ".name" styles every element with that class,
+   "#name" styles the one element with that name. Edit here or visually in the UI Builder. */
+
+/* ---------- Layout ---------- */
+
+/* Fills the whole screen; the menu sits on the right, centered vertically. */
+.base-screen {
+    flex-grow: 1;
+    justify-content: center;
+    align-items: flex-end;
+    padding-right: 64px;
+}
+
+/* One column of controls (the main menu, or the loadout). */
+.base-panel {
+    width: 300px;
+}
+
+/* ---------- Buttons ---------- */
+
+.base-button {
+    height: 44px;
+    margin: 0 0 10px 0;
+    background-color: rgba(20, 22, 30, 0.85);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.15);
+    border-radius: 2px;
+    color: rgb(235, 235, 235);
+    font-size: 20px;
+    -unity-font-style: bold;
+}
+
+.base-button:hover {
+    border-color: rgb(235, 235, 235);
+}
+
+.base-button:active {
+    background-color: rgba(60, 64, 80, 0.95);
+}
+
+/* Not available yet (Upgrades, Creature Log until M6). */
+.base-button:disabled {
+    opacity: 0.4;
+}
+
+.base-button--small {
+    height: 32px;
+    font-size: 16px;
+}
+
+/* ---------- Loadout ---------- */
+
+.slot-label {
+    color: rgb(235, 235, 235);
+    font-size: 18px;
+    -unity-font-style: bold;
+    margin: 0 0 4px 0;
+    padding: 0;
+}
+
+.weapon-dropdown {
+    margin: 0 0 16px 0;
+    font-size: 18px;
+}
+
+/* The box of the dropdown (the part showing the chosen weapon). */
+.weapon-dropdown .unity-base-popup-field__input {
+    height: 36px;
+    background-color: rgba(20, 22, 30, 0.85);
+    border-color: rgba(255, 255, 255, 0.15);
+    color: rgb(235, 235, 235);
+}
+
+.weapon-dropdown .unity-base-popup-field__input:hover {
+    border-color: rgb(235, 235, 235);
+}

@@ -22,10 +22,11 @@ Status: **proposed, waiting for team review.** ✅ = built, 🔨 = partly built,
    - Gameplay objects own only their own moment-to-moment state (velocity, cooldowns, AI state).
 5. **Data lives in ScriptableObject assets**, not in code: weapon stats, enemy stats, upgrades, zones.
 6. **Simple communication.** In order of preference:
-   1. Call a method on a system: `Game.Flow.EndDive()`.
+   1. Call a method on a system: `GameFlow.Current.EndDive()`.
    2. Physics contacts + the shared `IHittable` interface (weapons never need to know what they hit).
    3. Direct calls to an owner given at spawn time (an enemy reports to the room that spawned it).
-   4. UI **polls** the values it shows every frame (`Game.Run.Hull`). No events until we actually need them.
+   4. UI **polls** the values it shows every frame (`run.Hull`). No events until we actually need them
+      (exception: UI Toolkit buttons, `button.clicked += Method`, since a click can't be polled).
 
 ## 2. The map: every script in the game
 
@@ -35,8 +36,9 @@ About 20 scripts for the whole game.
 Scripts/
 ├── Core/                     GAME SYSTEMS: one of each, live for the whole game
 │   ├── Input/InputReader.cs  ✅ [asset] keyboard/mouse → game intentions; dragged into prefabs that need input
-│   ├── Game.cs               (maybe not needed: shared state now lives in assets like InputReader/RunState; decide in M5)
-│   ├── GameFlow.cs           Base ↔ Dive scene changes, pause, starting and ending dives, input on/off
+│   ├── (Game.cs)             NOT NEEDED (decided M5): shared state lives in assets; GameFlow boots itself
+│   ├── GameFlow.cs           🔨 the game's phase (at base ✅, diving ✅, dive over ✅), end-of-dive fade + reload ✅,
+│                             pause (later)
 │   └── GameDatabase.cs       [data] lists every data asset; the one asset loaded from Resources/
 │
 ├── Progression/              WHAT THE PLAYER HAS
@@ -46,7 +48,8 @@ Scripts/
 │
 ├── Player/
 │   └── Submarine.cs          🔨 THE SUB: movement ✅, facing ✅, aiming ✅, weapon slots + firing ✅,
-│                             taking damage ✅, oxygen drain, picking things up, entering doors
+│                             taking damage ✅, oxygen drain, picking things up, entering doors,
+│                             controls off + autopilot ✅ (sits at the base, drives itself into the sea at launch)
 │
 ├── Combat/
 │   ├── Hit.cs                ✅ IHittable interface + HitInfo (damage, stun, push): the shared contract
@@ -61,14 +64,15 @@ Scripts/
 │                             (more subclasses ONLY when a species moves in a truly different way)
 │
 ├── World/
-│   ├── DiveDirector.cs       the Dive scene's boss: builds the zone's rooms, places the sub, room transitions, camera bounds
+│   ├── DiveDirector.cs       the dive's boss: builds the zone's rooms below the base, room transitions, camera bounds
 │   ├── Room.cs               one room: bounds, doors, spawn points, spawns enemies, locks doors until cleared
 │   ├── Pickup.cs             things the sub collects: oxygen, repair (salvage comes back on the claw)
 │   └── ZoneData.cs           [data] one zone: room pool, enemies, salvage types, boss, depth range
 │
 └── UI/
     ├── Hud.cs                ✅ the whole dive HUD (UI Toolkit: _Depth/UI/Hud.uxml + Hud.uss)
-    ├── BaseScreen.cs         the base hub: upgrade tree, loadout, enemy notes, "Start Dive"
+    ├── BaseScreen.cs         🔨 the base hub: menu ✅, camera views ✅, loadout ✅, "Start Diving" launch ✅ (M5);
+    │                         upgrade tree, enemy notes (M6) (UI Toolkit: _Depth/UI/Base.uxml + Base.uss)
     └── PauseMenu.cs          pause / resume / quit dive
 ```
 
@@ -77,28 +81,28 @@ Data assets (the files made from the `[data]` classes) live in `Assets/_Depth/Da
 ## 3. How the pieces talk
 
 ```
-  InputReader      ┌─────────────── Game (static) ───────────────┐
-   (asset)         │   Flow    Run (RunState)    Profile    Data  │
-      ▲            └────▲────────▲─────────────────▲─────────▲────┘
-      │                 │        │                 │         │
-  reads input           │        │                 │         │
-      │                 │        │                 │         │
-   Submarine ──────── EndDive()  writes Hull,     reads      reads
-       │  fires                  │       Oxygen, Salvage    upgrades   WeaponData
-       ▼                         │
+  SHARED (no scene wiring):  InputReader [asset]   RunState [asset]   Profile   Data   GameFlow.Current
+      ▲                            ▲                   ▲              ▲       ▲          ▲
+  reads input                writes Hull,          reads          reads   reads    EndDive()
+      │                      Oxygen, Salvage       upgrades       WeaponData       │
+   Submarine ────────────────────┴────────────────────────────────────────────────────┘
+       │  fires
+       ▼
    Projectile / Claw ── IHittable.Hit() ──► Enemy ──(died)──► Room ──(cleared)──► DiveDirector
                                                  │
-                                                 └─ drops ─► Pickup ──(touched by Submarine)──► Run.AddSalvage
-   Hud ──────────── polls Game.Run every frame
-   BaseScreen ───── polls Game.Profile, calls Profile.BuyUpgrade(), Flow.StartDive()
+                                                 └─ drops ─► Pickup ──(touched by Submarine)──► run.Salvage
+   Hud ──────────── polls RunState and GameFlow (phase, fade) every frame
+   BaseScreen ───── parks the sub, GameFlow.Current.EnterBase() / StartDive(); later Profile.BuyUpgrade()
 ```
 
 Rules:
 - **Input always goes through the `InputReader` asset.** Nothing else touches the Input System.
-- **Anyone may use `Game.*` systems.** Systems never reach into gameplay objects,
-  with one deliberate exception: `Game.Run.Sub` (the live sub) so enemies know whom to chase.
+- **Shared state lives in assets** (`InputReader`, `RunState`, dragged in through an Inspector field) and
+  the one system object, `GameFlow`, is reached through `GameFlow.Current`. There is no `Game` class.
+  Systems never reach into gameplay objects, with one deliberate exception: `Submarine.Current`
+  (the live sub) so enemies know whom to chase, and the base can park and launch it.
 - **Gameplay objects never search the scene** (`FindObjectOfType`, `GameObject.Find`).
-  They get what they need from `Game`, from physics contacts, or from whoever spawned them.
+  They get what they need from assets, `GameFlow.Current`, physics contacts, or whoever spawned them.
 - **The Submarine is the only player-side Rigidbody**, so it receives all trigger contacts
   (pickups, doors) and handles them itself. Pickups and doors need no logic of their own beyond `Pickup`.
 - **Weak points need no script.** A weak point is a child collider on the `Core` layer;
@@ -108,19 +112,25 @@ Rules:
 
 ```
 Press Play (any scene)
-  └─ Game.Boot() runs automatically before the scene loads
-       ├─ loads GameDatabase from Resources/
-       ├─ creates GameFlow, Profile (loads save file)
-       └─ resets everything left over from the previous Play session (domain reload is off)
-  (until GameFlow exists, the Submarine switches gameplay input on while it exists)
+  └─ GameFlow.Boot() runs automatically before the scene loads ✅
+       ├─ creates the GameFlow object (DontDestroyOnLoad) and sets GameFlow.Current
+       │  (this also replaces anything left over from the previous Play session: domain reload is off)
+       └─ later: loads GameDatabase from Resources/, Profile (loads save file)
+  The Submarine switches gameplay input on and off with its control mode.
 
-Base scene ──Flow.StartDive()──► creates RunState from Profile ──► loads Dive scene
-Dive scene: DiveDirector builds rooms, spawns Submarine, Hud shows Game.Run
-Sub dies or surfaces ──Flow.EndDive()──► salvage → Profile, save ──► RunState discarded ──► Base scene
+Game scene (ONE scene: the base on the surface, the dive below it)
+  AtBase      the Sub sits at the surface, controls off; BaseScreen menu + loadout;
+     │        camera on ShoreView / LoadoutView
+     │  "Start Diving" ──Flow.StartDive()──► creates RunState from the Profile's loadout
+  Launching   autopilot drives the Sub right + down into the sea; camera blends to the follow camera (zooms out)
+     │  autopilot done
+  Diving      the player controls the Sub; DiveDirector's rooms below; Hud shows the RunState
+     │  Sub dies or surfaces ──Flow.EndDive()──► salvage → Profile, save ──► fade out
+  scene reloads (RunState discarded) ──► AtBase
 ```
 
-Because `Game` boots itself, you can press Play in **any** scene (a test scene, the Dive scene)
-and everything works. No Boot scene is needed.
+Because `GameFlow` boots itself, you can press Play in **any** scene and everything works. No Boot scene
+is needed. `SampleScene` stays as a dive-only test arena: with no base in it, the Sub is playable at once.
 
 ## 5. Size and organization of large classes
 
@@ -136,7 +146,8 @@ and everything works. No Boot scene is needed.
 - Namespaces follow the script folder: `Depths.Core`, `Depths.Player`, `Depths.Combat`, `Depths.Enemies`, …
 - Public methods get `///` comments: what they return, where to call them, a one-line example.
 - Gameplay objects keep physics and logic on the root object and the art on a child named `Visuals`.
-- Statics in `Game` are reset in `Game.Boot()`, because domain reload is disabled.
+- Statics are reset at the start of every Play session, because domain reload is disabled
+  (`GameFlow.Current` in `GameFlow.Boot()`; `Submarine.Current` in the sub's `OnEnable`/`OnDisable`).
 
 ## 7. Build order (milestones → scripts)
 
@@ -146,8 +157,8 @@ and everything works. No Boot scene is needed.
 | **M2 Stun combat** | `Hit`, `Projectile`, `WeaponData`, `Enemy`, `EnemyData`; `Submarine` gets weapons + damage |
 | **M3 Extraction** | `Claw` ✅; `Enemy` gets weak-point extraction + fleeing ✅ (`Pickup` moved to later) |
 | **M4 HUD** | `RunState` ✅, `Hud` ✅; `Submarine` writes hull/oxygen/salvage into `RunState` ✅ |
-| **M5 Game flow** | `Game`, `GameFlow`, `Profile` (save/load), `PauseMenu`; Base and Dive scenes |
-| **M6 Data & upgrades** | `GameDatabase`, `UpgradeData`, `BaseScreen` |
+| **M5 Game flow** | `GameFlow` ✅ (no `Game` class), `Profile` (save/load), `PauseMenu`; the Game scene (base on the surface + dive); `BaseScreen` (menu, camera views, loadout); `Submarine` gets controls off + autopilot |
+| **M6 Data & upgrades** | `GameDatabase`, `UpgradeData`; `BaseScreen` gets the upgrade tree and enemy notes |
 | **M7 Rooms & zones** | `DiveDirector`, `Room`, `ZoneData` |
 
 ## 8. Design decisions
@@ -249,12 +260,13 @@ back toward the target.
   Why the sub and not the enemy: Unity sends collision messages to the object owning the Rigidbody2D,
   which for multi-part enemies is a part, not the enemy's main script. The sub always receives them.
 - The hull value lives in `RunState` and is shown by the `Hud`.
-- TEMPORARY until M5: destruction (hull 0 or oxygen 0) restarts the scene (replaced by `GameFlow.EndDive`).
+- ✅ Destruction (hull 0 or oxygen 0) calls `GameFlow.Current.EndDive()`: fade out, reload, back at the base.
 
 ### Enemies find the sub through `Submarine.Current` (temporary)
 - The Submarine sets the static `Submarine.Current` in `OnEnable` and clears it in `OnDisable`
   (which also runs when Play mode exits, so it never points to an old sub with domain reload off).
-- Enemies read it to know whom to chase. Replaced by `Game.Run.Sub` once the Game systems exist (M4/M5).
+- Enemies read it to know whom to chase; the `BaseScreen` reads it to park and launch the sub.
+  Kept (decided M5): there is no `Game` class to move it to.
 - `Enemy` finds its own SpriteRenderer with `GetComponentInChildren` (art on the `Visuals` child),
   so an enemy prefab only needs its `EnemyData` assigned.
 
@@ -267,8 +279,53 @@ back toward the target.
   `PrimaryFirePressedThisFrame()`, `SecondaryFirePressedThisFrame()`. ✅
 - Input is switched on and off explicitly with `EnableGameplayInput()` / `DisableGameplayInput()`. ✅
   The asset does not enable itself: the Input System disables all actions when Play mode exits, and
-  with domain reload disabled the asset's `OnEnable` never runs again. Until `GameFlow` exists (M5),
-  the `Submarine` enables input while it exists; then `GameFlow` takes over (pause, menus, death).
+  with domain reload disabled the asset's `OnEnable` never runs again. The `Submarine` switches input
+  on and off with its control mode (on only in Player mode; off when parked, on autopilot, destroyed).
+  The pause menu (later) will park the sub or disable input through the same methods.
+
+### Base and dive share one scene (team decision, M5)
+- The base is the surface of the world (water surface at y = 0): land, shore, the big sub, and the
+  player's real Sub prefab sitting at the surface. The dive happens below. Nothing loads between base
+  and dive, so the player never leaves the place: the launch is one seamless move.
+- Camera: three `CinemachineCamera`s. `ShoreView` and `LoadoutView` stand still (no target);
+  `DiveCamera` follows the Sub. Switching view = raising one camera's **Priority**; the
+  `CinemachineBrain` blends position and zoom (Default Blend: Ease In Out). Still no camera script.
+- Launch: the `Submarine` gets an autopilot (a fake move input, right + down, for about 2 s) that runs
+  through its normal movement code, so its speed carries straight over when the player takes control.
+- ✅ The `Submarine` has three control modes (`SubControl`): **Player** (normal), **Parked** (at the base:
+  no input, coasts to a stop, no aiming/firing, no oxygen used) and **Autopilot** (steers itself, then
+  hands over to Player). Public: `Park()`, `StartAutopilot(steering, seconds)`, `GiveControlToPlayer()`,
+  `GetControl()`. All steering goes through one private `GetSteering()`, so movement code doesn't care
+  who steers. The sub starts in Player mode; at the base the `BaseScreen` parks it, so in test scenes
+  (no base) the sub is playable at once. Gameplay input is on only in Player mode.
+- ✅ `BaseScreen` (one object with the UIDocument; `ShoreView` and `LoadoutView` are its children, so
+  its camera references stay inside one object). Shown base camera = Priority 10, hidden = 5, both above
+  `DiveCamera` (0). **Start Diving** hides the UI, switches both base cameras off (Cinemachine blends to
+  `DiveCamera`, the only one left) and calls `sub.StartAutopilot(...)`. Launch direction and time are
+  `BaseScreen` Inspector fields. It finds the sub through `Submarine.Current`.
+- Buttons use `button.clicked += Method` (the first event in the project): a button has no value that
+  can be polled. The weapon dropdowns are polled every frame, like the HUD.
+- The weapon dropdowns list `BaseScreen.weaponChoices` (assets; replaced by `GameDatabase` + unlocks in
+  M6). A pick goes straight into the sub with `Submarine.SetWeapon(slot, weapon)` and shows on its turret.
+  TEMPORARY until `Profile` exists: the loadout lives only in the sub, so it isn't remembered.
+  Any weapon may go in any slot, duplicates allowed (team to decide whether the harpoon is required).
+- Ending a dive fades out and reloads the scene. That resets everything and starts at the shore view.
+- Chosen over two scenes (Base + Dive): hiding a scene load seamlessly needs the sub and camera matched
+  across the load, additive loading with objects moved between scenes, or a fade (not seamless).
+  Cost: base and dive live in one scene, which grows over time; fine for a 2D prototype.
+
+### GameFlow: one self-made object, no `Game` class (M5) ✅
+- `GameFlow` is a MonoBehaviour that creates itself when Play starts (`[RuntimeInitializeOnLoadMethod]`,
+  `DontDestroyOnLoad`) and is reached through `GameFlow.Current`, the same pattern as `Submarine.Current`.
+  No scene setup, works in every scene. A static `Game` class was dropped: shared state already lives in
+  assets (`InputReader`, `RunState`), and `GameFlow` is the only system object.
+- Phases (`GamePhase`): **AtBase** (set by `BaseScreen` when it opens), **Diving** (set at the launch;
+  also the default, so test scenes without a base just play), **DiveOver** (set by `EndDive()`).
+- `EndDive()`: wait 1 s, fade to black over 1 s, reload the scene, fade back in over 1 s. `GameFlow`
+  survives the reload, so it can run the fade across it. It only computes the fade amount; the `Hud`
+  draws it (a black full-screen element in `Hud.uxml`, after everything else).
+- The `Hud` hides its contents while AtBase. The HUD's UIDocument has a higher Sort Order than the
+  base's, so the fade also covers the base menu.
 
 ### Open questions (decide when we reach them)
 - How upgrades change stats: flat bonuses read by `Submarine` at spawn, or a modifier system (M6).

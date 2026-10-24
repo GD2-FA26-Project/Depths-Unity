@@ -1,0 +1,26 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- The base screen. Structure only: how it looks is in Base.uss, the behavior is in BaseScreen.cs.
+         Elements with a "name" are the ones BaseScreen.cs looks up; don't rename them without changing BaseScreen.cs. -->
+    <Style src="Base.uss" />
+
+    <ui:VisualElement name="base-screen" class="base-screen" picking-mode="Ignore">
+
+        <!-- Shore view: the main menu -->
+        <ui:VisualElement name="menu-panel" class="base-panel">
+            <ui:Button name="upgrades-button" text="UPGRADES" class="base-button" />
+            <ui:Button name="creature-log-button" text="CREATURE LOG" class="base-button" />
+            <ui:Button name="go-diving-button" text="GO DIVING" class="base-button" />
+        </ui:VisualElement>
+
+        <!-- Loadout view: pick a weapon per slot, then start the dive -->
+        <ui:VisualElement name="loadout-panel" class="base-panel">
+            <ui:Label text="WEAPON SLOT 1" class="slot-label" />
+            <ui:DropdownField name="slot-0-dropdown" class="weapon-dropdown" />
+            <ui:Label text="WEAPON SLOT 2" class="slot-label" />
+            <ui:DropdownField name="slot-1-dropdown" class="weapon-dropdown" />
+            <ui:Button name="start-diving-button" text="START DIVING" class="base-button" />
+            <ui:Button name="back-button" text="BACK" class="base-button base-button--small" />
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+</ui:UXML>

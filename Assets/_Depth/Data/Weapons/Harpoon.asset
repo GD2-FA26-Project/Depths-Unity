@@ -12,14 +12,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 460e0e228c3adb2499b288a16460a6c7, type: 3}
   m_Name: Harpoon
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Combat.WeaponData
-  displayName: New Weapon
-  turretSprite: {fileID: 0}
-  kind: 0
+  displayName: Harpoon
+  turretSprite: {fileID: 21300000, guid: 1a2b53fb4630238498018b8ae5192729, type: 3}
+  kind: 1
   projectilePrefab: {fileID: 0}
-  clawPrefab: {fileID: 0}
-  fireCooldown: 0.6
-  muzzleDistance: 1
-  projectileSpeed: 14
+  clawPrefab: {fileID: 7754333627790714852, guid: a4ac503cbbb2ead44bfeb120e1db2a7c, type: 3}
+  fireCooldown: 0.3
+  muzzleDistance: 1.25
+  projectileSpeed: 18
   projectileLifetime: 2
   stun: 25
   push: 2

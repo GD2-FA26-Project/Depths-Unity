@@ -1,4 +1,5 @@
 using Depths.Combat;
+using Depths.Core;
 using Depths.Progression;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -8,6 +9,7 @@ namespace Depths.UI
     /// <summary>
     /// The dive HUD: hull, salvage, depth, weapon slots, oxygen and the extraction meter.
     /// It only READS the RunState asset every frame and shows it; it never changes the game.
+    /// It is hidden while the game is at the base, and it also draws the end-of-dive fade (both read from GameFlow).
     ///
     /// The layout is in _Depth/UI/Hud.uxml and its looks in Hud.uss. This script finds the elements
     /// by the names given in Hud.uxml (the constants below) and fills in their values.
@@ -21,6 +23,8 @@ namespace Depths.UI
         [SerializeField] private RunState run;
 
         // Element names in Hud.uxml. If you rename an element there, change it here too.
+        private const string HudName = "hud";
+        private const string FadeName = "fade";
         private const string HullLabelName = "hull-label";
         private const string HullFillName = "hull-fill";
         private const string SalvageLabelName = "salvage-label";
@@ -38,6 +42,8 @@ namespace Depths.UI
         // How many slots Hud.uxml has.
         private const int SlotCount = 2;
 
+        private VisualElement hud;
+        private VisualElement fade;
         private Label hullLabel;
         private VisualElement hullFill;
         private Label salvageLabel;
@@ -57,6 +63,8 @@ namespace Depths.UI
         {
             VisualElement root = GetComponent<UIDocument>().rootVisualElement;
 
+            hud = root.Q<VisualElement>(HudName);
+            fade = root.Q<VisualElement>(FadeName);
             hullLabel = root.Q<Label>(HullLabelName);
             hullFill = root.Q<VisualElement>(HullFillName);
             salvageLabel = root.Q<Label>(SalvageLabelName);
@@ -76,6 +84,8 @@ namespace Depths.UI
         // Show the current values. Reading a few numbers every frame is cheap and keeps this simple.
         private void Update()
         {
+            ShowOnlyDuringDive();
+            ShowFade();
             ShowHull();
             ShowSalvageAndDepth();
             ShowOxygen();
@@ -84,6 +94,25 @@ namespace Depths.UI
         }
 
         // ---------------------------------------------------------------- Each part of the HUD
+
+        // At the base the HUD is hidden (the fade is a separate element, so it still works there).
+        private void ShowOnlyDuringDive()
+        {
+            if (GameFlow.Current.GetPhase() == GamePhase.AtBase)
+            {
+                hud.style.display = DisplayStyle.None;
+            }
+            else
+            {
+                hud.style.display = DisplayStyle.Flex;
+            }
+        }
+
+        // The black cover: fades in when the dive is over, and back out after the reload.
+        private void ShowFade()
+        {
+            fade.style.opacity = GameFlow.Current.GetFadeAmount();
+        }
 
         private void ShowHull()
         {

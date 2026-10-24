@@ -3,13 +3,21 @@ using Depths.Core;
 using Depths.Enemies;
 using Depths.Progression;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.Serialization;
 
 namespace Depths.Player
 {
+    /// <summary>Who is steering the sub right now.</summary>
+    public enum SubControl
+    {
+        Player,     // the player steers, aims and fires (the normal dive)
+        Parked,     // at the base: controls off, the sub holds still, no air is used
+        Autopilot,  // the launch: the sub steers itself for a few seconds, then the player takes over
+    }
+
     /// <summary>
     /// The player's submarine. Everything the sub does lives in this class, in sections:
+    ///   - Control:  the player steers it, it is parked at the base, or the autopilot drives it into the sea.
     ///   - Movement: WASD with a heavy underwater feel (speeds up gradually, drifts after you let go).
     ///               Horizontal (propeller) and vertical (ballast) are tuned separately.
     ///   - Aiming:   the turret rotates to point at the mouse cursor.
@@ -24,6 +32,7 @@ namespace Depths.Player
     /// Setup on the Sub root object, together with a Rigidbody2D (Gravity Scale 0,
     /// Freeze Rotation Z) and a collider. Assign the InputReader and RunState assets, the Turret child,
     /// the Weapon SpriteRenderer (under Turret), the weapon slots and the hull SpriteRenderer (on Visuals).
+    /// The sub starts under player control; at the base, the BaseScreen parks it.
     /// </summary>
     [RequireComponent(typeof(Rigidbody2D))]
     public class Submarine : MonoBehaviour, IHittable
@@ -79,9 +88,6 @@ namespace Depths.Player
         [Tooltip("After taking a hit, the sub ignores further hits for this many seconds (and blinks).")]
         [SerializeField] private float invulnerableTime = 0.8f;
 
-        [Tooltip("TEMPORARY: seconds between the sub being destroyed and the scene restarting.")]
-        [SerializeField] private float restartDelay = 2f;
-
         [Header("Oxygen")]
         [Tooltip("Seconds of air when the dive starts. At 0 the dive is over.")]
         [SerializeField] private float maxOxygen = 120f;
@@ -110,6 +116,9 @@ namespace Depths.Player
         private float invulnerableUntil;
         private bool isDestroyed;
         private Claw activeClaw;   // the claw that is out right now, or null
+        private SubControl control = SubControl.Player;
+        private Vector2 autopilotSteering;   // the fake WASD input the autopilot holds down
+        private float autopilotEndTime;      // when the autopilot hands over to the player (Time.time)
 
         // ---------------------------------------------------------------- Unity events
 
@@ -123,12 +132,15 @@ namespace Depths.Player
             SelectSlot(0);
         }
 
-        // While the player's sub exists in the scene, the player can control it,
-        // and it is the one enemies chase.
+        // While the player's sub exists in the scene, it is the one enemies chase,
+        // and the player can control it unless it starts parked.
         // (Temporary owner: once we build game flow in M5, game flow will decide when input is on.)
         private void OnEnable()
         {
-            input.EnableGameplayInput();
+            if (control == SubControl.Player)
+            {
+                input.EnableGameplayInput();
+            }
             Current = this;
         }
 
@@ -159,8 +171,15 @@ namespace Depths.Player
             {
                 return;
             }
-            UpdateAiming();
-            UpdateWeapons();   // after aiming, so shots use this frame's aim direction
+            UpdateAutopilot();
+
+            // Only the player aims and fires (not while parked at the base or during the launch).
+            if (control == SubControl.Player)
+            {
+                UpdateAiming();
+                UpdateWeapons();   // after aiming, so shots use this frame's aim direction
+            }
+
             UpdateOxygen();
             UpdateRunDisplayValues();
             UpdateFacing();
@@ -209,17 +228,78 @@ namespace Depths.Player
         }
 
         /// <summary>
-        /// The direction the player is steering right now (WASD), even if something holds the sub back.
+        /// The direction the sub is being steered right now, even if something holds the sub back:
+        /// the player's WASD, or the autopilot's direction during the launch.
         /// The claw uses it to tell whether the player is pulling away during extraction.
         /// </summary>
-        /// <returns>Each axis -1, 0 or 1 (e.g. (1, 1) = right + up). (0, 0) when no key is held.</returns>
+        /// <returns>
+        /// Each axis -1, 0 or 1 (e.g. (1, 1) = right + up). (0, 0) when no key is held, while parked,
+        /// or after the sub is destroyed.
+        /// </returns>
         public Vector2 GetMoveInput()
         {
             if (isDestroyed)
             {
                 return Vector2.zero;
             }
-            return input.GetMove();
+            return GetSteering();
+        }
+
+        /// <summary>
+        /// Who is steering the sub right now. Game flow uses it to see when the launch is over.
+        ///
+        /// Example:  if (sub.GetControl() == SubControl.Player) { /* the launch is over, the dive has begun */ }
+        /// </summary>
+        /// <returns>Player (normal dive), Parked (at the base) or Autopilot (during the launch).</returns>
+        public SubControl GetControl()
+        {
+            return control;
+        }
+
+        /// <summary>
+        /// Takes the controls away from the player: the sub coasts to a stop and holds still,
+        /// doesn't aim or fire, and uses no air. Used at the base while the menus are open.
+        ///
+        /// Example:  sub.Park();
+        /// </summary>
+        public void Park()
+        {
+            control = SubControl.Parked;
+            input.DisableGameplayInput();
+        }
+
+        /// <summary>
+        /// The sub steers itself as if the player held down keys, then hands control to the player.
+        /// It moves with its normal movement code, so its speed carries straight over when the player
+        /// takes control: the launch from the base into the sea looks like one smooth move.
+        /// The player cannot steer, aim or fire until the autopilot is done.
+        ///
+        /// Example:  sub.StartAutopilot(new Vector2(1f, -1f), 2f);   // right + down for 2 seconds
+        /// </summary>
+        /// <param name="steering">The keys to "hold": each axis -1, 0 or 1, like WASD (e.g. (1, -1) = right + down).</param>
+        /// <param name="seconds">How long the autopilot drives before the player takes over.</param>
+        public void StartAutopilot(Vector2 steering, float seconds)
+        {
+            control = SubControl.Autopilot;
+            autopilotSteering = steering;
+            autopilotEndTime = Time.time + seconds;
+            input.DisableGameplayInput();
+        }
+
+        /// <summary>
+        /// Gives the sub to the player: WASD steers, the mouse aims, left click fires.
+        /// Called automatically when the autopilot is done; call it yourself to skip the autopilot.
+        ///
+        /// Example:  sub.GiveControlToPlayer();
+        /// </summary>
+        public void GiveControlToPlayer()
+        {
+            if (isDestroyed)
+            {
+                return;
+            }
+            control = SubControl.Player;
+            input.EnableGameplayInput();
         }
 
         /// <summary>
@@ -233,6 +313,41 @@ namespace Depths.Player
         public void AddVelocity(Vector2 change)
         {
             body.linearVelocity += change;
+        }
+
+        /// <summary>
+        /// The weapon in one of the sub's slots. The base's loadout screen uses it to show the current pick.
+        ///
+        /// Example:  WeaponData first = sub.GetWeapon(0);
+        /// </summary>
+        /// <param name="slot">0 = first slot (key 1), 1 = second slot (key 2).</param>
+        /// <returns>The weapon asset, or null if the slot is empty or doesn't exist.</returns>
+        public WeaponData GetWeapon(int slot)
+        {
+            if (slot < 0 || slot >= weaponSlots.Length)
+            {
+                return null;
+            }
+            return weaponSlots[slot];
+        }
+
+        /// <summary>
+        /// Puts a weapon in one of the sub's slots and selects that slot, so the turret shows it at once.
+        /// The base's loadout screen calls it when the player picks a weapon.
+        /// (RunState.Weapons is this same slot list, so the HUD shows the change too.)
+        ///
+        /// Example:  sub.SetWeapon(1, torpedo);   // torpedo in the second slot
+        /// </summary>
+        /// <param name="slot">0 = first slot (key 1), 1 = second slot (key 2). Ignored if the slot doesn't exist.</param>
+        /// <param name="weapon">The weapon asset, or null to empty the slot.</param>
+        public void SetWeapon(int slot, WeaponData weapon)
+        {
+            if (slot < 0 || slot >= weaponSlots.Length)
+            {
+                return;
+            }
+            weaponSlots[slot] = weapon;
+            SelectSlot(slot);
         }
 
         /// <summary>
@@ -266,12 +381,37 @@ namespace Depths.Player
             }
         }
 
+        // ---------------------------------------------------------------- Control
+
+        // Which keys are "held" this moment, whoever is steering: the player, the autopilot, or nobody.
+        private Vector2 GetSteering()
+        {
+            if (control == SubControl.Autopilot)
+            {
+                return autopilotSteering;
+            }
+            if (control == SubControl.Parked)
+            {
+                return Vector2.zero;  // No keys held: the sub coasts to a stop.
+            }
+            return input.GetMove();
+        }
+
+        // When the autopilot's time is up, the player takes over (the sub keeps its speed).
+        private void UpdateAutopilot()
+        {
+            if (control == SubControl.Autopilot && Time.time >= autopilotEndTime)
+            {
+                GiveControlToPlayer();
+            }
+        }
+
         // ---------------------------------------------------------------- Movement
 
         // Horizontal and vertical are handled separately, each with its own speed and feel.
         private void UpdateMovement()
         {
-            Vector2 moveInput = input.GetMove();
+            Vector2 moveInput = GetSteering();
             Vector2 velocity = body.linearVelocity;
 
             velocity.x = MoveAxis(velocity.x, moveInput.x,
@@ -429,8 +569,7 @@ namespace Depths.Player
             enemy.TryAttack(this, contactPoint);
         }
 
-        // The sub stops working and disappears, then the scene restarts.
-        // TEMPORARY: in M5, game flow ends the dive instead (back to base, results screen).
+        // The sub stops working and disappears, and the dive is over (game flow fades out, back to the base).
         private void DestroySub()
         {
             isDestroyed = true;
@@ -440,19 +579,19 @@ namespace Depths.Player
             hullRenderer.enabled = false;    // Placeholder for an explosion effect.
             weaponRenderer.enabled = false;
 
-            Invoke(nameof(RestartScene), restartDelay);
-        }
-
-        private void RestartScene()
-        {
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            GameFlow.Current.EndDive();
         }
 
         // ---------------------------------------------------------------- Oxygen
 
-        // Air runs out over time. At 0 the dive is over (TEMPORARY: same as being destroyed, until M5).
+        // Air runs out over time. At 0 the dive is over (for now the same as being destroyed).
         private void UpdateOxygen()
         {
+            if (control == SubControl.Parked)
+            {
+                return;  // At the base: the dive hasn't started, no air is used.
+            }
+
             run.Oxygen = Mathf.Max(run.Oxygen - Time.deltaTime, 0f);
             if (run.Oxygen <= 0f)
             {
