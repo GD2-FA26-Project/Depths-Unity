@@ -14,7 +14,7 @@ namespace Depths.Player
     ///       it dies lives only here), and writing the dive's numbers into the RunState.
     /// Never does: decide WHEN things happen in the game (base, launch, end of dive): that is GameFlow.
     ///       The sub doesn't know GameFlow exists. GameFlow controls it from outside with
-    ///       SetPlayerControl / SetAutoSteering / StartRun, and watches IsDestroyed().
+    ///       SetPlayerControl / SetAutoSteering / StartRun, and watches IsDestroyed() / RanOutOfOxygen().
     ///
     /// Sections:
     ///   - Control:  either the player steers it, or it "holds keys" set from outside (the launch).
@@ -123,6 +123,7 @@ namespace Depths.Player
         private float nextFireTime;
         private float invulnerableUntil;
         private bool isDestroyed;
+        private bool ranOutOfOxygen;         // why it was destroyed: true = the air ran out, false = the hull broke
         private Claw activeClaw;   // the claw that is out right now, or null
         private bool playerControl;          // starts false: the sub only moves once SetPlayerControl(true) is called
         private Vector2 autoSteering;        // the keys "held" while the player isn't in control
@@ -253,6 +254,18 @@ namespace Depths.Player
         public bool IsDestroyed()
         {
             return isDestroyed;
+        }
+
+        /// <summary>
+        /// Whether the sub was destroyed because its air ran out (rather than its hull breaking).
+        /// GameFlow asks it after IsDestroyed(), so the results screen can say why the dive ended.
+        ///
+        /// Example:  if (sub.IsDestroyed() &amp;&amp; sub.RanOutOfOxygen()) { /* "OUT OF OXYGEN" */ }
+        /// </summary>
+        /// <returns>true once the air has run out (the sub is then destroyed); false otherwise.</returns>
+        public bool RanOutOfOxygen()
+        {
+            return ranOutOfOxygen;
         }
 
         /// <summary>
@@ -586,16 +599,18 @@ namespace Depths.Player
             run.Oxygen = Mathf.Max(run.Oxygen - Time.deltaTime, 0f);
             if (run.Oxygen <= 0f)
             {
+                ranOutOfOxygen = true;
                 DestroySub();
             }
         }
 
         // ---------------------------------------------------------------- Run display values
 
-        // Values that only exist for showing on the HUD.
+        // Values that only exist for showing on the HUD and the results screen.
         private void UpdateRunDisplayValues()
         {
             run.Depth = Mathf.Max(0f, -transform.position.y);  // The surface is at y = 0; 1 unit = 1 meter.
+            run.DeepestDepth = Mathf.Max(run.DeepestDepth, run.Depth);
 
             run.ExtractProgress = -1f;
             if (activeClaw != null)

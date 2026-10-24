@@ -1,0 +1,68 @@
+/* How the results popup looks. Works like CSS: ".name" styles every element with that class,
+   "#name" styles the one element with that name. Edit here or visually in the UI Builder.
+   Colors match the base screen (Base.uss). */
+
+/* ---------- Layout ---------- */
+
+/* Covers the whole screen with a dim layer (the dive stays visible behind it); the panel sits in the middle. */
+.results-screen {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    justify-content: center;
+    align-items: center;
+    background-color: rgba(0, 0, 0, 0.45);
+}
+
+.results-panel {
+    width: 360px;
+    padding: 24px;
+    background-color: rgba(20, 22, 30, 0.92);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.15);
+    border-radius: 2px;
+}
+
+/* ---------- Text ---------- */
+
+/* Why the dive ended. */
+.results-title {
+    margin: 0 0 16px 0;
+    padding: 0;
+    color: rgb(235, 235, 235);
+    font-size: 28px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+}
+
+/* One number (salvage, deepest point). */
+.results-line {
+    margin: 0 0 6px 0;
+    padding: 0;
+    color: rgb(235, 235, 235);
+    font-size: 18px;
+}
+
+/* ---------- Button ---------- */
+
+.results-button {
+    height: 44px;
+    margin: 18px 0 0 0;
+    background-color: rgba(20, 22, 30, 0.85);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.15);
+    border-radius: 2px;
+    color: rgb(235, 235, 235);
+    font-size: 20px;
+    -unity-font-style: bold;
+}
+
+.results-button:hover {
+    border-color: rgb(235, 235, 235);
+}
+
+.results-button:active {
+    background-color: rgba(60, 64, 80, 0.95);
+}

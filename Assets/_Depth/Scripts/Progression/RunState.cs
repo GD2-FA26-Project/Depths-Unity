@@ -9,7 +9,7 @@ namespace Depths.Progression
     ///
     /// Owns: the values only. Never does: any logic (no rules, no decisions).
     ///   - The Submarine writes these values while it plays (it is the only writer).
-    ///   - The HUD only reads them. It never needs to know the Submarine exists.
+    ///   - The HUD and the results screen only read them. They never need to know the Submarine exists.
     ///
     /// The values are NOT saved in the asset file (they only exist while playing).
     /// StartRun resets them at the start of every dive (GameFlow → Submarine.StartRun → here).
@@ -37,8 +37,11 @@ namespace Depths.Progression
         /// <summary>Salvage the sub is carrying (brought back by the claw).</summary>
         public int Salvage { get; set; }
 
-        /// <summary>How deep the sub is, in meters below the surface (y = 0). Display only, for now.</summary>
+        /// <summary>How deep the sub is, in meters below the surface (y = 0). Shown on the HUD.</summary>
         public float Depth { get; set; }
+
+        /// <summary>The deepest the sub has been this dive, in meters. Shown on the results screen.</summary>
+        public float DeepestDepth { get; set; }
 
         /// <summary>
         /// The weapons in the sub's slots for this dive (entries may be null = empty slot).
@@ -71,6 +74,7 @@ namespace Depths.Progression
             Oxygen = maxOxygen;
             Salvage = 0;
             Depth = 0f;
+            DeepestDepth = 0f;
             Weapons = weapons;
             SelectedSlot = 0;
             ExtractProgress = -1f;
