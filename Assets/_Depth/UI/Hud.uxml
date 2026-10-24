@@ -28,7 +28,10 @@
             </ui:VisualElement>
         </ui:VisualElement>
 
-        <!-- Bottom: weapon slots (left), oxygen (right) -->
+        <!-- Bottom: weapon slots (left), oxygen (right).
+             One slot-N element per weapon slot (Submarine.SlotCount). Changing the number of slots:
+             see the change checklist in ARCHITECTURE.md. -->
+
         <ui:VisualElement class="row row--bottom" picking-mode="Ignore">
             <ui:VisualElement class="slots" picking-mode="Ignore">
                 <ui:VisualElement name="slot-1" class="panel slot">
