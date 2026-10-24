@@ -13,8 +13,8 @@ namespace Depths.UI
     /// Owns: showing the RunState's values (read every frame).
     /// Never does: change the game. It only reads the RunState and GameFlow's phase.
     ///
-    /// Visibility rule: hidden while GameFlow's phase is AtBase; shown from the launch on
-    /// (the screen fade is drawn by GameFlow, not here).
+    /// Visibility rule: hidden while GameFlow's phase is AtBase; shown from the launch on, also behind the
+    /// results popup (the screen fade is drawn by GameFlow, not here).
     ///
     /// The layout is in _Depth/UI/Hud.uxml and its looks in Hud.uss. This script finds the elements
     /// by the names given in Hud.uxml (the constants below) and fills in their values.
