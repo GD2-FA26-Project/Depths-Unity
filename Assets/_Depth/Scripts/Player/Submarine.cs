@@ -1,6 +1,5 @@
 using Depths.Combat;
 using Depths.Core;
-using Depths.Enemies;
 using Depths.Progression;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -16,17 +15,23 @@ namespace Depths.Player
     ///       The sub doesn't know GameFlow exists. GameFlow controls it from outside with
     ///       SetPlayerControl / SetAutoSteering / StartRun, and watches IsDestroyed() / RanOutOfOxygen().
     ///
-    /// Sections:
-    ///   - Control:  either the player steers it, or it "holds keys" set from outside (the launch).
-    ///               It starts with NO player control: it only moves once GameFlow hands it over.
-    ///   - Movement: WASD with a heavy underwater feel (speeds up gradually, drifts after you let go).
-    ///               Horizontal (propeller) and vertical (ballast) are tuned separately.
-    ///   - Aiming:   the turret rotates to point at the mouse cursor.
-    ///   - Weapons:  keys 1/2 select a weapon slot, left click fires the selected weapon
-    ///               (a projectile, or the extraction claw: only one claw out at a time).
-    ///   - Hull:     takes damage from hits, is briefly invulnerable afterwards, and is destroyed at 0.
-    ///   - Oxygen:   drains every second while the player has control; at 0 the sub is destroyed.
-    ///   - Visuals:  the hull art faces the direction the sub is actually moving, and blinks after a hit.
+    /// ONE CLASS, SEVERAL FILES: "partial" lets a class be written in more than one file. The compiler joins
+    /// the parts into the one Submarine class, so every file can use every field and method of the others,
+    /// and Unity sees a single component. (This file must keep the name Submarine.cs: Unity finds the
+    /// component by it, and the Sub prefab points to this file's .meta.)
+    ///   - Submarine.cs           (this file) what the sub IS: every field (Inspector and private), the Unity
+    ///                            events (what runs each frame) and Control: either the player steers it, or it
+    ///                            "holds keys" set from outside (the launch). It starts with NO player control.
+    ///   - Submarine.Movement.cs  WASD with a heavy underwater feel (speeds up gradually, drifts after you
+    ///                            let go). Horizontal (propeller) and vertical (ballast) are tuned separately.
+    ///   - Submarine.Weapons.cs   aiming (the turret points at the mouse), weapon slots (keys 1/2, the loadout)
+    ///                            and firing (a projectile, or the extraction claw: only one claw out at a time).
+    ///   - Submarine.Health.cs    the hull (hits, invulnerability after a hit) and the oxygen (drains while
+    ///                            the player has control): at 0 the sub is destroyed.
+    ///   - Submarine.Visuals.cs   the hull faces where it moves and blinks after a hit; HUD-only values (depth).
+    /// Every field stays in this file: the Inspector lists fields in the order they are written, and across
+    /// several files that order isn't guaranteed. The other files only hold methods.
+    ///
     /// The dive's numbers (hull, oxygen, salvage, depth, weapons) are written into the RunState asset,
     /// where the HUD reads them.
     ///
@@ -36,7 +41,7 @@ namespace Depths.Player
     /// The scene also needs a GameFlow, or the sub never gets player control.
     /// </summary>
     [RequireComponent(typeof(Rigidbody2D))]
-    public class Submarine : MonoBehaviour, IHittable
+    public partial class Submarine : MonoBehaviour, IHittable
     {
         /// <summary>
         /// How many weapon slots the sub has. The HUD and the base's loadout screen use it too.
@@ -117,16 +122,17 @@ namespace Depths.Player
         /// </summary>
         public static Submarine Current { get; private set; }
 
-        private Rigidbody2D body;
-        private Camera mainCamera;
-        private Vector2 aimDirection = Vector2.right;
-        private float nextFireTime;
-        private float invulnerableUntil;
-        private bool isDestroyed;
-        private bool ranOutOfOxygen;         // why it was destroyed: true = the air ran out, false = the hull broke
-        private Claw activeClaw;   // the claw that is out right now, or null
-        private bool playerControl;          // starts false: the sub only moves once SetPlayerControl(true) is called
-        private Vector2 autoSteering;        // the keys "held" while the player isn't in control
+        // What the sub remembers while it plays. The comment says which file mostly uses it.
+        private Rigidbody2D body;                    // all files
+        private Camera mainCamera;                   // Weapons (aiming)
+        private Vector2 aimDirection = Vector2.right; // Weapons
+        private float nextFireTime;                  // Weapons
+        private Claw activeClaw;                     // Weapons; the claw that is out right now, or null
+        private float invulnerableUntil;             // Health; Visuals (the blink)
+        private bool isDestroyed;                    // Health; checked everywhere
+        private bool ranOutOfOxygen;                 // Health; why it was destroyed: true = air, false = hull
+        private bool playerControl;                  // this file; starts false: the sub only moves once SetPlayerControl(true) is called
+        private Vector2 autoSteering;                // this file; the keys "held" while the player isn't in control
 
         // ---------------------------------------------------------------- Unity events
 
@@ -162,7 +168,7 @@ namespace Depths.Player
             {
                 return;
             }
-            UpdateMovement();
+            UpdateMovement();                  // Submarine.Movement.cs
         }
 
         // Everything the player sees goes in Update, which runs once per rendered frame.
@@ -175,98 +181,29 @@ namespace Depths.Player
             // Only the player aims and fires (not at the base or during the launch).
             if (playerControl)
             {
-                UpdateAiming();
-                UpdateWeapons();   // after aiming, so shots use this frame's aim direction
+                UpdateAiming();                // Submarine.Weapons.cs
+                UpdateWeapons();               // Submarine.Weapons.cs; after aiming, so shots use this frame's aim
             }
 
-            UpdateOxygen();
-            UpdateRunDisplayValues();
-            UpdateFacing();
-            UpdateDamageBlink();
+            UpdateOxygen();                    // Submarine.Health.cs
+            UpdateRunDisplayValues();          // Submarine.Visuals.cs
+            UpdateFacing();                    // Submarine.Visuals.cs
+            UpdateDamageBlink();               // Submarine.Visuals.cs
         }
 
         // Called by Unity on the first physics step the sub touches another collider.
         private void OnCollisionEnter2D(Collision2D collision)
         {
-            TouchEnemy(collision);
+            TouchEnemy(collision);             // Submarine.Health.cs
         }
 
         // Called by Unity on every following physics step while the sub keeps touching it.
         private void OnCollisionStay2D(Collision2D collision)
         {
-            TouchEnemy(collision);
+            TouchEnemy(collision);             // Submarine.Health.cs
         }
 
-        // ---------------------------------------------------------------- Public API
-
-        /// <summary>
-        /// The direction the turret is aiming in, in world space.
-        /// Weapons use this to know which way to fire.
-        ///
-        /// Example:  rb.linearVelocity = sub.GetAimDirection() * projectileSpeed;
-        /// </summary>
-        /// <returns>
-        /// A direction of length 1 (e.g. (1, 0) = right, (0, 1) = up).
-        /// Starts as (1, 0) until the mouse first moves.
-        /// </returns>
-        public Vector2 GetAimDirection()
-        {
-            return aimDirection;
-        }
-
-        /// <summary>
-        /// How fast and in which direction the sub is moving right now.
-        /// Enemies use it to predict where the sub is going (e.g. the worm cutting off its path).
-        ///
-        /// Example:  Vector2 soon = sub.transform.position + (Vector3)(sub.GetVelocity() * 1f);
-        /// </summary>
-        /// <returns>Velocity in units per second. (0, 0) when standing still.</returns>
-        public Vector2 GetVelocity()
-        {
-            return body.linearVelocity;
-        }
-
-        /// <summary>
-        /// The direction the sub is being steered right now, even if something holds the sub back:
-        /// the player's WASD, or the auto steering while the player isn't in control.
-        /// The claw uses it to tell whether the player is pulling away during extraction.
-        /// </summary>
-        /// <returns>
-        /// Each axis -1, 0 or 1 (e.g. (1, 1) = right + up). (0, 0) when no key is held,
-        /// or after the sub is destroyed.
-        /// </returns>
-        public Vector2 GetMoveInput()
-        {
-            if (isDestroyed)
-            {
-                return Vector2.zero;
-            }
-            return GetSteering();
-        }
-
-        /// <summary>
-        /// Whether the sub has been destroyed (hull or air ran out). GameFlow checks it every frame
-        /// to notice that the dive is over. The rule for WHEN the sub is destroyed lives only in this class.
-        ///
-        /// Example:  if (sub.IsDestroyed()) { /* end the dive */ }
-        /// </summary>
-        /// <returns>true once the sub is destroyed; it stays destroyed until the scene reloads.</returns>
-        public bool IsDestroyed()
-        {
-            return isDestroyed;
-        }
-
-        /// <summary>
-        /// Whether the sub was destroyed because its air ran out (rather than its hull breaking).
-        /// GameFlow asks it after IsDestroyed(), so the results screen can say why the dive ended.
-        ///
-        /// Example:  if (sub.IsDestroyed() &amp;&amp; sub.RanOutOfOxygen()) { /* "OUT OF OXYGEN" */ }
-        /// </summary>
-        /// <returns>true once the air has run out (the sub is then destroyed); false otherwise.</returns>
-        public bool RanOutOfOxygen()
-        {
-            return ranOutOfOxygen;
-        }
+        // ---------------------------------------------------------------- Control (used by GameFlow)
 
         /// <summary>
         /// Starts a new dive in the RunState: full hull and air, no salvage, this sub's weapons,
@@ -320,89 +257,8 @@ namespace Depths.Player
             autoSteering = keys;
         }
 
-        /// <summary>
-        /// Changes the sub's velocity directly, without damage or invulnerability (unlike Hit).
-        /// Used for pulls, e.g. a latched creature dragging the sub toward itself.
-        /// Call it every physics step for a continuous pull; the sub's own movement fights against it.
-        ///
-        /// Example:  sub.AddVelocity(towardCreature * pullStrength * Time.fixedDeltaTime);
-        /// </summary>
-        /// <param name="change">Added to the velocity, in units per second.</param>
-        public void AddVelocity(Vector2 change)
-        {
-            body.linearVelocity += change;
-        }
-
-        /// <summary>
-        /// The weapon in one of the sub's slots. The base's loadout screen uses it to show the current pick.
-        ///
-        /// Example:  WeaponData first = sub.GetWeapon(0);
-        /// </summary>
-        /// <param name="slot">0 = first slot (key 1), 1 = second slot (key 2).</param>
-        /// <returns>The weapon asset, or null if the slot is empty or doesn't exist.</returns>
-        public WeaponData GetWeapon(int slot)
-        {
-            if (slot < 0 || slot >= weaponSlots.Length)
-            {
-                return null;
-            }
-            return weaponSlots[slot];
-        }
-
-        /// <summary>
-        /// Puts a weapon in one of the sub's slots and selects that slot, so the turret shows it at once.
-        /// The base's loadout screen calls it when the player picks a weapon.
-        /// Note: after StartRun, RunState.Weapons IS this sub's slot array (the same object, not a copy),
-        /// so a change here also shows on the HUD.
-        ///
-        /// Example:  sub.SetWeapon(1, torpedo);   // torpedo in the second slot
-        /// </summary>
-        /// <param name="slot">0 = first slot (key 1), 1 = second slot (key 2). Ignored if the slot doesn't exist.</param>
-        /// <param name="weapon">The weapon asset, or null to empty the slot.</param>
-        public void SetWeapon(int slot, WeaponData weapon)
-        {
-            if (slot < 0 || slot >= weaponSlots.Length)
-            {
-                return;
-            }
-            weaponSlots[slot] = weapon;
-            SelectSlot(slot);
-        }
-
-        /// <summary>
-        /// Adds salvage to what the sub is carrying. Called by the claw when it brings back an extracted core.
-        /// </summary>
-        /// <param name="amount">How much salvage to add.</param>
-        public void AddSalvage(int amount)
-        {
-            run.Salvage += amount;
-        }
-
-        /// <summary>
-        /// Called when something hits the sub (e.g. an enemy ramming it).
-        /// Applies the damage to the hull and the push to the velocity, then makes the sub
-        /// invulnerable for a moment. Ignored while invulnerable or after the sub is destroyed.
-        /// </summary>
-        public void Hit(HitInfo hit)
-        {
-            if (isDestroyed || Time.time < invulnerableUntil)
-            {
-                return;
-            }
-
-            body.linearVelocity += hit.Push;
-            run.Hull = Mathf.Max(run.Hull - hit.Damage, 0f);
-            invulnerableUntil = Time.time + invulnerableTime;
-
-            if (run.Hull <= 0f)
-            {
-                DestroySub();
-            }
-        }
-
-        // ---------------------------------------------------------------- Control
-
         // Which keys are "held" this moment: the player's WASD, or the auto steering set from outside.
+        // Movement uses it, and so does GetMoveInput() for the claw.
         private Vector2 GetSteering()
         {
             if (playerControl)
@@ -410,258 +266,6 @@ namespace Depths.Player
                 return input.GetMove();
             }
             return autoSteering;
-        }
-
-        // ---------------------------------------------------------------- Movement
-
-        // Horizontal and vertical are handled separately, each with its own speed and feel.
-        private void UpdateMovement()
-        {
-            Vector2 moveInput = GetSteering();
-            Vector2 velocity = body.linearVelocity;
-
-            velocity.x = MoveAxis(velocity.x, moveInput.x,
-                horizontalMaxSpeed, horizontalAcceleration, horizontalDeceleration);
-            velocity.y = MoveAxis(velocity.y, moveInput.y,
-                verticalMaxSpeed, verticalAcceleration, verticalDeceleration);
-
-            body.linearVelocity = velocity;
-        }
-
-        // Moves one axis of the velocity a small step toward the speed the player wants.
-        // The step size (rate * time) is what creates the gradual, underwater feel.
-        private float MoveAxis(float currentSpeed, float axisInput, float maxSpeed, float acceleration, float deceleration)
-        {
-            float targetSpeed = axisInput * maxSpeed;
-
-            // Key held on this axis: speed up with acceleration. No key: coast to a stop with deceleration.
-            float rate;
-            if (axisInput == 0f)
-            {
-                rate = deceleration;
-            }
-            else
-            {
-                rate = acceleration;
-            }
-
-            return Mathf.MoveTowards(currentSpeed, targetSpeed, rate * Time.fixedDeltaTime);
-        }
-
-        // ---------------------------------------------------------------- Aiming
-
-        private void UpdateAiming()
-        {
-            // 1. Where is the mouse in the game world?
-            Vector2 mouseWorld = mainCamera.ScreenToWorldPoint(input.GetAimScreenPosition());
-
-            // 2. Which direction is that from the turret?
-            Vector2 toMouse = mouseWorld - (Vector2)turret.position;
-            if (toMouse.sqrMagnitude < 0.0001f)
-            {
-                return; // Mouse is exactly on the turret: keep the previous direction.
-            }
-            aimDirection = toMouse.normalized;
-
-            // 3. Rotate the turret. Subtract weaponArtAngle so art drawn pointing down
-            //    ends up pointing at the mouse.
-            turret.rotation = Quaternion.Euler(0f, 0f, GetAimAngle() - weaponArtAngle);
-        }
-
-        // The aim direction as an angle in degrees: 0 = right, 90 = up, 180 = left, -90 = down.
-        private float GetAimAngle()
-        {
-            return Mathf.Atan2(aimDirection.y, aimDirection.x) * Mathf.Rad2Deg;
-        }
-
-        // ---------------------------------------------------------------- Weapons
-
-        private void UpdateWeapons()
-        {
-            int pressedSlot = input.GetSlotPressedThisFrame();
-            if (pressedSlot != -1)
-            {
-                SelectSlot(pressedSlot);
-            }
-
-            if (input.PrimaryFirePressedThisFrame())
-            {
-                TryFire();
-            }
-        }
-
-        // Makes a slot the active one and shows its weapon on the turret.
-        private void SelectSlot(int slot)
-        {
-            if (slot >= weaponSlots.Length)
-            {
-                return; // No such slot (e.g. key 2 pressed while only one slot exists).
-            }
-            run.SelectedSlot = slot;
-
-            WeaponData weapon = weaponSlots[slot];
-            if (weapon != null)
-            {
-                weaponRenderer.sprite = weapon.turretSprite;
-            }
-            else
-            {
-                weaponRenderer.sprite = null; // Empty slot: nothing on the turret.
-            }
-        }
-
-        // Fires the selected weapon from the end of the barrel, if it is ready.
-        private void TryFire()
-        {
-            WeaponData weapon = weaponSlots[run.SelectedSlot];
-            if (weapon == null)
-            {
-                return; // Empty slot.
-            }
-
-            // Only one claw can be out at a time: wait until it has reeled back in.
-            if (weapon.kind == WeaponKind.Claw && activeClaw != null)
-            {
-                return;
-            }
-
-            // One shared cooldown for all slots, so switching weapons can't be used to fire faster.
-            if (Time.time < nextFireTime)
-            {
-                return;
-            }
-            nextFireTime = Time.time + weapon.fireCooldown;
-
-            // Spawn at the barrel's end, rotated to fly along the aim direction (art points right).
-            Vector2 muzzlePosition = (Vector2)turret.position + aimDirection * weapon.muzzleDistance;
-            Quaternion rotation = Quaternion.Euler(0f, 0f, GetAimAngle());
-
-            if (weapon.kind == WeaponKind.Claw)
-            {
-                activeClaw = Instantiate(weapon.clawPrefab, muzzlePosition, rotation);
-                activeClaw.Launch(this, aimDirection, weapon);
-                return;
-            }
-
-            Projectile projectile = Instantiate(weapon.projectilePrefab, muzzlePosition, rotation);
-            projectile.Launch(aimDirection, weapon);
-        }
-
-        // ---------------------------------------------------------------- Hull
-
-        // The sub is the one that notices touching an enemy (it receives every contact, whatever
-        // part of the enemy it touched). The enemy then decides whether that hurts.
-        // collision.collider is the OTHER collider (the enemy's part).
-        private void TouchEnemy(Collision2D collision)
-        {
-            if (isDestroyed)
-            {
-                return;
-            }
-
-            Enemy enemy = collision.collider.GetComponentInParent<Enemy>();
-            if (enemy == null)
-            {
-                return; // Touched a wall or something else harmless.
-            }
-
-            // Where they touch. (A collision can rarely report no contact points; use the part's center then.)
-            Vector2 contactPoint = collision.collider.bounds.center;
-            if (collision.contactCount > 0)
-            {
-                contactPoint = collision.GetContact(0).point;
-            }
-
-            enemy.TryAttack(this, contactPoint);
-        }
-
-        // The sub stops working and disappears. (GameFlow notices through IsDestroyed() and ends the dive.)
-        private void DestroySub()
-        {
-            isDestroyed = true;
-            input.DisableGameplayInput();
-
-            body.simulated = false;          // No more collisions or movement.
-            hullRenderer.enabled = false;    // Placeholder for an explosion effect.
-            weaponRenderer.enabled = false;
-        }
-
-        // ---------------------------------------------------------------- Oxygen
-
-        // Air runs out over time. At 0 the sub is destroyed.
-        private void UpdateOxygen()
-        {
-            if (!playerControl)
-            {
-                return;  // Not under player control (at the base, during the launch): no air is used.
-            }
-
-            run.Oxygen = Mathf.Max(run.Oxygen - Time.deltaTime, 0f);
-            if (run.Oxygen <= 0f)
-            {
-                ranOutOfOxygen = true;
-                DestroySub();
-            }
-        }
-
-        // ---------------------------------------------------------------- Run display values
-
-        // Values that only exist for showing on the HUD and the results screen.
-        private void UpdateRunDisplayValues()
-        {
-            run.Depth = Mathf.Max(0f, -transform.position.y);  // The surface is at y = 0; 1 unit = 1 meter.
-            run.DeepestDepth = Mathf.Max(run.DeepestDepth, run.Depth);
-
-            run.ExtractProgress = -1f;
-            if (activeClaw != null)
-            {
-                run.ExtractProgress = activeClaw.GetExtractProgress();
-            }
-        }
-
-        // ---------------------------------------------------------------- Visuals
-
-        // Face the direction the sub is actually moving left or right.
-        // When reversing, the hull turns once the sub has slowed down and starts moving the other way.
-        // Only the hull art flips; the collider and the turret are not affected.
-        private void UpdateFacing()
-        {
-            float sidewaysSpeed = body.linearVelocity.x;
-
-            if (sidewaysSpeed < -facingSpeedThreshold)
-            {
-                hullRenderer.flipX = true;   // Moving left: face left.
-            }
-            else if (sidewaysSpeed > facingSpeedThreshold)
-            {
-                hullRenderer.flipX = false;  // Moving right: face right.
-            }
-            // Nearly still sideways (idle, or only moving up/down): keep facing the same way.
-        }
-
-        // While invulnerable after a hit, the hull blinks so the player knows they can't be hit.
-        private void UpdateDamageBlink()
-        {
-            Color color = hullRenderer.color;
-
-            if (Time.time < invulnerableUntil)
-            {
-                bool dimmed = Mathf.FloorToInt(Time.time * 12f) % 2 == 0;  // switches 12 times per second
-                if (dimmed)
-                {
-                    color.a = 0.35f;
-                }
-                else
-                {
-                    color.a = 1f;
-                }
-            }
-            else
-            {
-                color.a = 1f;
-            }
-
-            hullRenderer.color = color;
         }
     }
 }

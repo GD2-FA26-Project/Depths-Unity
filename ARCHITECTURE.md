@@ -73,7 +73,10 @@ Scripts/
 ├── Player/
 │   └── Submarine.cs          🔨 THE SUB: movement ✅, facing ✅, aiming ✅, weapon slots + firing ✅,
 │                             taking damage ✅, oxygen ✅, being controlled from outside ✅,
-│                             picking things up, entering doors
+│                             picking things up, entering doors. ONE class in partial files ✅:
+│                             Submarine.cs (every field, Unity events, control by GameFlow),
+│                             .Movement.cs, .Weapons.cs (aiming + slots + firing), .Health.cs (hull + oxygen),
+│                             .Visuals.cs (facing, damage blink, HUD-only values)
 │
 ├── Combat/
 │   ├── Hit.cs                ✅ IHittable interface + HitInfo (damage, stun, push): the shared contract
@@ -325,7 +328,14 @@ so `Submarine.SetWeapon` also changes what the HUD shows. If you make `StartRun`
   (e.g. `// ---------- Movement ----------`) with private helper methods per section.
 - If a class passes roughly 600 lines, split it into **partial class files**
   (`Submarine.Movement.cs`, `Submarine.Weapons.cs`). It stays one class and one component.
-  (`Submarine` is at about 665 lines: due for this split.)
+  `Submarine` is split this way (M5). The rules for a split:
+  - The main file keeps the class's own name (`Submarine.cs`): Unity finds a component by its file name, and
+    prefabs point to that file's `.meta`. Never rename it or delete its `.meta`.
+  - The main file holds **every field** (Inspector and private), the Unity events, and a header that lists
+    the other files. Across files, C# doesn't guarantee the order of fields, and the Inspector shows them
+    in that order. The other files hold only methods, one area each, with a short comment pointing to the main file.
+  - The attributes and the base class / interfaces (`[RequireComponent]`, `: MonoBehaviour, IHittable`) are
+    written once, in the main file. The other parts are just `public partial class Submarine`.
 - A class becomes two only when it would otherwise own two *different kinds of objects*
   (that is why `Projectile` and `Claw` are separate from `Submarine`: they fly around on their own),
   or two different jobs (that is why `BaseScreen` and `GameFlow` are separate: showing vs. deciding).

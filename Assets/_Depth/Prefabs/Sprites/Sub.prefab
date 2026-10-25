@@ -345,7 +345,6 @@ MonoBehaviour:
   weaponRenderer: {fileID: 2390048213253512519}
   maxHull: 100
   invulnerableTime: 0.8
-  restartDelay: 2
   maxOxygen: 120
   hullRenderer: {fileID: 7497631323752667718}
   facingSpeedThreshold: 0.3
