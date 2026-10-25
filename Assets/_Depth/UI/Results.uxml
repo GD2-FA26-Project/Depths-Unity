@@ -1,15 +1,15 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
-    <!-- The results popup after a dive. Structure only: how it looks is in Results.uss, the values and the
-         button are handled by ResultsScreen.cs. Elements with a "name" are the ones ResultsScreen.cs looks up;
-         don't rename them without changing ResultsScreen.cs. -->
-    <Style src="Results.uss" />
+    <!-- The results popup after a dive. Structure only: how it looks is in Popup.uss (shared with the pause menu),
+         the values and the button are handled by ResultsScreen.cs. Elements with a "name" are the ones
+         ResultsScreen.cs looks up; don't rename them without changing ResultsScreen.cs. -->
+    <Style src="Popup.uss" />
 
-    <ui:VisualElement name="results-screen" class="results-screen">
-        <ui:VisualElement class="results-panel">
-            <ui:Label name="title-label" text="DIVE COMPLETE" class="results-title" />
-            <ui:Label name="salvage-label" text="Salvage: 0" class="results-line" />
-            <ui:Label name="depth-label" text="Deepest point: 0 m" class="results-line" />
-            <ui:Button name="return-button" text="RETURN TO BASE" class="results-button" />
+    <ui:VisualElement name="results-screen" class="popup-screen">
+        <ui:VisualElement class="popup-panel">
+            <ui:Label name="title-label" text="DIVE COMPLETE" class="popup-title" />
+            <ui:Label name="salvage-label" text="Salvage: 0" class="popup-line" />
+            <ui:Label name="depth-label" text="Deepest point: 0 m" class="popup-line" />
+            <ui:Button name="return-button" text="RETURN TO BASE" class="popup-button" />
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

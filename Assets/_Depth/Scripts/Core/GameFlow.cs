@@ -9,22 +9,24 @@ namespace Depths.Core
     /// <summary>
     /// Where the game is right now. Only GameFlow changes it; anyone may read it with GameFlow.Current.GetPhase().
     /// Adding a phase? See "Add a game phase" in ARCHITECTURE.md: every screen's visibility rule must be checked.
+    /// (Pausing is not a phase: the game stays in Diving while paused. See GameFlow.IsPaused().)
     /// </summary>
     public enum GamePhase
     {
         AtBase,           // at the surface: the base menus are open, the sub waits (the player can't steer it)
         Launching,        // the sub drives itself from the base into the sea
-        Diving,           // the player steers the sub
+        Diving,           // the player steers the sub (the only phase that can be paused)
         DiveEnding,       // the dive just ended (exit reached, or the sub destroyed): a short pause to see what happened
-        Results,          // the results popup is open, waiting for its RETURN TO BASE button
-        ReturningToBase,  // the screen fades to black, then the scene reloads (back to the base)
+        Results,          // the results popup is open, waiting for its RETURN TO BASE button; the world is frozen
+        ReturningToBase,  // the screen fades to black, then the scene reloads (back to the base); the world is frozen
     }
 
     /// <summary>
     /// Why the dive ended. GameFlow decides it when the dive ends; anyone may read it with
     /// GameFlow.Current.GetDiveEndReason().
     /// CHANGE CHECKLIST (see ARCHITECTURE.md, "Add a way for a dive to end"): a new reason also needs
-    /// its check in GameFlow.UpdateDiving() and its title in ResultsScreen.ShowWhyItEnded().
+    /// its check in GameFlow.UpdateDiving() (or a request method, like EndDiveEarly()) and its title
+    /// in ResultsScreen.ShowWhyItEnded().
     /// </summary>
     public enum DiveEndReason
     {
@@ -32,6 +34,7 @@ namespace Depths.Core
         ReachedExit,    // the sub came back to the level's entrance (a DiveExit)
         HullDestroyed,  // the hull broke
         OutOfOxygen,    // the air ran out
+        EndedEarly,     // the player chose END DIVE in the pause menu
     }
 
     /// <summary>
@@ -40,17 +43,21 @@ namespace Depths.Core
     /// Owns:
     ///   - the phase (AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → scene reload → AtBase)
     ///     and every move between phases
-    ///   - who controls the sub: GameFlow at the base, during the launch and after the dive; the player during the dive
+    ///   - who controls the sub: GameFlow at the base, during the launch, while paused and after the dive;
+    ///     the player during the dive
     ///   - when the run starts (full hull and air)
-    ///   - what ends a dive and why (back at an exit, hull broken, air gone)
+    ///   - what ends a dive and why (back at an exit, hull broken, air gone, END DIVE in the pause menu)
+    ///   - pausing (Escape, only during the dive) and freezing the world (Time.timeScale): the world is frozen
+    ///     while paused and behind the results popup. Nothing else sets Time.timeScale.
     ///   - the screen fade (in when the scene starts, out when returning to the base) and the scene reload
-    /// Never does: menus or popups (BaseScreen, ResultsScreen), how the sub moves, fights or dies (Submarine),
-    /// HUD values (Hud).
+    /// Never does: menus or popups (BaseScreen, ResultsScreen, PauseMenu), how the sub moves, fights or dies
+    /// (Submarine), HUD values (Hud).
     ///
     /// How the others relate to it (knowledge only points one way: screens → GameFlow → Submarine, DiveExit):
     ///   - BaseScreen:    shown only while AtBase. Its START DIVING button asks for StartDive().
-    ///   - Hud:           hidden while AtBase.
+    ///   - Hud:           hidden while AtBase (shown while paused).
     ///   - ResultsScreen: shown during Results and ReturningToBase. Its RETURN TO BASE button asks for ReturnToBase().
+    ///   - PauseMenu:     shown while IsPaused(). Its RESUME button asks for Resume(), END DIVE for EndDiveEarly().
     ///   - Submarine:     doesn't know GameFlow exists. GameFlow controls it with SetPlayerControl /
     ///                    SetAutoSteering / StartRun and checks IsDestroyed() every frame.
     ///   - DiveExit:      doesn't know GameFlow exists. GameFlow asks it whether the sub is at an exit.
@@ -59,11 +66,13 @@ namespace Depths.Core
     ///   - the launch (direction, duration), the pause before the results, the fade time:  the Inspector fields
     ///   - what happens when a phase begins:                                               the "Phase changes" section
     ///   - what ends a dive:  UpdateDiving(). A new reason: see "Add a way for a dive to end" in ARCHITECTURE.md.
+    ///   - when the game can be paused:   Pause().   When the world is frozen:   FreezeWorldWhenNeeded().
+    ///   - the pause key:                 the Menu map in DepthsControls.inputactions.
     ///
     /// Setup: exactly ONE per scene that has a sub (there is a GameFlow prefab). A GameObject with a UIDocument
     /// (Source Asset = Fade.uxml, Panel Settings assigned, Sort Order higher than the other screens so the fade
-    /// covers them) and this component. In a test scene without a base, tick Skip Base.
-    /// The scene also needs a DiveExit where the sub dives in, or a dive can only end by losing the sub.
+    /// covers them) and this component, with the InputReader asset assigned. In a test scene without a base,
+    /// tick Skip Base. The scene also needs a DiveExit where the sub dives in, or a dive can only end by losing the sub.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     public class GameFlow : MonoBehaviour
@@ -71,6 +80,11 @@ namespace Depths.Core
         [Header("Testing")]
         [Tooltip("Start diving right away, without the base. Tick it in test scenes that have no base.")]
         [SerializeField] private bool skipBase;
+
+        [Header("Input")]
+        [Tooltip("The InputReader asset (in _Depth/Settings). GameFlow only reads the menu keys from it " +
+                 "(Escape to pause); the sub reads its own controls.")]
+        [SerializeField] private InputReader input;
 
         [Header("Launch (from the base into the sea)")]
         [Tooltip("The keys the sub holds during the launch, like WASD: (1, -1) = right + down. " +
@@ -98,15 +112,20 @@ namespace Depths.Core
         /// </summary>
         public static GameFlow Current { get; private set; }
 
+        // Two kinds of timers below:
+        //   Time.time          = game time. It stops while the world is frozen, so these timers freeze too.
+        //   Time.unscaledTime  = real time. It keeps running while frozen: used for the fade, which must
+        //                        still play behind the frozen results.
         private GamePhase phase = GamePhase.AtBase;
+        private bool isPaused;            // only ever true during Diving: the world is frozen and the player has no control
         private DiveEndReason diveEndReason = DiveEndReason.None;
         private Submarine sub;
         private VisualElement fade;
         private float launchEndTime;      // Launching: when the player takes over (a Time.time value)
         private bool subHasLeftExit;      // Diving: the sub has been outside every exit since the dive began
         private float resultsTime;        // DiveEnding: when the results popup opens (a Time.time value)
-        private float fadeInStartTime;    // when this scene started (a Time.time value): the screen fades in from black
-        private float fadeOutStartTime;   // ReturningToBase: when the screen starts going black (a Time.time value)
+        private float fadeInStartTime;    // when this scene started (a Time.unscaledTime value): the screen fades in from black
+        private float fadeOutStartTime;   // ReturningToBase: when the screen starts going black (a Time.unscaledTime value)
 
         // ---------------------------------------------------------------- Unity events
 
@@ -118,6 +137,7 @@ namespace Depths.Core
         // Also runs when you exit Play mode, so Current never points to an old GameFlow (domain reload is off).
         private void OnDisable()
         {
+            input.DisableMenuInput();
             if (Current == this)
             {
                 Current = null;
@@ -128,8 +148,16 @@ namespace Depths.Core
         // and every DiveExit has registered itself too.
         private void Start()
         {
+            // Time.timeScale survives scene loads, and the last scene was frozen when it reloaded
+            // (behind the results). Start every scene with the world running.
+            Time.timeScale = 1f;
+
             fade = GetComponent<UIDocument>().rootVisualElement.Q<VisualElement>(FadeName);
-            fadeInStartTime = Time.time;
+            fadeInStartTime = Time.unscaledTime;
+
+            // The menu keys (Escape) stay on for the whole scene. The sub's own controls are switched on
+            // and off separately, by SetPlayerControl.
+            input.EnableMenuInput();
 
             sub = Submarine.Current;
             if (sub == null)
@@ -160,25 +188,15 @@ namespace Depths.Core
 
         private void Update()
         {
-            if (phase == GamePhase.Launching)
-            {
-                UpdateLaunching();
-            }
-            else if (phase == GamePhase.Diving)
-            {
-                UpdateDiving();
-            }
-            else if (phase == GamePhase.DiveEnding)
-            {
-                UpdateDiveEnding();
-            }
-            else if (phase == GamePhase.ReturningToBase)
-            {
-                UpdateReturningToBase();
-            }
-            // AtBase and Results have nothing to do every frame: they wait for a screen's request
-            // (StartDive, ReturnToBase).
+            UpdatePauseKey();
 
+            // While paused nothing in the world can change, so the phase waits too.
+            if (!isPaused)
+            {
+                UpdateCurrentPhase();
+            }
+
+            FreezeWorldWhenNeeded();
             ShowFade();
         }
 
@@ -193,6 +211,18 @@ namespace Depths.Core
         public GamePhase GetPhase()
         {
             return phase;
+        }
+
+        /// <summary>
+        /// Whether the game is paused. The pause menu uses it to decide whether to show itself.
+        /// While paused, the phase stays Diving.
+        ///
+        /// Example:  if (GameFlow.Current.IsPaused()) { /* show the pause menu */ }
+        /// </summary>
+        /// <returns>true while paused (only possible during the dive); false otherwise.</returns>
+        public bool IsPaused()
+        {
+            return isPaused;
         }
 
         /// <summary>
@@ -228,6 +258,64 @@ namespace Depths.Core
         }
 
         /// <summary>
+        /// Asks to pause: the world freezes (nothing moves, no air is used, every timer stops) and the player
+        /// can't steer, aim or fire. The Escape key calls it; the pause menu shows itself while IsPaused().
+        /// Ignored unless the player is diving (not at the base, during the launch or after the dive),
+        /// or if the game is already paused.
+        ///
+        /// Example:  GameFlow.Current.Pause();
+        /// </summary>
+        public void Pause()
+        {
+            if (phase != GamePhase.Diving || isPaused)
+            {
+                return;
+            }
+
+            isPaused = true;
+            // The freeze stops movement and physics, but every Update still runs: without this the turret
+            // would follow the mouse and a click on a menu button would fire the weapon.
+            sub.SetPlayerControl(false);
+        }
+
+        /// <summary>
+        /// Asks to continue after a pause: the world runs again and the player has the sub back, with
+        /// everything exactly where it was. The Escape key and the pause menu's RESUME button call it.
+        /// Ignored unless the game is paused.
+        ///
+        /// Example:  GameFlow.Current.Resume();
+        /// </summary>
+        public void Resume()
+        {
+            if (!isPaused)
+            {
+                return;
+            }
+
+            isPaused = false;
+            sub.SetPlayerControl(true);   // Safe: the game can only be paused while diving, when the player has control.
+        }
+
+        /// <summary>
+        /// Asks to end the dive now, from the pause menu: the results popup opens at once ("DIVE ENDED"),
+        /// the world stays frozen behind it, and the salvage is kept (like every other way a dive ends).
+        /// The PauseMenu calls it when END DIVE is clicked. Ignored unless the game is paused.
+        ///
+        /// Example:  GameFlow.Current.EndDiveEarly();
+        /// </summary>
+        public void EndDiveEarly()
+        {
+            if (!isPaused)
+            {
+                return;
+            }
+
+            isPaused = false;
+            EndDive(DiveEndReason.EndedEarly);
+            ShowResults();   // Skip DiveEnding's pause: there is nothing to watch, the player chose this.
+        }
+
+        /// <summary>
         /// Asks to go back to the base after a dive: the screen fades to black, then the scene reloads
         /// and starts at the base. The ResultsScreen calls it when RETURN TO BASE is clicked.
         /// Ignored unless the results are showing.
@@ -242,10 +330,33 @@ namespace Depths.Core
             }
 
             phase = GamePhase.ReturningToBase;
-            fadeOutStartTime = Time.time;
+            fadeOutStartTime = Time.unscaledTime;   // Real time: the world is frozen behind the results.
         }
 
         // ---------------------------------------------------------------- Each phase, every frame
+
+        // Runs the current phase's every-frame check (not called while paused).
+        private void UpdateCurrentPhase()
+        {
+            if (phase == GamePhase.Launching)
+            {
+                UpdateLaunching();
+            }
+            else if (phase == GamePhase.Diving)
+            {
+                UpdateDiving();
+            }
+            else if (phase == GamePhase.DiveEnding)
+            {
+                UpdateDiveEnding();
+            }
+            else if (phase == GamePhase.ReturningToBase)
+            {
+                UpdateReturningToBase();
+            }
+            // AtBase and Results have nothing to do every frame: they wait for a screen's request
+            // (StartDive, ReturnToBase).
+        }
 
         // The launch is over when its time is up (or if the sub is destroyed on the way).
         private void UpdateLaunching()
@@ -289,14 +400,15 @@ namespace Depths.Core
         {
             if (Time.time >= resultsTime)
             {
-                phase = GamePhase.Results;
+                ShowResults();
             }
         }
 
         // Once the screen is fully black, reload the scene: back to the base.
+        // Real time, because the world is frozen during this phase.
         private void UpdateReturningToBase()
         {
-            if (Time.time >= fadeOutStartTime + fadeSeconds)
+            if (Time.unscaledTime >= fadeOutStartTime + fadeSeconds)
             {
                 ReloadScene();
             }
@@ -322,7 +434,7 @@ namespace Depths.Core
         }
 
         // DiveEnding: the player loses control (no more steering, firing or air use) and the sub coasts to a stop.
-        // UpdateDiveEnding opens the results after endDelay seconds.
+        // UpdateDiveEnding opens the results after endDelay seconds (EndDiveEarly opens them at once).
         // Salvage is kept however the dive ended (team decision, for now). (Later: bank it in the Profile here.)
         private void EndDive(DiveEndReason reason)
         {
@@ -331,6 +443,13 @@ namespace Depths.Core
             resultsTime = Time.time + endDelay;
             sub.SetPlayerControl(false);         // Ignored by the sub if it was destroyed.
             sub.SetAutoSteering(Vector2.zero);
+        }
+
+        // Results: the results popup opens (the ResultsScreen sees the phase) and the world freezes behind it.
+        // Then the game waits for ReturnToBase().
+        private void ShowResults()
+        {
+            phase = GamePhase.Results;
         }
 
         // The sub decides when it is destroyed; it also tells us whether the air or the hull gave out.
@@ -353,20 +472,60 @@ namespace Depths.Core
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
+        // ---------------------------------------------------------------- Pause and world freeze
+
+        // Escape pauses, or resumes when already paused. Pause() and Resume() ignore it when it doesn't fit
+        // (e.g. at the base or during the results).
+        private void UpdatePauseKey()
+        {
+            if (!input.PausePressedThisFrame())
+            {
+                return;
+            }
+
+            if (isPaused)
+            {
+                Resume();
+            }
+            else
+            {
+                Pause();
+            }
+        }
+
+        // The one place that decides whether the world is frozen (Time.timeScale = 0) or running (1).
+        // Frozen while paused, and behind the results popup until the scene reloads (so nothing can hit the
+        // sub while the player reads the results).
+        // Frozen means: FixedUpdate (all movement and physics) stops, Time.deltaTime is 0 and Time.time stands
+        // still, so every timer continues with the same time left. Update still runs (see Pause()).
+        private void FreezeWorldWhenNeeded()
+        {
+            bool frozen = isPaused || phase == GamePhase.Results || phase == GamePhase.ReturningToBase;
+            if (frozen)
+            {
+                Time.timeScale = 0f;
+            }
+            else
+            {
+                Time.timeScale = 1f;
+            }
+        }
+
         // ---------------------------------------------------------------- Fade
 
         // The black cover over the whole screen: 1 = black, 0 = clear.
         // Fades in when the scene starts; fades out when returning to the base.
+        // Real time, so it also plays while the world is frozen.
         private void ShowFade()
         {
             float blackness;
             if (phase == GamePhase.ReturningToBase)
             {
-                blackness = Mathf.Clamp01((Time.time - fadeOutStartTime) / fadeSeconds);
+                blackness = Mathf.Clamp01((Time.unscaledTime - fadeOutStartTime) / fadeSeconds);
             }
             else
             {
-                blackness = 1f - Mathf.Clamp01((Time.time - fadeInStartTime) / fadeSeconds);
+                blackness = 1f - Mathf.Clamp01((Time.unscaledTime - fadeInStartTime) / fadeSeconds);
             }
             fade.style.opacity = blackness;
         }

@@ -60,7 +60,7 @@ Scripts/
 │   ├── Input/InputReader.cs  ✅ [asset] keyboard/mouse → game intentions; dragged into prefabs that need input
 │   ├── GameFlow.cs           🔨 [scene object] WHAT HAPPENS WHEN: the phase (at base ✅, launching ✅,
 │   │                         diving ✅, end of dive + results ✅), who controls the sub ✅, what ends a dive ✅,
-│   │                         fade + reload ✅, pause (later)
+│   │                         fade + reload ✅, pause + world freeze ✅
 │   └── GameDatabase.cs       [data] lists every data asset; the one asset loaded from Resources/
 │
 ├── Progression/              WHAT THE PLAYER HAS
@@ -98,12 +98,13 @@ Scripts/
     ├── BaseScreen.cs         🔨 the base: menu ✅, camera views ✅, weapon picks ✅ (M5); upgrade tree,
     │                         enemy notes (M6) (UI Toolkit: _Depth/UI/Base.uxml + Base.uss)
     ├── ResultsScreen.cs      ✅ the popup after a dive: why it ended, salvage, deepest depth, RETURN TO BASE
-    │                         (UI Toolkit: _Depth/UI/Results.uxml + Results.uss)
-    └── PauseMenu.cs          pause / resume / quit dive
+    │                         (UI Toolkit: _Depth/UI/Results.uxml + Popup.uss)
+    └── PauseMenu.cs          ✅ the popup while paused: RESUME, END DIVE (UI Toolkit: _Depth/UI/Pause.uxml + Popup.uss)
 ```
 
-UI files: `_Depth/UI/` holds `Hud.uxml/.uss`, `Base.uxml/.uss`, `Results.uxml/.uss` and `Fade.uxml/.uss`
-(GameFlow's screen fade).
+UI files: `_Depth/UI/` holds `Hud.uxml/.uss`, `Base.uxml/.uss`, `Results.uxml`, `Pause.uxml`, `Popup.uss`
+(the look shared by both popups) and `Fade.uxml/.uss` (GameFlow's screen fade).
+The screen prefabs (BaseScreen, HUD, ResultScreen, PauseMenu) are in `_Depth/Prefabs/UI/`.
 Data assets (the files made from the `[data]` classes) live in `Assets/_Depth/Data/`.
 
 ## 3. Who owns what, and how the pieces talk
@@ -113,10 +114,11 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 
 | Class | Owns (the one place for these facts) | Never does |
 |---|---|---|
-| **GameFlow** | the phase (AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → reload) and every move between phases; who controls the sub; when the run starts; what ends a dive and why (`DiveEndReason`); the screen fade; the scene reload. Inspector: launch keys/time, pause before the results, fade time, Skip Base | menus and popups, how the sub moves/fights/dies, HUD values |
+| **GameFlow** | the phase (AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → reload) and every move between phases; who controls the sub; when the run starts; what ends a dive and why (`DiveEndReason`); pausing (Escape, only while Diving) and freezing the world (`Time.timeScale`: while paused and behind the results); the screen fade; the scene reload. Inspector: InputReader, launch keys/time, pause before the results, fade time, Skip Base | menus and popups, how the sub moves/fights/dies, HUD values |
 | **BaseScreen** | the base menus, the ShoreView / LoadoutView cameras, the weapon picks (put on the sub). Shown only AtBase; closes itself (cameras off) when the phase changes | deciding phases, controlling the sub (it only *asks* `GameFlow.StartDive()`) |
 | **Hud** | showing the RunState's values. Hidden AtBase | changing anything |
 | **ResultsScreen** | the popup after a dive: why it ended (from GameFlow), salvage and deepest depth (from the RunState). Shown during Results and ReturningToBase | deciding anything (RETURN TO BASE only *asks* `GameFlow.ReturnToBase()`) |
+| **PauseMenu** | the popup while paused: RESUME and END DIVE. Shown while `IsPaused()` | pausing, resuming or ending anything (Escape is GameFlow's; the buttons only *ask* `Resume()` / `EndDiveEarly()`) |
 | **Submarine** | how the sub moves, aims, fires, takes damage, uses air and gets destroyed (and whether the air or the hull gave out); writing the RunState | knowing that GameFlow, the base or phases exist |
 | **DiveExit** | where the level's exit is (a box, no physics) | ending the dive, knowing about the sub (GameFlow asks `IsInsideAny`) |
 | **RunState** | the current dive's numbers | any logic |
@@ -125,37 +127,41 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 
 ### Direction of knowledge
 ```
- SCREENS         BaseScreen             ResultsScreen                 Hud
- (show, ask)       │ asks StartDive()     │ asks ReturnToBase()        │
-                   │ reads phase          │ reads phase, end reason    │ reads phase
-                   ▼                      ▼                            │
- SYSTEMS         ┌───────────────────────────────────────────┐         │
- (decide when)   │  GameFlow  (the phase; what happens when) │◄────────┘
-                 └──┬─────────────────────────────────────┬──┘
-                    │ controls: SetPlayerControl,         │ asks: IsInsideAny(sub position)
-                    │   SetAutoSteering, StartRun         ▼
-                    │ polls: IsDestroyed(),             DiveExit (where the level's exit is)
+ SCREENS         BaseScreen           ResultsScreen          PauseMenu                  Hud
+ (show, ask)       │ asks StartDive()   │ asks ReturnToBase()  │ asks Resume(),          │
+                   │                    │                      │   EndDiveEarly()        │
+                   │ reads phase        │ reads phase, reason  │ reads IsPaused()        │ reads phase
+                   ▼                    ▼                      ▼                         │
+ SYSTEMS         ┌───────────────────────────────────────────────────────┐               │
+ (decide when)   │  GameFlow  (the phase, the pause; what happens when)  │◄──────────────┘
+                 └──┬─────────────────────────────────────────────────┬──┘
+                    │ controls: SetPlayerControl,                     │ asks: IsInsideAny(sub position)
+                    │   SetAutoSteering, StartRun                     ▼
+                    │ polls: IsDestroyed(),                         DiveExit (where the level's exit is)
                     │   RanOutOfOxygen()
  GAMEPLAY           ▼
  (do things)      Submarine ──fires──► Projectile / Claw ── IHittable.Hit() ──► Enemy
                     │  ▲                                                          │
                     │  └──────────── Submarine.Current (whom to chase) ───────────┘
  DATA        writes ▼
- (numbers)        RunState ◄──reads── Hud, ResultsScreen      InputReader ◄──reads── Submarine
+ (numbers)        RunState ◄──reads── Hud, ResultsScreen      InputReader ◄──reads── Submarine (Sub map), GameFlow (Menu map)
 ```
 Nothing points upward: the Submarine and DiveExit never call GameFlow, GameFlow never calls a screen.
 Later: `Enemy ──(died)──► Room ──(cleared)──► DiveDirector`; `Pickup ──(touched by Submarine)──► run`.
 
 ### Rules
 - **Input always goes through the `InputReader` asset.** Nothing else touches the Input System.
+  Two action maps, switched separately: **Sub** (steer, aim, fire, slots; on only while the player controls
+  the sub, via `Submarine.SetPlayerControl`) and **Menu** (Escape; on for the whole scene, via GameFlow).
+- **Only GameFlow sets `Time.timeScale`** (`FreezeWorldWhenNeeded`). Nothing else freezes or speeds up time.
 - **Systems and the live sub are reached through `.Current`** (`GameFlow.Current`, `Submarine.Current`),
   set in their `OnEnable`, cleared in `OnDisable`. Shared data lives in assets (`InputReader`, `RunState`)
   dragged into an Inspector field. There is no `Game` class. Exception: a scene may have several `DiveExit`s,
   so they register in a static list instead and are asked through `DiveExit.IsInsideAny(point)`.
-- **Every screen decides its own visibility from `GameFlow.Current.GetPhase()`.** The list of which screen
-  shows in which phase is in GameFlow's header comment. Screens never change the phase directly; they call
-  a GameFlow request method (`StartDive()`, `ReturnToBase()`), which ignores requests that don't fit the
-  current phase.
+- **Every screen decides its own visibility from `GameFlow.Current.GetPhase()`** (the pause menu from
+  `IsPaused()`). The list of which screen shows when is in GameFlow's header comment. Screens never change
+  the phase directly; they call a GameFlow request method (`StartDive()`, `ReturnToBase()`, `Resume()`,
+  `EndDiveEarly()`), which ignores requests that don't fit the current phase.
 - **Gameplay objects never search the scene** (`FindObjectOfType`, `GameObject.Find`).
   They get what they need from assets, `.Current`, physics contacts, or whoever spawned them.
 - **The Submarine is the only player-side Rigidbody**, so it receives all trigger contacts
@@ -168,7 +174,8 @@ Later: `Enemy ──(died)──► Room ──(cleared)──► DiveDirector`;
 ```
 Scene starts (Game scene: the base on the surface, the dive below it)
   every object's Awake + OnEnable   → Submarine.Current, GameFlow.Current are set; each DiveExit registers
-  every object's Start              → GameFlow.Start: fade in from black; Skip Base ? start diving : EnterBase
+  every object's Start              → GameFlow.Start: time scale back to 1, Menu keys on, fade in from black;
+                                      Skip Base ? start diving : EnterBase
                                       BaseScreen / Hud / ResultsScreen .Start: build their UI (they only READ the phase)
 
   AtBase      the Sub waits at the surface (no player control, no air used); BaseScreen open;
@@ -178,13 +185,16 @@ Scene starts (Game scene: the base on the surface, the dive below it)
      │        BaseScreen sees the phase, closes itself and switches its cameras off → blend to DiveCamera (zoom out)
      │  launch time up ──► sub.SetPlayerControl(true)
   Diving      the player controls the Sub; Hud shows the RunState; (later: DiveDirector's rooms below)
+     │        Escape ⇄ paused: the world freezes, the player loses control, PauseMenu shows; the phase stays Diving
+     │          RESUME (or Escape) → back to the dive;  END DIVE → EndDiveEarly() → straight to Results (EndedEarly)
      │  GameFlow ends the dive when:  the sub is back inside a DiveExit (after having left it) → ReachedExit
      │                                sub.IsDestroyed() → RanOutOfOxygen() ? OutOfOxygen : HullDestroyed
   DiveEnding  the player loses control, the sub coasts to a stop; a short pause (endDelay) to see what happened
      │        (later: salvage → Profile, save)
-  Results     ResultsScreen pops up: why it ended, salvage, deepest depth; Hud still shown behind it
+  Results     ResultsScreen pops up: why it ended, salvage, deepest depth; Hud still shown behind it;
+     │        the world is frozen behind it
      │  RETURN TO BASE ──ResultsScreen asks──► GameFlow.ReturnToBase()
-  ReturningToBase   fade to black (the popup stays until the fade covers it)
+  ReturningToBase   fade to black in real time (the popup stays until the fade covers it); still frozen
      │
   scene reloads ──► everything starts fresh ──► AtBase
 ```
@@ -210,33 +220,48 @@ or has a comment pointing here. If you add such a coupling, add it here.
 1. `GamePhase` (in `GameFlow.cs`), with a comment saying what the phase means.
 2. `GameFlow`: an `Update…` method for it (called from `Update`) and a method in "Phase changes" that starts it.
 3. Check **every screen's visibility rule**: `BaseScreen.Update` (open only AtBase), `Hud.ShowOnlyDuringDive`
-   (hidden AtBase), `ResultsScreen.Update` (shown during Results and ReturningToBase), later `PauseMenu`.
+   (hidden AtBase), `ResultsScreen.Update` (shown during Results and ReturningToBase), `PauseMenu.Update`
+   (shown while paused).
    Update the list in GameFlow's header comment.
 4. If the phase must draw the fade, check `GameFlow.ShowFade` (it fades out only during ReturningToBase).
-5. Update the lifecycle diagram in section 4.
+5. Check `GameFlow.FreezeWorldWhenNeeded` (should the world be frozen in it?) and `GameFlow.Pause`
+   (can it be paused? Only Diving can now). A timer that must run while frozen uses `Time.unscaledTime`.
+6. Update the lifecycle diagram in section 4.
+
+### Keep the pause working
+1. **Project Settings > Input System Package > Update Mode** must stay **Process Events In Dynamic Update**
+   (the default). In "Fixed Update" mode no input is read while the world is frozen, so Escape could never
+   unpause.
+2. New gameplay code freezes by itself only if it follows the time rule in section 7. Code in `Update` that
+   acts without time (e.g. spawning on a key press) keeps running while paused: read input only through the
+   Sub map (it is off while paused), or check `GameFlow.Current.IsPaused()`.
 
 ### Add a way for a dive to end
 1. A value in `DiveEndReason` (in `GameFlow.cs`, marked `CHANGE CHECKLIST`).
 2. Its check in `GameFlow.UpdateDiving()`, calling `EndDive(reason)`. If the fact belongs to the sub,
    add a read-only query on `Submarine` (like `RanOutOfOxygen()`); GameFlow never re-implements the rule.
+   If the player asks for it from a screen, it's a request method instead (like `EndDiveEarly()`).
 3. Its title in `ResultsScreen.ShowWhyItEnded()` (otherwise the popup says "DIVE OVER").
 
 ### Add a screen (UI)
 1. A UXML/USS pair in `_Depth/UI/` and a script in `Scripts/UI/` with a header comment (Owns / Never does /
    visibility rule).
-2. Its visibility comes from `GameFlow.Current.GetPhase()`. If it needs to change what happens, add a request
-   method to `GameFlow` (like `StartDive()`); the screen never changes the phase itself.
+2. Its visibility comes from `GameFlow.Current.GetPhase()` (or `IsPaused()`). If it needs to change what
+   happens, add a request method to `GameFlow` (like `StartDive()`); the screen never changes the phase itself.
+   A popup reuses `Popup.uss` (classes `popup-screen`, `popup-panel`, `popup-title`, `popup-line`, `popup-button`).
 3. Add it to the "How the others relate to it" list in GameFlow's header comment.
 4. UIDocument **Sort Order** below GameFlow's (the fade must cover every screen). Now: Hud and BaseScreen 0,
-   ResultsScreen 5 (popup above the HUD), GameFlow 10.
+   ResultsScreen and PauseMenu 5 (popups above the HUD; never shown together), GameFlow 10.
+5. Make it a prefab in `_Depth/Prefabs/UI/` and put it in every scene that needs it.
 
 ### Rename or add a UI element that code uses
 The UXML `name` and the constant at the top of the screen's script must match (`Hud.cs`, `BaseScreen.cs`,
-`ResultsScreen.cs`, `GameFlow.cs` for `Fade.uxml`). Same for USS classes set from code (`slot--selected` in `Hud.cs`).
+`ResultsScreen.cs`, `PauseMenu.cs`, `GameFlow.cs` for `Fade.uxml`). Same for USS classes set from code (`slot--selected` in `Hud.cs`).
 
 ### Add a scene with a sub (e.g. a test arena)
 1. The GameFlow prefab (tick **Skip Base** if the scene has no base), the Sub, a DiveCamera, the HUD,
-   the ResultsScreen (or the dive can end but nothing offers RETURN TO BASE).
+   the ResultScreen prefab (or the dive can end but nothing offers RETURN TO BASE), the PauseMenu prefab
+   (or Escape freezes the game with no menu; Escape still resumes).
 2. A **DiveExit** where the sub dives in (optional in test scenes: without one, only losing the sub ends a dive).
 3. Add the scene to **File > Build Profiles > Scene List**: the return-to-base reload uses the build index.
 
@@ -258,9 +283,14 @@ so `Submarine.SetWeapon` also changes what the HUD shows. If you make `StartRun`
 | a new way for a dive to end | checklist "Add a way for a dive to end" above |
 | where the exit is, its size | the `DiveExit` object in the scene (position, **Size**) |
 | when the sub dies, how air drains | `Submarine` (`Hit`, `UpdateOxygen`, `DestroySub`) |
+| when the game can be paused | `GameFlow.Pause()` |
+| when the world is frozen | `GameFlow.FreezeWorldWhenNeeded()` |
+| the pause key | the **Menu** map in `DepthsControls.inputactions` |
 | when the HUD / base menu / results popup is visible | that screen's visibility rule |
 | the base menus, weapon choices | `BaseScreen` + `Base.uxml` |
-| the results popup's text and looks | `ResultsScreen` + `Results.uxml` / `Results.uss` |
+| the results popup's text | `ResultsScreen` + `Results.uxml` |
+| the pause menu's buttons and text | `PauseMenu` + `Pause.uxml` |
+| how the popups look (both at once) | `Popup.uss` |
 
 ## 6. Size and organization of large classes
 
@@ -283,6 +313,9 @@ so `Submarine.SetWeapon` also changes what the HUD shows. If you make `StartRun`
 - Gameplay objects keep physics and logic on the root object and the art on a child named `Visuals`.
 - Statics (`GameFlow.Current`, `Submarine.Current`) are set in `OnEnable` and cleared in `OnDisable`
   (which also runs when Play mode exits), because domain reload is disabled.
+- **Time rule** (so everything freezes with the pause): movement and physics go in `FixedUpdate`, anything
+  gradual is multiplied by `Time.deltaTime` / `Time.fixedDeltaTime`, and timers are `Time.time` timestamps.
+  Only screen effects that must keep playing while frozen (the fade) use `Time.unscaledTime`.
 
 ## 8. Build order (milestones → scripts)
 
@@ -292,7 +325,7 @@ so `Submarine.SetWeapon` also changes what the HUD shows. If you make `StartRun`
 | **M2 Stun combat** | `Hit`, `Projectile`, `WeaponData`, `Enemy`, `EnemyData`; `Submarine` gets weapons + damage |
 | **M3 Extraction** | `Claw` ✅; `Enemy` gets weak-point extraction + fleeing ✅ (`Pickup` moved to later) |
 | **M4 HUD** | `RunState` ✅, `Hud` ✅; `Submarine` writes hull/oxygen/salvage into `RunState` ✅ |
-| **M5 Game flow** | `GameFlow` ✅, `BaseScreen` (menu, camera views, weapon picks) ✅, the Game scene (base on the surface + dive) ✅; `Submarine` can be controlled from outside ✅; end of dive: `DiveExit`, `ResultsScreen` ✅; `Profile` (save/load), `PauseMenu` |
+| **M5 Game flow** | `GameFlow` ✅, `BaseScreen` (menu, camera views, weapon picks) ✅, the Game scene (base on the surface + dive) ✅; `Submarine` can be controlled from outside ✅; end of dive: `DiveExit`, `ResultsScreen` ✅; pause + world freeze in `GameFlow` ✅, `PauseMenu` ✅; `Profile` (save/load) |
 | **M6 Data & upgrades** | `GameDatabase`, `UpgradeData`; `BaseScreen` gets the upgrade tree and enemy notes |
 | **M7 Rooms & zones** | `DiveDirector`, `Room`, `ZoneData` |
 
@@ -408,7 +441,7 @@ back toward the target.
 
 ### Input
 - `DepthsControls.inputactions` defines only Depths' actions (map `Sub`: Move, Aim, PrimaryFire,
-  SecondaryFire, slot keys); Unity generates the type-safe `DepthsControls` class. ✅
+  SecondaryFire, slot keys; map `Menu`: Pause = Escape); Unity generates the type-safe `DepthsControls` class. ✅
 - `InputReader` (a ScriptableObject asset in `_Depth/Settings`) is the only class that touches the
   Input System. Scripts that need input get it through an Inspector field, set once in their prefab. ✅
 - Methods mirror the old `Input` class: `GetMove()`, `GetAimScreenPosition()`,
@@ -417,7 +450,9 @@ back toward the target.
   The asset does not enable itself: the Input System disables all actions when Play mode exits, and
   with domain reload disabled the asset's `OnEnable` never runs again. The `Submarine` switches input
   on only in `SetPlayerControl(true)` and off in `SetPlayerControl(false)`, `OnDisable` and when destroyed.
-  The pause menu (later) will take control away through `GameFlow`.
+  Pausing takes control away through `GameFlow` (`SetPlayerControl(false)`). ✅
+- The `Menu` map (Escape) is separate so it stays on while the `Sub` map is off. `GameFlow` switches it on
+  in `Start` (`EnableMenuInput`) and off in `OnDisable`, and polls `PausePressedThisFrame()`. ✅
 
 ### Base and dive share one scene (team decision, M5) ✅
 - The base is the surface of the world (water surface at y = 0): land, shore, the big sub, and the
@@ -463,9 +498,10 @@ back toward the target.
 - **Cost:** every scene with a sub needs the GameFlow prefab (Skip Base ticked if there is no base).
 
 ### End of dive: results popup, then back to the base (M5) ✅
-- A dive ends in one of three ways (`DiveEndReason`): the sub comes back to the level's entrance
-  (`ReachedExit`), the hull breaks (`HullDestroyed`), or the air runs out (`OutOfOxygen`). `GameFlow`
-  decides it and remembers the reason; the screens read it with `GetDiveEndReason()`.
+- A dive ends in one of four ways (`DiveEndReason`): the sub comes back to the level's entrance
+  (`ReachedExit`), the hull breaks (`HullDestroyed`), the air runs out (`OutOfOxygen`), or the player
+  chooses END DIVE in the pause menu (`EndedEarly`). `GameFlow` decides it and remembers the reason; the
+  screens read it with `GetDiveEndReason()`.
 - After the dive ends (`DiveEnding`), the player loses control (no steering, firing or air use) and there is
   a short pause (`endDelay`). Then the results popup opens (`Results`) and the game waits: nothing fades or
   reloads until the player clicks RETURN TO BASE. Only then the screen fades to black and the scene reloads.
@@ -479,8 +515,30 @@ back toward the target.
 - `DiveExit` is a box (`Size`, drawn as a gizmo), not a trigger collider: a trigger would also be touched by
   projectiles and the claw (their `OnTriggerEnter2D`) and would send trigger messages to the sub. A box that
   GameFlow asks about has no side effects.
-- Known gap: during the popup the sub is still in the world, so an enemy could still hit it. The reason
-  shown doesn't change (it was decided when the dive ended). Not handled until it's a problem.
+- The world is frozen behind the popup (see the pause decision below), so nothing can hit the sub while
+  the player reads the results.
+
+### Pause: freeze time, take control away (M5) ✅
+- **Team decisions:** pausing is only possible **during the dive** (not at the base, during the launch or
+  after the dive). The world is also **frozen behind the results popup**. The pause menu has RESUME and
+  END DIVE. END DIVE ends the dive with `DiveEndReason.EndedEarly` and opens the results popup **at once**
+  (no `DiveEnding` pause: there's nothing to watch, and the world stays frozen the whole time). Salvage is kept.
+- Both popups share `Popup.uss`, so the pause menu and the results always look the same.
+- **How the freeze works:** `Time.timeScale = 0`. Unity then stops calling `FixedUpdate` (all movement and
+  physics), `Time.deltaTime` is 0 (no air is used) and `Time.time` stands still, so every timestamp timer
+  (cooldowns, invulnerability, stun) continues with the same time left. The Cinemachine camera holds still
+  (Ignore Time Scale is off). UI Toolkit keeps working, so menus can be clicked.
+- **What the freeze doesn't stop:** `Update` keeps running. That's why pausing also calls
+  `sub.SetPlayerControl(false)`: otherwise the turret follows the mouse and a click on a menu button fires.
+  It's also why Escape lives in its own **Menu** action map, which stays on.
+- **Real-time fade:** the fade and the reload timer use `Time.unscaledTime`, so they still play behind the
+  frozen results. `Time.timeScale` survives scene loads, so `GameFlow.Start` sets it back to 1.
+- **Pause is a flag, not a phase:** the game stays in `Diving` while paused (`IsPaused()`). Resuming then
+  needs no memory of "where were we", and no screen's visibility rule had to change. The phase updates are
+  skipped while paused (nothing in the world can change anyway).
+- **One place decides the freeze:** `FreezeWorldWhenNeeded()` runs every frame and sets the time scale from
+  the state (paused, or Results / ReturningToBase), like `ShowFade`. The game can't get stuck frozen because
+  someone forgot to set it back.
 
 ### Open questions (decide when we reach them)
 - How upgrades change stats: flat bonuses read by `Submarine` at spawn, or a modifier system (M6).

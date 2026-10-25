@@ -1,0 +1,14 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- The pause menu. Structure only: how it looks is in Popup.uss (shared with the results popup),
+         the buttons are handled by PauseMenu.cs. Elements with a "name" are the ones PauseMenu.cs looks up;
+         don't rename them without changing PauseMenu.cs. -->
+    <Style src="Popup.uss" />
+
+    <ui:VisualElement name="pause-menu" class="popup-screen">
+        <ui:VisualElement class="popup-panel">
+            <ui:Label text="PAUSED" class="popup-title" />
+            <ui:Button name="resume-button" text="RESUME" class="popup-button" />
+            <ui:Button name="end-dive-button" text="END DIVE" class="popup-button" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
