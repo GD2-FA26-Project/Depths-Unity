@@ -94,11 +94,14 @@ Scripts/
 │   ├── DiveExit.cs           the level's entrance: a zone where coming back ends the dive (no physics; GameFlow asks it)
 │   ├── DiveDirector.cs       (planned) [scene object] builds the dive: picks rooms, connects them, caps unused doors,
 │   │                         chooses each room's enemies; keeps the camera inside the room the sub is in
-│   ├── Room.cs               (planned) one room prefab: bounds, doors, spawn points (read from its children);
-│   │                         spawns its enemies when the sub enters, locks its doors until they're beaten
+│   ├── Room.cs               one room prefab: size, doors (read from its children), what's wrong with it;
+│   │                         (planned: spawn points, spawning its enemies when the sub enters, locking its doors)
 │   ├── RoomData.cs           (planned) [data] one room's tuning: type, difficulty tier, depth window, weight, prefab
 │   ├── Pickup.cs             (planned) things the sub collects: oxygen, repair (salvage comes back on the claw)
 │   └── ZoneData.cs           (planned) [data] one zone: room pool, enemies, art kit, difficulty curve, pacing rules
+│
+├── Editor/                   EDITOR TOOLS: only in the Unity editor, never in the game
+│   └── RoomEditor.cs         the Room Inspector (problems, "Build greybox walls"), menu Depths > Rooms > Create Test Rooms
 │
 └── UI/                       SCREENS: show things, ask systems to act; never decide
     ├── Hud.cs                the dive HUD (UI Toolkit: _Depth/UI/Hud.uxml + Hud.uss)
@@ -132,7 +135,7 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 | **Profile** | the saved progress (banked salvage, loadout as weapon ids) and the save file: reading and writing it | deciding when to load or save (GameFlow), turning ids back into weapons (BaseScreen), what anything costs |
 | **Enemy / Worm** | how a species moves, attacks, gets stunned and extracted | — |
 | **DiveDirector** (planned) | the dive's layout: which rooms, where, how they connect, capping unused doors; each room's enemies (from the zone's difficulty curve); which room the sub is in (camera bounds, telling a room the sub entered) | running a room's fight, knowing about phases or screens |
-| **Room** (planned) | its own fight: spawning the enemies it was given when the sub enters, locking its doors until they're beaten; its shape facts (bounds, doors, spawn points), read from its children | choosing its enemies or its neighbours |
+| **Room** | its shape facts (size, doors; planned: spawn points), read from its children; what's wrong with it (`FindProblems`); the door width (`Room.DoorWidth`). Planned: its own fight (spawning the enemies it was given when the sub enters, locking its doors until they're beaten) | choosing its enemies or its neighbours |
 | **InputReader** | everything the Input System does | game rules |
 
 ### Direction of knowledge
@@ -603,7 +606,8 @@ back toward the target.
 
 ## 9. Rooms and zones (planned)
 
-How a dive's level is built. Nothing here is built yet; items marked *proposed* still need the team's OK.
+How a dive's level is built. Mostly not built yet (built parts say so); items marked *proposed* still need the
+team's OK.
 
 ### The idea (team decision)
 - **Hand-made rooms, connected differently every dive.** Each room is a prefab built by a designer. When a dive
@@ -665,6 +669,20 @@ Same split as enemies (`EnemyData` holds the numbers, the prefab holds the shape
   and `CaveArena_Hard` (tier 4, late, fixed encounter).
 - **Editor checks** on every room catch mistakes while building it, not mid-dive: doors on the boundary and the
   right width, whole-unit sizes, open space just inside each door, every `RoomData` has a prefab.
+- **How the prefab describes itself (built):**
+  - The room covers a box of `Size` (a `Vector2Int`, so whole units by construction) whose **bottom-left corner
+    is the root's position**. Placing a room is then simple: new corner = old door's world position − new door's
+    offset (`GetDoorOffset`). The root must have no rotation and scale 1.
+  - **A door is an empty child at the center of its opening**, dragged into the `Doors` list. No door script:
+    like weak points, a marker is enough. `Room` works out the side from which edge the marker sits on, so the
+    side can't disagree with the position.
+  - `Room.DoorWidth` (6 units) is the one constant every door uses; `Room.MinSize` (32 × 18) is one screen.
+  - `FindProblems()` returns every rule a room breaks, in plain words. The Room Inspector shows the list and the
+    Scene view draws a broken room in red; the `DiveDirector` will refuse such rooms. Not checked yet: open space
+    inside each door (needs physics), `RoomData` without a prefab (comes with `RoomData`).
+- **Greybox test rooms:** until the SpriteShape art exists, rooms are tested with greybox walls: grey boxes on the
+  `Walls` layer along each edge, 2 units thick, with gaps at the doors (Room Inspector → "Build greybox walls").
+  Menu **Depths > Rooms > Create Test Rooms** makes a set of them in `_Depth/Prefabs/Rooms/Test/`.
 - *Proposed:* **enemies come from a budget.** The `DiveDirector` turns the zone's difficulty curve into an enemy
   budget for each room and fills its spawn points. One room then serves an easy early fight and a hard late one.
   The fixed encounter is the exception.
