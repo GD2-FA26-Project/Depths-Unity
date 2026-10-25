@@ -14,8 +14,9 @@ namespace Depths.EditorTools
     ///     "Build greybox walls" button
     ///   - greybox walls: plain grey boxes along the room's edges with gaps at the doors, on the Walls layer.
     ///     For testing the generator before the real art (SpriteShape walls) exists.
-    ///   - the menu Depths > Rooms > Create Test Rooms: makes a set of greybox test room prefabs
-    ///     in _Depth/Prefabs/Rooms/Test (running it again replaces them).
+    ///   - the menu Depths > Rooms > Create Test Rooms: makes a set of greybox test room prefabs and a door cap
+    ///     in _Depth/Prefabs/Rooms/Test, their RoomData assets in _Depth/Data/Rooms/Test, and a test zone
+    ///     (_Depth/Data/Zones/Test_Zone) that uses them. Running it again rebuilds them.
     ///
     /// To change...
     ///   - the test rooms (sizes, doors):        CreateTestRooms()
@@ -27,10 +28,13 @@ namespace Depths.EditorTools
         private const string GreyboxChildName = "Greybox";
         private const float WallThickness = 2f;
         private static readonly Color WallColor = new Color(0.25f, 0.3f, 0.35f);
+        private static readonly Color CapColor = new Color(0.45f, 0.3f, 0.25f); // brown, to tell caps from walls
 
         // A plain white square, 1 × 1 unit, made once by this tool.
         private const string SquareSpritePath = "Assets/_Depth/Art/Environment/Greybox_Square.png";
         private const string TestRoomFolder = "Assets/_Depth/Prefabs/Rooms/Test";
+        private const string TestRoomDataFolder = "Assets/_Depth/Data/Rooms/Test";
+        private const string TestZonePath = "Assets/_Depth/Data/Zones/Test_Zone.asset";
 
         // Names of Room's private Inspector fields. If you rename a field in Room.cs, rename it here too.
         private const string SizeField = "size";
@@ -195,28 +199,90 @@ namespace Depths.EditorTools
         private static void CreateTestRooms()
         {
             EnsureFolder(TestRoomFolder);
+            EnsureFolder(TestRoomDataFolder);
+            EnsureFolder(Path.GetDirectoryName(TestZonePath).Replace('\\', '/'));
 
             // Entrance: the sea above (top door), ways on down and to the side.
-            CreateTestRoom("Test_Entrance", 64, 36, Door(DoorSide.Top, 32), Door(DoorSide.Bottom, 40), Door(DoorSide.Right, 18));
+            Room entrance = CreateTestRoom("Test_Entrance", 64, 36, Door(DoorSide.Top, 32), Door(DoorSide.Bottom, 40), Door(DoorSide.Right, 18));
             // Standard arenas, 2 × 2 screens, with different door layouts.
-            CreateTestRoom("Test_Arena_A", 64, 36, Door(DoorSide.Top, 20), Door(DoorSide.Bottom, 44), Door(DoorSide.Right, 18));
-            CreateTestRoom("Test_Arena_B", 64, 36, Door(DoorSide.Left, 10), Door(DoorSide.Bottom, 32), Door(DoorSide.Right, 26));
-            CreateTestRoom("Test_Arena_C", 64, 36, Door(DoorSide.Top, 50), Door(DoorSide.Left, 24), Door(DoorSide.Bottom, 12));
+            Room arenaA = CreateTestRoom("Test_Arena_A", 64, 36, Door(DoorSide.Top, 20), Door(DoorSide.Bottom, 44), Door(DoorSide.Right, 18));
+            Room arenaB = CreateTestRoom("Test_Arena_B", 64, 36, Door(DoorSide.Left, 10), Door(DoorSide.Bottom, 32), Door(DoorSide.Right, 26));
+            Room arenaC = CreateTestRoom("Test_Arena_C", 64, 36, Door(DoorSide.Top, 50), Door(DoorSide.Left, 24), Door(DoorSide.Bottom, 12));
             // A vertical shaft, 1 × 3 screens.
-            CreateTestRoom("Test_Shaft", 32, 54, Door(DoorSide.Top, 16), Door(DoorSide.Bottom, 16), Door(DoorSide.Left, 40));
+            Room shaft = CreateTestRoom("Test_Shaft", 32, 54, Door(DoorSide.Top, 16), Door(DoorSide.Bottom, 16), Door(DoorSide.Left, 40));
             // A corridor, 2 × 1 screens.
-            CreateTestRoom("Test_Corridor", 64, 18, Door(DoorSide.Left, 9), Door(DoorSide.Right, 9), Door(DoorSide.Top, 48), Door(DoorSide.Bottom, 16));
+            Room corridor = CreateTestRoom("Test_Corridor", 64, 18, Door(DoorSide.Left, 9), Door(DoorSide.Right, 9), Door(DoorSide.Top, 48), Door(DoorSide.Bottom, 16));
             // A rest room, 1 × 1 screen, a dead end.
-            CreateTestRoom("Test_Rest", 32, 18, Door(DoorSide.Top, 16), Door(DoorSide.Left, 9));
+            Room rest = CreateTestRoom("Test_Rest", 32, 18, Door(DoorSide.Top, 16), Door(DoorSide.Left, 9));
             // The end of the main path: one way in.
-            CreateTestRoom("Test_End", 64, 36, Door(DoorSide.Top, 32));
+            Room end = CreateTestRoom("Test_End", 64, 36, Door(DoorSide.Top, 32));
+
+            // The RoomData assets and the test zone that uses them. Values you changed in an existing asset
+            // (Weight, Max Uses) are kept; only the prefab and type are set again.
+            ZoneData zone = AssetDatabase.LoadAssetAtPath<ZoneData>(TestZonePath);
+            if (zone == null)
+            {
+                zone = ScriptableObject.CreateInstance<ZoneData>();
+                zone.displayName = "Test Zone";
+                AssetDatabase.CreateAsset(zone, TestZonePath);
+            }
+            zone.entranceRoom = CreateTestRoomData(entrance, RoomType.Entrance);
+            zone.endRoom = CreateTestRoomData(end, RoomType.End);
+            zone.rooms = new List<RoomData>();
+            zone.rooms.Add(CreateTestRoomData(arenaA, RoomType.Arena));
+            zone.rooms.Add(CreateTestRoomData(arenaB, RoomType.Arena));
+            zone.rooms.Add(CreateTestRoomData(arenaC, RoomType.Arena));
+            zone.rooms.Add(CreateTestRoomData(shaft, RoomType.Shaft));
+            zone.rooms.Add(CreateTestRoomData(corridor, RoomType.Corridor));
+            zone.rooms.Add(CreateTestRoomData(rest, RoomType.Rest));
+            zone.doorCapPrefab = CreateTestDoorCap();
+            EditorUtility.SetDirty(zone);
 
             AssetDatabase.SaveAssets();
-            Debug.Log($"Test rooms created in {TestRoomFolder}.");
+            Debug.Log($"Test rooms created in {TestRoomFolder}, their RoomData in {TestRoomDataFolder}, the zone at {TestZonePath}.");
+        }
+
+        // Makes (or updates) the RoomData asset for a test room prefab. Returns the asset.
+        private static RoomData CreateTestRoomData(Room prefab, RoomType type)
+        {
+            string path = $"{TestRoomDataFolder}/{prefab.name}.asset";
+            RoomData data = AssetDatabase.LoadAssetAtPath<RoomData>(path);
+            if (data == null)
+            {
+                data = ScriptableObject.CreateInstance<RoomData>();
+                AssetDatabase.CreateAsset(data, path);
+            }
+            data.prefab = prefab;
+            data.type = type;
+            EditorUtility.SetDirty(data);
+            return data;
+        }
+
+        // Makes the greybox door cap prefab: a DoorWidth-wide wall block above its pivot (drawn for a bottom door,
+        // the DiveDirector turns it for the other edges). Returns the prefab.
+        private static GameObject CreateTestDoorCap()
+        {
+            GameObject root = new GameObject("Test_DoorCap");
+            GameObject block = new GameObject("Wall");
+            block.transform.SetParent(root.transform, false);
+            block.transform.localPosition = new Vector2(0f, WallThickness / 2f);
+            block.transform.localScale = new Vector3(Room.DoorWidth, WallThickness, 1f);
+            int wallLayer = LayerMask.NameToLayer("Walls");
+            block.layer = wallLayer < 0 ? 0 : wallLayer;
+
+            SpriteRenderer sprite = block.AddComponent<SpriteRenderer>();
+            sprite.sprite = GetSquareSprite();
+            sprite.color = CapColor;
+            block.AddComponent<BoxCollider2D>();
+
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{TestRoomFolder}/Test_DoorCap.prefab");
+            Object.DestroyImmediate(root);
+            return prefab;
         }
 
         // Builds one greybox room in the open scene, saves it as a prefab (replacing an old one) and removes it from the scene.
-        private static void CreateTestRoom(string roomName, int width, int height, params TestDoor[] doorList)
+        // Returns the saved prefab's Room.
+        private static Room CreateTestRoom(string roomName, int width, int height, params TestDoor[] doorList)
         {
             GameObject root = new GameObject(roomName);
             Room room = root.AddComponent<Room>();
@@ -258,8 +324,9 @@ namespace Depths.EditorTools
             }
 
             BuildGreyboxWalls(room);
-            PrefabUtility.SaveAsPrefabAsset(root, $"{TestRoomFolder}/{roomName}.prefab");
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{TestRoomFolder}/{roomName}.prefab");
             Object.DestroyImmediate(root);
+            return prefab.GetComponent<Room>();
         }
 
         // One door of a test room: its edge and how far along that edge its center is.
