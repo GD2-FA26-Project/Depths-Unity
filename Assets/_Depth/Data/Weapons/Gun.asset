@@ -12,12 +12,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 460e0e228c3adb2499b288a16460a6c7, type: 3}
   m_Name: Gun
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Combat.WeaponData
+  id: 0
   displayName: Gun
   turretSprite: {fileID: 21300000, guid: 2225aefcfc33941419bde596f87ce18b, type: 3}
+  kind: 0
   projectilePrefab: {fileID: 7304942735712358378, guid: 857d59d9a814f2c49ba6c355f56f8405, type: 3}
+  clawPrefab: {fileID: 0}
   fireCooldown: 0.2
   muzzleDistance: 0.95
   projectileSpeed: 20
   projectileLifetime: 1.2
   stun: 8
   push: 0.5
+  clawRange: 9
+  extractTime: 1.5
+  tugStrength: 4

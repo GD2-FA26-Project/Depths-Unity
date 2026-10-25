@@ -12,12 +12,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 460e0e228c3adb2499b288a16460a6c7, type: 3}
   m_Name: Torpedo
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Combat.WeaponData
+  id: 2
   displayName: Torpedo
   turretSprite: {fileID: 21300000, guid: 5432db6a02ed86b49b51116e8d15d701, type: 3}
+  kind: 0
   projectilePrefab: {fileID: 7304942735712358378, guid: 857d59d9a814f2c49ba6c355f56f8405, type: 3}
+  clawPrefab: {fileID: 0}
   fireCooldown: 0.8
   muzzleDistance: 1.1
   projectileSpeed: 12
   projectileLifetime: 2.5
   stun: 35
   push: 3
+  clawRange: 9
+  extractTime: 1.5
+  tugStrength: 4
