@@ -64,7 +64,8 @@ Scripts/
 │   └── GameDatabase.cs       [data] lists every data asset; the one asset loaded from Resources/
 │
 ├── Progression/              WHAT THE PLAYER HAS
-│   ├── Profile.cs            saved progress: banked salvage, unlocked upgrades, loadout, enemy notes; save/load JSON
+│   ├── Profile.cs            🔨 [asset] saved progress in a JSON save file: banked salvage ✅, loadout ✅,
+│   │                         unlocked upgrades and enemy notes (M6)
 │   ├── RunState.cs           ✅ [asset] this dive's numbers: hull, oxygen, salvage, depth, deepest depth, weapons,
 │   │                         extraction progress
 │   └── UpgradeData.cs        [data] one upgrade: cost, requirement, effect
@@ -72,7 +73,10 @@ Scripts/
 ├── Player/
 │   └── Submarine.cs          🔨 THE SUB: movement ✅, facing ✅, aiming ✅, weapon slots + firing ✅,
 │                             taking damage ✅, oxygen ✅, being controlled from outside ✅,
-│                             picking things up, entering doors
+│                             picking things up, entering doors. ONE class in partial files ✅:
+│                             Submarine.cs (every field, Unity events, control by GameFlow),
+│                             .Movement.cs, .Weapons.cs (aiming + slots + firing), .Health.cs (hull + oxygen),
+│                             .Visuals.cs (facing, damage blink, HUD-only values)
 │
 ├── Combat/
 │   ├── Hit.cs                ✅ IHittable interface + HitInfo (damage, stun, push): the shared contract
@@ -95,8 +99,8 @@ Scripts/
 │
 └── UI/                       SCREENS: show things, ask systems to act; never decide
     ├── Hud.cs                ✅ the dive HUD (UI Toolkit: _Depth/UI/Hud.uxml + Hud.uss)
-    ├── BaseScreen.cs         🔨 the base: menu ✅, camera views ✅, weapon picks ✅ (M5); upgrade tree,
-    │                         enemy notes (M6) (UI Toolkit: _Depth/UI/Base.uxml + Base.uss)
+    ├── BaseScreen.cs         🔨 the base: menu ✅, camera views ✅, weapon picks ✅, saved loadout ✅ (M5);
+    │                         upgrade tree, enemy notes (M6) (UI Toolkit: _Depth/UI/Base.uxml + Base.uss)
     ├── ResultsScreen.cs      ✅ the popup after a dive: why it ended, salvage, deepest depth, RETURN TO BASE
     │                         (UI Toolkit: _Depth/UI/Results.uxml + Popup.uss)
     └── PauseMenu.cs          ✅ the popup while paused: RESUME, END DIVE (UI Toolkit: _Depth/UI/Pause.uxml + Popup.uss)
@@ -114,14 +118,15 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 
 | Class | Owns (the one place for these facts) | Never does |
 |---|---|---|
-| **GameFlow** | the phase (AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → reload) and every move between phases; who controls the sub; when the run starts; what ends a dive and why (`DiveEndReason`); pausing (Escape, only while Diving) and freezing the world (`Time.timeScale`: while paused and behind the results); the screen fade; the scene reload. Inspector: InputReader, launch keys/time, pause before the results, fade time, Skip Base | menus and popups, how the sub moves/fights/dies, HUD values |
-| **BaseScreen** | the base menus, the ShoreView / LoadoutView cameras, the weapon picks (put on the sub). Shown only AtBase; closes itself (cameras off) when the phase changes | deciding phases, controlling the sub (it only *asks* `GameFlow.StartDive()`) |
+| **GameFlow** | the phase (AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → reload) and every move between phases; who controls the sub; when the run starts; what ends a dive and why (`DiveEndReason`); pausing (Escape, only while Diving) and freezing the world (`Time.timeScale`: while paused and behind the results); when the Profile is loaded and saved; the screen fade; the scene reload. Inspector: InputReader, RunState, Profile, launch keys/time, pause before the results, fade time, Skip Base | menus and popups, how the sub moves/fights/dies, HUD values |
+| **BaseScreen** | the base menus, the ShoreView / LoadoutView cameras, the weapon picks (put on the sub; when the base opens, the saved loadout first). Shown only AtBase; closes itself (cameras off) when the phase changes | deciding phases, controlling the sub (it only *asks* `GameFlow.StartDive()`), saving |
 | **Hud** | showing the RunState's values. Hidden AtBase | changing anything |
 | **ResultsScreen** | the popup after a dive: why it ended (from GameFlow), salvage and deepest depth (from the RunState). Shown during Results and ReturningToBase | deciding anything (RETURN TO BASE only *asks* `GameFlow.ReturnToBase()`) |
 | **PauseMenu** | the popup while paused: RESUME and END DIVE. Shown while `IsPaused()` | pausing, resuming or ending anything (Escape is GameFlow's; the buttons only *ask* `Resume()` / `EndDiveEarly()`) |
 | **Submarine** | how the sub moves, aims, fires, takes damage, uses air and gets destroyed (and whether the air or the hull gave out); writing the RunState | knowing that GameFlow, the base or phases exist |
 | **DiveExit** | where the level's exit is (a box, no physics) | ending the dive, knowing about the sub (GameFlow asks `IsInsideAny`) |
 | **RunState** | the current dive's numbers | any logic |
+| **Profile** | the saved progress (banked salvage, loadout as weapon ids) and the save file: reading and writing it | deciding when to load or save (GameFlow), turning ids back into weapons (BaseScreen), what anything costs |
 | **Enemy / Worm** | how a species moves, attacks, gets stunned and extracted | — |
 | **InputReader** | everything the Input System does | game rules |
 
@@ -145,6 +150,7 @@ Every class header repeats its line here as **Owns / Never does / To change…**
                     │  └──────────── Submarine.Current (whom to chase) ───────────┘
  DATA        writes ▼
  (numbers)        RunState ◄──reads── Hud, ResultsScreen      InputReader ◄──reads── Submarine (Sub map), GameFlow (Menu map)
+                  Profile  ◄──loads, saves loadout + salvage── GameFlow;  ◄──reads── BaseScreen   (save file: profile.json)
 ```
 Nothing points upward: the Submarine and DiveExit never call GameFlow, GameFlow never calls a screen.
 Later: `Enemy ──(died)──► Room ──(cleared)──► DiveDirector`; `Pickup ──(touched by Submarine)──► run`.
@@ -173,14 +179,17 @@ Later: `Enemy ──(died)──► Room ──(cleared)──► DiveDirector`;
 
 ```
 Scene starts (Game scene: the base on the surface, the dive below it)
-  every object's Awake + OnEnable   → Submarine.Current, GameFlow.Current are set; each DiveExit registers
+  every object's Awake + OnEnable   → GameFlow.Awake loads the Profile from the save file;
+                                      Submarine.Current, GameFlow.Current are set; each DiveExit registers
   every object's Start              → GameFlow.Start: time scale back to 1, Menu keys on, fade in from black;
                                       Skip Base ? start diving : EnterBase
-                                      BaseScreen / Hud / ResultsScreen .Start: build their UI (they only READ the phase)
+                                      BaseScreen / Hud / ResultsScreen .Start: build their UI (they only READ the phase);
+                                      BaseScreen puts the saved loadout on the sub, then fills the weapon dropdowns
 
   AtBase      the Sub waits at the surface (no player control, no air used); BaseScreen open;
      │        camera on ShoreView / LoadoutView
-     │  START DIVING ──BaseScreen asks──► GameFlow.StartDive(): sub.StartRun() (full hull/air, picked weapons)
+     │  START DIVING ──BaseScreen asks──► GameFlow.StartDive(): sub.StartRun() (full hull/air, picked weapons);
+     │                                    the picked weapons are saved as the loadout
   Launching   GameFlow "holds keys" (sub.SetAutoSteering) so the Sub drives right + down into the sea;
      │        BaseScreen sees the phase, closes itself and switches its cameras off → blend to DiveCamera (zoom out)
      │  launch time up ──► sub.SetPlayerControl(true)
@@ -190,8 +199,8 @@ Scene starts (Game scene: the base on the surface, the dive below it)
      │  GameFlow ends the dive when:  the sub is back inside a DiveExit (after having left it) → ReachedExit
      │                                sub.IsDestroyed() → RanOutOfOxygen() ? OutOfOxygen : HullDestroyed
   DiveEnding  the player loses control, the sub coasts to a stop; a short pause (endDelay) to see what happened
-     │        (later: salvage → Profile, save)
-  Results     ResultsScreen pops up: why it ended, salvage, deepest depth; Hud still shown behind it;
+  Results     the dive's salvage is banked in the Profile and saved (the world is frozen now, so it's final);
+     │        ResultsScreen pops up: why it ended, salvage, deepest depth; Hud still shown behind it;
      │        the world is frozen behind it
      │  RETURN TO BASE ──ResultsScreen asks──► GameFlow.ReturnToBase()
   ReturningToBase   fade to black in real time (the popup stays until the fade covers it); still frozen
@@ -269,6 +278,25 @@ The UXML `name` and the constant at the top of the screen's script must match (`
 `BaseScreen.ShownPriority` / `HiddenPriority` must stay **above** the DiveCamera's Priority (unchecked = 0).
 If you give the DiveCamera a priority, raise those two.
 
+### Change what's saved (the Profile)
+1. A field in `Profile.SaveData` (that is exactly what goes into the save file) and a way to read or change it
+   in `Profile` (like `BankedSalvage` / `BankSalvage`). Marked `CHANGE CHECKLIST` in `Profile.cs`.
+2. Decide **when** it is saved in `GameFlow`'s "Saved progress" section (next to `SaveLoadout` and
+   `SaveBankedSalvage`), never in a screen.
+3. **Renaming or removing a `SaveData` field loses that value from every existing save file.** Adding one is
+   safe: an old file doesn't have it, so it starts at its default. If old files need converting, raise
+   `Profile.CurrentVersion` and convert in `Load()`.
+4. To test from a clean start: Profile asset ⋮ menu > **Delete Save File**.
+5. Saved weapons are saved by `WeaponData.id`: **changing a weapon's Id makes every saved loadout forget it**
+   (that slot falls back to the Sub prefab's weapon).
+
+### Add a weapon
+1. A `WeaponData` asset in `_Depth/Data/Weapons` (Create > Depths > Weapon) with its own **Id** (e.g. `torpedo`;
+   never reused, never changed once players have saves). `BaseScreen` logs an error for an empty or repeated Id.
+2. Add it to the BaseScreen prefab's **Weapon Choices**: the dropdowns list it, and the saved loadout is looked
+   up in that list (a saved weapon missing from it is forgotten). M6: `GameDatabase` replaces this list.
+3. Optional: put it in a slot of the Sub prefab, to be a new player's starting weapon.
+
 ### Known coupling: `RunState.Weapons` is the sub's own array
 After `Submarine.StartRun()`, `RunState.Weapons` is the same array object as the sub's slots (not a copy),
 so `Submarine.SetWeapon` also changes what the HUD shows. If you make `StartRun` copy the array,
@@ -289,6 +317,8 @@ so `Submarine.SetWeapon` also changes what the HUD shows. If you make `StartRun`
 | when the HUD / base menu / results popup is visible | that screen's visibility rule |
 | the base menus, weapon choices | `BaseScreen` + `Base.uxml` |
 | the results popup's text | `ResultsScreen` + `Results.uxml` |
+| when progress is saved | `GameFlow`, "Saved progress" section (`SaveLoadout` when the dive starts, `SaveBankedSalvage` when the results open) |
+| the save file's name, where it is, how it's read | `Profile` |
 | the pause menu's buttons and text | `PauseMenu` + `Pause.uxml` |
 | how the popups look (both at once) | `Popup.uss` |
 
@@ -298,7 +328,14 @@ so `Submarine.SetWeapon` also changes what the HUD shows. If you make `StartRun`
   (e.g. `// ---------- Movement ----------`) with private helper methods per section.
 - If a class passes roughly 600 lines, split it into **partial class files**
   (`Submarine.Movement.cs`, `Submarine.Weapons.cs`). It stays one class and one component.
-  (`Submarine` is at about 665 lines: due for this split.)
+  `Submarine` is split this way (M5). The rules for a split:
+  - The main file keeps the class's own name (`Submarine.cs`): Unity finds a component by its file name, and
+    prefabs point to that file's `.meta`. Never rename it or delete its `.meta`.
+  - The main file holds **every field** (Inspector and private), the Unity events, and a header that lists
+    the other files. Across files, C# doesn't guarantee the order of fields, and the Inspector shows them
+    in that order. The other files hold only methods, one area each, with a short comment pointing to the main file.
+  - The attributes and the base class / interfaces (`[RequireComponent]`, `: MonoBehaviour, IHittable`) are
+    written once, in the main file. The other parts are just `public partial class Submarine`.
 - A class becomes two only when it would otherwise own two *different kinds of objects*
   (that is why `Projectile` and `Claw` are separate from `Submarine`: they fly around on their own),
   or two different jobs (that is why `BaseScreen` and `GameFlow` are separate: showing vs. deciding).
@@ -325,7 +362,7 @@ so `Submarine.SetWeapon` also changes what the HUD shows. If you make `StartRun`
 | **M2 Stun combat** | `Hit`, `Projectile`, `WeaponData`, `Enemy`, `EnemyData`; `Submarine` gets weapons + damage |
 | **M3 Extraction** | `Claw` ✅; `Enemy` gets weak-point extraction + fleeing ✅ (`Pickup` moved to later) |
 | **M4 HUD** | `RunState` ✅, `Hud` ✅; `Submarine` writes hull/oxygen/salvage into `RunState` ✅ |
-| **M5 Game flow** | `GameFlow` ✅, `BaseScreen` (menu, camera views, weapon picks) ✅, the Game scene (base on the surface + dive) ✅; `Submarine` can be controlled from outside ✅; end of dive: `DiveExit`, `ResultsScreen` ✅; pause + world freeze in `GameFlow` ✅, `PauseMenu` ✅; `Profile` (save/load) |
+| **M5 Game flow** | `GameFlow` ✅, `BaseScreen` (menu, camera views, weapon picks) ✅, the Game scene (base on the surface + dive) ✅; `Submarine` can be controlled from outside ✅; end of dive: `DiveExit`, `ResultsScreen` ✅; pause + world freeze in `GameFlow` ✅, `PauseMenu` ✅; `Profile`: banked salvage ✅, loadout ✅ |
 | **M6 Data & upgrades** | `GameDatabase`, `UpgradeData`; `BaseScreen` gets the upgrade tree and enemy notes |
 | **M7 Rooms & zones** | `DiveDirector`, `Room`, `ZoneData` |
 
@@ -470,7 +507,8 @@ back toward the target.
   Cost: base and dive live in one scene, which grows over time; fine for a 2D prototype.
 - Weapon picks: the dropdowns list `BaseScreen.weaponChoices` (assets; replaced by `GameDatabase` + unlocks
   in M6). A pick goes straight into the sub with `Submarine.SetWeapon(slot, weapon)` and shows on its turret.
-  TEMPORARY until `Profile` exists: the loadout lives only in the sub, so it isn't remembered.
+  The loadout is remembered between visits (see the Profile decision): the scene reload resets the sub to
+  its prefab, so `BaseScreen` puts the saved weapons back on it before filling the dropdowns.
   Any weapon may go in any slot, duplicates allowed (team to decide whether the harpoon is required).
 - Buttons use `button.clicked += Method` (the first event in the project): a button has no value that
   can be polled. The weapon dropdowns are polled every frame, like the HUD.
@@ -508,7 +546,7 @@ back toward the target.
 - The popup shows why the dive ended, the salvage carried and the deepest point reached
   (`RunState.DeepestDepth`, written by the sub like the other numbers).
 - **Salvage is kept however the dive ended** (team decision, for now; may become a loss on death later).
-  Banking it in the `Profile` will happen in `GameFlow.EndDive` once the Profile exists.
+  It is banked in the `Profile` when the results open (see the Profile decision below).
 - **The exit (team design):** the level will get an entrance; returning to it ends the dive. For now a
   `DiveExit` sits at the water surface where the sub dives in. Because the sub may still be inside it when
   the dive begins, an exit only counts once the sub has been outside every exit.
@@ -539,6 +577,30 @@ back toward the target.
 - **One place decides the freeze:** `FreezeWorldWhenNeeded()` runs every frame and sets the time scale from
   the state (paused, or Results / ReturningToBase), like `ShowFade`. The game can't get stuck frozen because
   someone forgot to set it back.
+
+### Profile: saved progress in a JSON file (M5) ✅
+- **Three lifetimes:** a gameplay object's own fields live until the scene reloads; `RunState` lives for one
+  dive; `Profile` lives for the whole save (it survives reloads and quitting the game).
+- `Profile` is a ScriptableObject asset like `RunState` (dragged into Inspector fields), and its values are not
+  kept in the asset. **The save file is the truth:** `Profile.Load()` reads `profile.json` in
+  `Application.persistentDataPath` fresh every time a scene starts. That also avoids a trap with domain reload
+  off: an asset's values survive between Play sessions, so deleting the save file wouldn't take effect otherwise.
+- **GameFlow decides when:** it loads in `Awake` (every `Awake` runs before any `Start`, so screens can read the
+  Profile in their `Start`), saves the loadout when a dive starts, and banks + saves the salvage when the results
+  open (both in its "Saved progress" section). Screens only read it (`BaseScreen` shows the banked salvage and
+  puts the saved loadout on the sub). The `Submarine` never knows the Profile exists.
+- **The loadout is saved when a dive starts,** not on every dropdown change: starting a dive is when the player
+  has settled on it, and saving stays in GameFlow, not in a screen. Changing weapons at the base and then quitting
+  without diving forgets that change (fine for now).
+- **Weapons are saved by an explicit `WeaponData.id`** (e.g. `"torpedo"`), not by the asset: a save file holds
+  only text and numbers. Not the asset's file name either, which would silently break saves when renamed.
+  `BaseScreen` turns an id back into the asset by looking it up in its Weapon Choices; an unknown id, or a slot
+  with nothing saved, keeps the Sub prefab's weapon. In JSON the loadout is a list: `"loadout": ["gun", "harpoon"]`.
+- **Bank when the results open, not when the dive ends:** during `DiveEnding` the world still runs, so a claw
+  reeling in could still add salvage. From `Results` on the world is frozen, so the amount is final.
+- Quitting the game mid-dive loses the salvage being carried (only the results bank it).
+- One save slot (team decision, for now). `JsonUtility` writes the public fields of the `[Serializable]`
+  `SaveData` class; a `version` number is stored for converting old files later.
 
 ### Open questions (decide when we reach them)
 - How upgrades change stats: flat bonuses read by `Submarine` at spawn, or a modifier system (M6).

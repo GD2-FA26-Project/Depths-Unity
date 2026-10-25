@@ -1,4 +1,6 @@
+using Depths.Combat;
 using Depths.Player;
+using Depths.Progression;
 using Depths.World;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -49,9 +51,11 @@ namespace Depths.Core
     ///   - what ends a dive and why (back at an exit, hull broken, air gone, END DIVE in the pause menu)
     ///   - pausing (Escape, only during the dive) and freezing the world (Time.timeScale): the world is frozen
     ///     while paused and behind the results popup. Nothing else sets Time.timeScale.
+    ///   - WHEN progress is saved: the Profile is loaded every time a scene starts (Awake), the loadout is saved
+    ///     when a dive starts, and the dive's salvage is banked and saved when the results open
     ///   - the screen fade (in when the scene starts, out when returning to the base) and the scene reload
     /// Never does: menus or popups (BaseScreen, ResultsScreen, PauseMenu), how the sub moves, fights or dies
-    /// (Submarine), HUD values (Hud).
+    /// (Submarine), HUD values (Hud), how the save file is read or written (Profile).
     ///
     /// How the others relate to it (knowledge only points one way: screens → GameFlow → Submarine, DiveExit):
     ///   - BaseScreen:    shown only while AtBase. Its START DIVING button asks for StartDive().
@@ -68,10 +72,11 @@ namespace Depths.Core
     ///   - what ends a dive:  UpdateDiving(). A new reason: see "Add a way for a dive to end" in ARCHITECTURE.md.
     ///   - when the game can be paused:   Pause().   When the world is frozen:   FreezeWorldWhenNeeded().
     ///   - the pause key:                 the Menu map in DepthsControls.inputactions.
+    ///   - when progress is saved:        the "Saved progress" section. What is saved: the Profile.
     ///
     /// Setup: exactly ONE per scene that has a sub (there is a GameFlow prefab). A GameObject with a UIDocument
     /// (Source Asset = Fade.uxml, Panel Settings assigned, Sort Order higher than the other screens so the fade
-    /// covers them) and this component, with the InputReader asset assigned. In a test scene without a base,
+    /// covers them) and this component, with the InputReader, RunState and Profile assets assigned. In a test scene without a base,
     /// tick Skip Base. The scene also needs a DiveExit where the sub dives in, or a dive can only end by losing the sub.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
@@ -81,10 +86,16 @@ namespace Depths.Core
         [Tooltip("Start diving right away, without the base. Tick it in test scenes that have no base.")]
         [SerializeField] private bool skipBase;
 
-        [Header("Input")]
-        [Tooltip("The InputReader asset (in _Depth/Settings). GameFlow only reads the menu keys from it " +
+        [Header("Shared assets (in _Depth/Settings)")]
+        [Tooltip("The InputReader asset. GameFlow only reads the menu keys from it " +
                  "(Escape to pause); the sub reads its own controls.")]
         [SerializeField] private InputReader input;
+
+        [Tooltip("The RunState asset. GameFlow reads the dive's salvage from it, to bank it.")]
+        [SerializeField] private RunState run;
+
+        [Tooltip("The Profile asset: the saved progress (banked salvage, loadout). GameFlow loads it and decides when to save it.")]
+        [SerializeField] private Profile profile;
 
         [Header("Launch (from the base into the sea)")]
         [Tooltip("The keys the sub holds during the launch, like WASD: (1, -1) = right + down. " +
@@ -128,6 +139,18 @@ namespace Depths.Core
         private float fadeOutStartTime;   // ReturningToBase: when the screen starts going black (a Time.unscaledTime value)
 
         // ---------------------------------------------------------------- Unity events
+
+        // Load the saved progress first thing. Every Awake runs before any Start, so the screens can
+        // read the Profile in their Start (e.g. the BaseScreen shows the banked salvage).
+        private void Awake()
+        {
+            if (profile == null || run == null)
+            {
+                Debug.LogError("GameFlow: assign the RunState and Profile assets (in _Depth/Settings) on the GameFlow prefab.");
+                return;
+            }
+            profile.Load();
+        }
 
         private void OnEnable()
         {
@@ -255,6 +278,7 @@ namespace Depths.Core
             launchEndTime = Time.time + launchSeconds;
             sub.StartRun();
             sub.SetAutoSteering(launchSteering);
+            SaveLoadout();
         }
 
         /// <summary>
@@ -435,7 +459,6 @@ namespace Depths.Core
 
         // DiveEnding: the player loses control (no more steering, firing or air use) and the sub coasts to a stop.
         // UpdateDiveEnding opens the results after endDelay seconds (EndDiveEarly opens them at once).
-        // Salvage is kept however the dive ended (team decision, for now). (Later: bank it in the Profile here.)
         private void EndDive(DiveEndReason reason)
         {
             phase = GamePhase.DiveEnding;
@@ -450,6 +473,7 @@ namespace Depths.Core
         private void ShowResults()
         {
             phase = GamePhase.Results;
+            SaveBankedSalvage();
         }
 
         // The sub decides when it is destroyed; it also tells us whether the air or the hull gave out.
@@ -470,6 +494,36 @@ namespace Depths.Core
         private void ReloadScene()
         {
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
+        // ---------------------------------------------------------------- Saved progress
+        // The only moments the Profile is saved. What is in it, and how the file is written: Profile.
+
+        // Called when a dive starts (StartDive): the weapons on the sub become the saved loadout,
+        // so the next visit to the base starts with them. Saved now, not at the base, because a dive
+        // is the moment the player has settled on a loadout (and quitting mid-dive keeps it).
+        private void SaveLoadout()
+        {
+            for (int slot = 0; slot < Submarine.SlotCount; slot++)
+            {
+                WeaponData weapon = sub.GetWeapon(slot);
+                string weaponId = "";   // an empty slot
+                if (weapon != null)
+                {
+                    weaponId = weapon.id;
+                }
+                profile.SetLoadoutWeaponId(slot, weaponId);
+            }
+            profile.Save();
+        }
+
+        // Called when the results open (ShowResults), not when the dive ended: during DiveEnding the world
+        // still runs, so a claw reeling in could still add salvage. From here on the world is frozen,
+        // so the amount is final. Salvage is kept however the dive ended (team decision, for now).
+        private void SaveBankedSalvage()
+        {
+            profile.BankSalvage(run.Salvage);
+            profile.Save();
         }
 
         // ---------------------------------------------------------------- Pause and world freeze

@@ -5,8 +5,9 @@
 
     <ui:VisualElement name="base-screen" class="base-screen" picking-mode="Ignore">
 
-        <!-- Shore view: the main menu -->
+        <!-- Shore view: the banked salvage (from the Profile) and the main menu -->
         <ui:VisualElement name="menu-panel" class="base-panel">
+            <ui:Label name="banked-salvage-label" text="SALVAGE: 0" class="banked-salvage-label" />
             <ui:Button name="upgrades-button" text="UPGRADES" class="base-button" />
             <ui:Button name="creature-log-button" text="CREATURE LOG" class="base-button" />
             <ui:Button name="go-diving-button" text="GO DIVING" class="base-button" />

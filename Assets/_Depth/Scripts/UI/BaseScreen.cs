@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Depths.Combat;
 using Depths.Core;
 using Depths.Player;
+using Depths.Progression;
 using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -10,12 +11,14 @@ namespace Depths.UI
 {
     /// <summary>
     /// THE BASE SCREEN: the menus at the surface and the base's two camera views.
-    ///   - Shore view:   UPGRADES and CREATURE LOG (M6, disabled for now) and GO DIVING.
+    ///   - Shore view:   the banked salvage, UPGRADES and CREATURE LOG (M6, disabled for now) and GO DIVING.
     ///   - Loadout view: the camera glides to the sub. Pick a weapon per slot; the sub shows it on its
     ///                   turret right away. START DIVING asks GameFlow to start the dive; BACK returns.
     ///
     /// Owns: the base menus, the ShoreView / LoadoutView cameras, and the weapon picks (put on the sub).
+    ///       When the base opens, it puts the saved loadout back on the sub (the weapons of the last dive).
     /// Never does: decide phases or control the sub (that is GameFlow). It only ASKS GameFlow.StartDive().
+    ///       It only reads the Profile (GameFlow loads and saves it, and saves the loadout when the dive starts).
     ///
     /// Visibility rule: shown only while GameFlow's phase is AtBase. When the phase changes (the launch),
     /// it closes itself: the menu hides and both base cameras switch off, so Cinemachine blends to the
@@ -26,7 +29,8 @@ namespace Depths.UI
     ///
     /// Setup: a GameObject "BaseScreen" with a UIDocument (Source Asset = Base.uxml, Panel Settings assigned)
     /// and this component. Put the ShoreView and LoadoutView cameras under it as children and assign them,
-    /// and fill Weapon Choices with the weapon assets the player may pick. The scene also needs a GameFlow.
+    /// fill Weapon Choices with the weapon assets the player may pick (each with its own Id), and assign the Profile asset.
+    /// The scene also needs a GameFlow.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     public class BaseScreen : MonoBehaviour
@@ -39,11 +43,17 @@ namespace Depths.UI
         [SerializeField] private CinemachineCamera loadoutView;
 
         [Header("Loadout")]
-        [Tooltip("The weapons the player can pick, in the order the dropdowns list them.")]
+        [Tooltip("The weapons the player can pick, in the order the dropdowns list them. " +
+                 "Also the list the saved loadout is looked up in: a saved weapon that isn't here is forgotten.")]
         [SerializeField] private WeaponData[] weaponChoices;
+
+        [Header("Saved progress")]
+        [Tooltip("The Profile asset (in _Depth/Settings). The menu shows its banked salvage; the sub gets its saved loadout.")]
+        [SerializeField] private Profile profile;
 
         // Element names in Base.uxml. If you rename an element there, change it here too.
         private const string ScreenName = "base-screen";
+        private const string BankedSalvageLabelName = "banked-salvage-label";
         private const string MenuPanelName = "menu-panel";
         private const string LoadoutPanelName = "loadout-panel";
         private const string UpgradesButtonName = "upgrades-button";
@@ -69,13 +79,14 @@ namespace Depths.UI
         // ---------------------------------------------------------------- Unity events
 
         // Start, not OnEnable: by now the UIDocument has built the screen from Base.uxml,
-        // and the sub has registered itself as Submarine.Current (in its OnEnable).
+        // the sub has registered itself as Submarine.Current (in its OnEnable),
+        // and GameFlow has loaded the Profile (in its Awake).
         private void Start()
         {
             sub = Submarine.Current;
-            if (sub == null || GameFlow.Current == null)
+            if (sub == null || GameFlow.Current == null || profile == null)
             {
-                Debug.LogError("BaseScreen: the scene needs a Submarine and a GameFlow.");
+                Debug.LogError("BaseScreen: the scene needs a Submarine and a GameFlow, and the Profile asset must be assigned.");
                 enabled = false;
                 return;
             }
@@ -84,6 +95,9 @@ namespace Depths.UI
             screen = root.Q<VisualElement>(ScreenName);
             menuPanel = root.Q<VisualElement>(MenuPanelName);
             loadoutPanel = root.Q<VisualElement>(LoadoutPanelName);
+
+            // Read once: the bank only changes at the end of a dive, and every return to the base reloads the scene.
+            root.Q<Label>(BankedSalvageLabelName).text = "SALVAGE: " + profile.BankedSalvage;
 
             // Buttons can't be polled like the dropdowns, so each one gets the method to run when it is
             // clicked. "+=" adds our method to the button's "clicked" list; the button calls it on a click.
@@ -95,6 +109,10 @@ namespace Depths.UI
             root.Q<Button>(UpgradesButtonName).SetEnabled(false);
             root.Q<Button>(CreatureLogButtonName).SetEnabled(false);
 
+            // The saved weapons go on the sub BEFORE the dropdowns are filled: the dropdowns start on
+            // whatever the sub has, so they then show the saved picks.
+            CheckWeaponIds();
+            PutSavedLoadoutOnSub();
             FillWeaponDropdowns(root);
             OpenMenu();
         }
@@ -151,8 +169,72 @@ namespace Depths.UI
 
         // ---------------------------------------------------------------- Weapon picks
 
+        // Puts the weapons of the last dive back on the sub. The Profile only has their ids (a save file can't
+        // hold an asset), so each id is looked up in weaponChoices. A slot with nothing saved (a new player),
+        // or with an id that isn't in weaponChoices, keeps the weapon set on the Sub prefab.
+        private void PutSavedLoadoutOnSub()
+        {
+            // Last slot first: SetWeapon also selects the slot it changes, so going backwards
+            // leaves the first slot selected, as before (the turret shows the first slot's weapon).
+            for (int i = Submarine.SlotCount - 1; i >= 0; i--)
+            {
+                WeaponData saved = FindWeaponChoice(profile.GetLoadoutWeaponId(i));
+                if (saved != null)
+                {
+                    sub.SetWeapon(i, saved);
+                }
+            }
+        }
+
+        // The weapon in weaponChoices with this id, or null if there is none (or the id is "").
+        private WeaponData FindWeaponChoice(string weaponId)
+        {
+            if (weaponId == "")
+            {
+                return null;
+            }
+
+            foreach (WeaponData weapon in weaponChoices)
+            {
+                if (weapon != null && weapon.id == weaponId)
+                {
+                    return weapon;
+                }
+            }
+            return null;
+        }
+
+        // An empty or repeated id would make the saved loadout forget or mix up weapons, without any error.
+        // So this says it in the Console as soon as the base opens.
+        private void CheckWeaponIds()
+        {
+            List<string> seenIds = new List<string>();
+            foreach (WeaponData weapon in weaponChoices)
+            {
+                if (weapon == null)
+                {
+                    continue;
+                }
+
+                if (weapon.id == "")
+                {
+                    Debug.LogError("BaseScreen: the weapon " + weapon.name + " has no Id, so the saved loadout " +
+                                   "can't remember it. Type one in its Inspector (e.g. \"torpedo\").");
+                }
+                else if (seenIds.Contains(weapon.id))
+                {
+                    Debug.LogError("BaseScreen: two weapons have the Id \"" + weapon.id + "\". Every weapon needs " +
+                                   "a different one, or the saved loadout mixes them up.");
+                }
+                else
+                {
+                    seenIds.Add(weapon.id);
+                }
+            }
+        }
+
         // Lists the weapon choices in every slot dropdown, each starting on the weapon the sub already has
-        // in that slot (set on the Sub prefab).
+        // in that slot (the saved loadout, or else the one set on the Sub prefab).
         private void FillWeaponDropdowns(VisualElement root)
         {
             List<string> weaponNames = new List<string>();

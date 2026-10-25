@@ -1,0 +1,181 @@
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+
+namespace Depths.Progression
+{
+    /// <summary>
+    /// PROFILE: the player's saved progress. It lives in a save file, so it survives the scene reloading
+    /// and the game being closed. For now it holds the banked salvage and the loadout (M6: upgrades,
+    /// creature notes).
+    ///
+    /// A save file can only hold text and numbers, never a reference to an asset. So weapons are saved by
+    /// their WeaponData.id, and whoever reads the loadout turns the id back into the weapon asset.
+    ///
+    /// Owns: the saved values and the save file (reading and writing it).
+    /// Never does: decide WHEN to load or save, or what anything costs. GameFlow loads it when a scene starts
+    ///       and saves it at the moments that matter; screens only read it.
+    ///
+    /// Like the RunState, it is one shared asset (dragged into Inspector fields), and its values are NOT kept
+    /// in the asset file. The save file is the truth: Load() reads it fresh every time a scene starts
+    /// (GameFlow.Awake), so the values are ready before any Start runs.
+    ///
+    /// The save file: profile.json in Application.persistentDataPath
+    ///   (on Windows: C:\Users\you\AppData\LocalLow\(Company Name)\(Product Name)\, set in Project Settings > Player).
+    /// To start over while testing: select the Profile asset, click the ⋮ menu at the top of its Inspector
+    /// and choose "Delete Save File".
+    ///
+    /// CHANGE CHECKLIST (see ARCHITECTURE.md, "Change what's saved"): a new saved value needs a field in
+    /// SaveData and a way to read/change it below. Renaming a SaveData field loses that value from every
+    /// existing save file (adding one is safe: old files simply don't have it, so it starts at its default).
+    ///
+    /// Create it once: right-click in _Depth/Settings > Create > Depths > Profile.
+    /// Use it:  [SerializeField] private Profile profile;  then e.g.  label.text = "Salvage: " + profile.BankedSalvage;
+    /// </summary>
+    [CreateAssetMenu(fileName = "Profile", menuName = "Depths/Profile")]
+    public class Profile : ScriptableObject
+    {
+        private const string FileName = "profile.json";
+
+        // Bump this when the save file's layout changes in a way old files need converting for.
+        private const int CurrentVersion = 1;
+
+        // Exactly what goes into the save file. JsonUtility writes every public field of a [Serializable] class
+        // as text, e.g.  { "version": 1, "bankedSalvage": 42, "loadout": ["gun", "harpoon"] }
+        // (loadout was added after bankedSalvage: a file saved before has no loadout, so it starts empty.)
+        [System.Serializable]
+        private class SaveData
+        {
+            public int version = CurrentVersion;
+            public int bankedSalvage;
+            public List<string> loadout = new List<string>();   // one WeaponData.id per slot; "" = nothing saved
+        }
+
+        private SaveData data = new SaveData();
+
+        /// <summary>
+        /// Salvage brought home from all dives so far (M6: spent on upgrades).
+        /// Only correct after Load() (GameFlow does that in Awake, so it is ready in every Start).
+        ///
+        /// Example:  label.text = "Salvage: " + profile.BankedSalvage;
+        /// </summary>
+        public int BankedSalvage
+        {
+            get { return data.bankedSalvage; }
+        }
+
+        /// <summary>
+        /// Adds salvage to the bank. Doesn't save by itself: call Save() afterwards.
+        /// GameFlow calls it when the results of a dive open.
+        ///
+        /// Example:  profile.BankSalvage(run.Salvage);  profile.Save();
+        /// </summary>
+        /// <param name="amount">How much salvage to add.</param>
+        public void BankSalvage(int amount)
+        {
+            data.bankedSalvage += amount;
+        }
+
+        /// <summary>
+        /// The weapon the player had in a slot last time, as its WeaponData.id.
+        /// The BaseScreen uses it to put the same weapons back on the sub.
+        /// Only correct after Load() (GameFlow does that in Awake, so it is ready in every Start).
+        ///
+        /// Example:  string weaponId = profile.GetLoadoutWeaponId(0);   // e.g. "torpedo"
+        /// </summary>
+        /// <param name="slot">0 = first slot, 1 = second slot.</param>
+        /// <returns>The weapon's id, or "" if nothing is saved for that slot (e.g. a new player).</returns>
+        public string GetLoadoutWeaponId(int slot)
+        {
+            if (slot < 0 || slot >= data.loadout.Count || data.loadout[slot] == null)
+            {
+                return "";
+            }
+            return data.loadout[slot];
+        }
+
+        /// <summary>
+        /// Remembers the weapon in a slot, by its WeaponData.id. Doesn't save by itself: call Save() afterwards.
+        /// GameFlow calls it for every slot when a dive starts.
+        ///
+        /// Example:  profile.SetLoadoutWeaponId(0, weapon.id);  profile.Save();
+        /// </summary>
+        /// <param name="slot">0 = first slot, 1 = second slot. Ignored if negative.</param>
+        /// <param name="weaponId">The weapon's id, or "" for an empty slot.</param>
+        public void SetLoadoutWeaponId(int slot, string weaponId)
+        {
+            if (slot < 0)
+            {
+                return;
+            }
+
+            // The list may be shorter than the slot number (an older save file, or more slots than before).
+            while (data.loadout.Count <= slot)
+            {
+                data.loadout.Add("");
+            }
+            data.loadout[slot] = weaponId;
+        }
+
+        /// <summary>
+        /// Reads the save file. If there is none yet (a new player), everything starts at its default.
+        /// If the file can't be read, it also starts fresh and says so in the Console.
+        /// GameFlow calls it in Awake, every time a scene starts.
+        ///
+        /// Example:  profile.Load();
+        /// </summary>
+        public void Load()
+        {
+            data = new SaveData();   // The defaults: what a new player has.
+
+            string path = GetSavePath();
+            if (!File.Exists(path))
+            {
+                return;
+            }
+
+            try
+            {
+                // Overwrite only the fields that are in the file. A field the file doesn't have
+                // (added after the file was saved) keeps its default.
+                JsonUtility.FromJsonOverwrite(File.ReadAllText(path), data);
+            }
+            catch (System.Exception error)
+            {
+                Debug.LogError("Profile: couldn't read the save file " + path + ", starting fresh. " + error.Message);
+                data = new SaveData();
+            }
+        }
+
+        /// <summary>
+        /// Writes the current values to the save file (replacing the old one).
+        /// GameFlow calls it right after changing something that must be kept.
+        ///
+        /// Example:  profile.Save();
+        /// </summary>
+        public void Save()
+        {
+            data.version = CurrentVersion;
+            File.WriteAllText(GetSavePath(), JsonUtility.ToJson(data, true));   // true = readable, one value per line
+        }
+
+        // For testing: shows up in the ⋮ menu at the top of the Profile asset's Inspector.
+        [ContextMenu("Delete Save File")]
+        private void DeleteSaveFile()
+        {
+            string path = GetSavePath();
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+            data = new SaveData();
+            Debug.Log("Profile: deleted " + path + ". The next scene start begins as a new player.");
+        }
+
+        // Where the save file is. persistentDataPath is a folder Unity gives every game for its own files.
+        private static string GetSavePath()
+        {
+            return Path.Combine(Application.persistentDataPath, FileName);
+        }
+    }
+}

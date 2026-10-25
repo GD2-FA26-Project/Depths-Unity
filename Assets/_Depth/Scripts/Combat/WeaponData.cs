@@ -13,12 +13,19 @@ namespace Depths.Combat
     /// The definition of one weapon: how it looks on the turret, what it fires, and its numbers.
     /// Each weapon is one asset (e.g. Torpedo.asset, Harpoon.asset) in _Depth/Data/Weapons.
     ///
-    /// Create one: right-click in the Project window > Create > Depths > Weapon.
-    /// Use it: drag the asset into one of the Submarine's weapon slots.
+    /// Create one: right-click in the Project window > Create > Depths > Weapon, and give it its own Id.
+    /// Use it: drag the asset into one of the Submarine's weapon slots, and into the BaseScreen's Weapon Choices
+    /// so the player can pick it (see "Add a weapon" in ARCHITECTURE.md).
     /// </summary>
     [CreateAssetMenu(fileName = "NewWeapon", menuName = "Depths/Weapon")]
     public class WeaponData : ScriptableObject
     {
+        [Header("Saving")]
+        [Tooltip("A short name only for the save file, e.g. \"torpedo\". The saved loadout remembers weapons by it. " +
+                 "Every weapon needs a different one. Don't change it once players have saves: " +
+                 "their saved loadout would forget this weapon.")]
+        public string id = "";
+
         [Header("Looks")]
         [Tooltip("Name shown to the player (HUD, upgrade screen).")]
         public string displayName = "New Weapon";
