@@ -16,7 +16,7 @@ namespace Depths.UI
     /// Visibility rule: shown while GameFlow's phase is Results or ReturningToBase (it stays up while the
     /// screen fades to black, so the fade covers it).
     ///
-    /// The layout is in _Depth/UI/Results.uxml and its looks in Results.uss (same pattern as the Hud).
+    /// The layout is in _Depth/UI/Results.uxml and its looks in Popup.uss (shared with the pause menu).
     ///
     /// Setup: a GameObject "ResultsScreen" with a UIDocument (Source Asset = Results.uxml, Panel Settings
     /// assigned, Sort Order 5: above the Hud, below GameFlow's fade) and this component with the RunState
@@ -94,6 +94,9 @@ namespace Depths.UI
                     break;
                 case DiveEndReason.OutOfOxygen:
                     titleLabel.text = "OUT OF OXYGEN";
+                    break;
+                case DiveEndReason.EndedEarly:
+                    titleLabel.text = "DIVE ENDED";
                     break;
                 default:
                     titleLabel.text = "DIVE OVER";

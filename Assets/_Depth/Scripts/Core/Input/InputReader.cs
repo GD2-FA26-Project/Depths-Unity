@@ -14,7 +14,8 @@ namespace Depths.Core
     [CreateAssetMenu(fileName = "InputReader", menuName = "Depths/Input Reader")]
     public class InputReader : ScriptableObject
     {
-        // The actions defined in DepthsControls.inputactions (Move, Aim, PrimaryFire, SecondaryFire).
+        // The actions defined in DepthsControls.inputactions: the Sub map (Move, Aim, PrimaryFire, SecondaryFire,
+        // slot keys) and the Menu map (Pause). Each map is switched on and off on its own.
         private DepthsControls controls;
 
         // Runs automatically when the asset is loaded: creates the controls (once).
@@ -49,6 +50,42 @@ namespace Depths.Core
         public void DisableGameplayInput()
         {
             controls.Sub.Disable();
+        }
+
+        /// <summary>
+        /// Turns on the menu keys (Escape to pause). They are separate from the sub controls and stay on
+        /// while the game is paused, so Escape still works after the sub controls are switched off.
+        ///
+        /// Must be called each time Play mode starts (same reason as EnableGameplayInput). GameFlow does it in Start.
+        /// Example:  input.EnableMenuInput();
+        /// </summary>
+        public void EnableMenuInput()
+        {
+            controls.Menu.Enable();
+        }
+
+        /// <summary>
+        /// Turns off the menu keys. GameFlow does it in OnDisable (when the scene unloads or Play mode exits).
+        /// Example:  input.DisableMenuInput();
+        /// </summary>
+        public void DisableMenuInput()
+        {
+            controls.Menu.Disable();
+        }
+
+        /// <summary>
+        /// Was the pause key (Escape) pressed down this frame? Works while the game is paused too,
+        /// because it belongs to the menu keys, not the sub controls.
+        ///
+        /// Call this from Update only (see PrimaryFirePressedThisFrame for why).
+        /// Example:  if (input.PausePressedThisFrame()) { /* pause, or resume if already paused */ }
+        /// </summary>
+        /// <returns>
+        /// True only on the single frame the key went down. False while the menu keys are off.
+        /// </returns>
+        public bool PausePressedThisFrame()
+        {
+            return controls.Menu.Pause.WasPressedThisFrame();
         }
 
         /// <summary>

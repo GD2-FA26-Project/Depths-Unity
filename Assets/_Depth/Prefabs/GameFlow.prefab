@@ -69,6 +69,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Core.GameFlow
   skipBase: 0
+  input: {fileID: 11400000, guid: 31c75e838d75b23488979d49be19089b, type: 2}
   launchSteering: {x: 1, y: -1}
   launchSeconds: 2
   endDelay: 1
