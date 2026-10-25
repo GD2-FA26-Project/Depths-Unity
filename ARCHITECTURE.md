@@ -1,6 +1,7 @@
 # Depths – Architecture
 
-Status: **proposed, waiting for team review.** ✅ = built, 🔨 = partly built, everything else is planned.
+How the game's code is built and why: the principles, who owns what, how the pieces talk, and the design
+decisions behind them. Anything marked **(planned)** is designed but not built yet.
 
 **New here, or forgot the code?** Read section 3 (who owns what) first. To change something, look it up
 in section 5 (change checklists) or in the "To change…" lines of the class's header comment.
@@ -41,7 +42,7 @@ The rules that follow from that:
    - `Profile` = saved progress (survives quitting the game).
    - `RunState` = the current dive (reset when a dive starts).
    - Gameplay objects own only their own moment-to-moment state (velocity, cooldowns, AI state).
-7. **Data lives in ScriptableObject assets**, not in code: weapon stats, enemy stats, upgrades, zones.
+7. **Data lives in ScriptableObject assets**, not in code: weapon stats, enemy stats, upgrades, rooms, zones.
 8. **Simple communication.** In order of preference:
    1. Call a method on a system: `GameFlow.Current.StartDive()`.
    2. Physics contacts + the shared `IHittable` interface (weapons never need to know what they hit).
@@ -57,53 +58,55 @@ About 20 scripts for the whole game.
 ```
 Scripts/
 ├── Core/                     SYSTEMS: one of each per scene
-│   ├── Input/InputReader.cs  ✅ [asset] keyboard/mouse → game intentions; dragged into prefabs that need input
-│   ├── GameFlow.cs           🔨 [scene object] WHAT HAPPENS WHEN: the phase (at base ✅, launching ✅,
-│   │                         diving ✅, end of dive + results ✅), who controls the sub ✅, what ends a dive ✅,
-│   │                         fade + reload ✅, pause + world freeze ✅
-│   └── GameDatabase.cs       [data] lists every data asset; the one asset loaded from Resources/
+│   ├── Input/InputReader.cs  [asset] keyboard/mouse → game intentions; dragged into prefabs that need input
+│   ├── GameFlow.cs           [scene object] WHAT HAPPENS WHEN: the phase (at base, launching, diving,
+│   │                         end of dive, results), who controls the sub, what ends a dive,
+│   │                         fade + reload, pause + world freeze
+│   └── GameDatabase.cs       (planned) [data] lists every data asset; the one asset loaded from Resources/
 │
 ├── Progression/              WHAT THE PLAYER HAS
-│   ├── Profile.cs            🔨 [asset] saved progress in a JSON save file: banked salvage ✅, loadout ✅,
-│   │                         unlocked upgrades and enemy notes (M6)
-│   ├── RunState.cs           ✅ [asset] this dive's numbers: hull, oxygen, salvage, depth, deepest depth, weapons,
+│   ├── Profile.cs            [asset] saved progress in a JSON save file: banked salvage, loadout
+│   │                         (planned: unlocked upgrades, enemy notes)
+│   ├── RunState.cs           [asset] this dive's numbers: hull, oxygen, salvage, depth, deepest depth, weapons,
 │   │                         extraction progress
-│   └── UpgradeData.cs        [data] one upgrade: cost, requirement, effect
+│   └── UpgradeData.cs        (planned) [data] one upgrade: cost, requirement, effect
 │
 ├── Player/
-│   └── Submarine.cs          🔨 THE SUB: movement ✅, facing ✅, aiming ✅, weapon slots + firing ✅,
-│                             taking damage ✅, oxygen ✅, being controlled from outside ✅,
-│                             picking things up, entering doors. ONE class in partial files ✅:
-│                             Submarine.cs (every field, Unity events, control by GameFlow),
-│                             .Movement.cs, .Weapons.cs (aiming + slots + firing), .Health.cs (hull + oxygen),
-│                             .Visuals.cs (facing, damage blink, HUD-only values)
+│   └── Submarine.cs          THE SUB: movement, facing, aiming, weapon slots + firing, taking damage, oxygen,
+│                             being controlled from outside (planned: picking things up).
+│                             ONE class in partial files: Submarine.cs (every field, Unity events, control by
+│                             GameFlow), .Movement.cs, .Weapons.cs (aiming + slots + firing),
+│                             .Health.cs (hull + oxygen), .Visuals.cs (facing, damage blink, HUD-only values)
 │
 ├── Combat/
-│   ├── Hit.cs                ✅ IHittable interface + HitInfo (damage, stun, push): the shared contract
-│   ├── Projectile.cs         ✅ anything fired that flies: torpedo, gun (net, mine, pulse later)
-│   ├── Claw.cs               ✅ the extraction tool: fly, latch onto a stunned Core, tug of war, reel back
-│   └── WeaponData.cs         ✅ [data] one weapon: turret sprite, projectile prefab, cooldown, speed, stun, push
+│   ├── Hit.cs                IHittable interface + HitInfo (damage, stun, push): the shared contract
+│   ├── Projectile.cs         anything fired that flies: torpedo, gun (planned: net, mine, pulse)
+│   ├── Claw.cs               the extraction tool: fly, latch onto a stunned Core, tug of war, reel back
+│   └── WeaponData.cs         [data] one weapon: turret sprite, projectile prefab, cooldown, speed, stun, push
 │
 ├── Enemies/
-│   ├── Enemy.cs              🔨 base enemy: AI (Idle/Chase/Stunned) ✅, stun meter ✅, contact damage ✅, extraction + fleeing ✅
-│   ├── EnemyData.cs          ✅ [data] one species: speed, senses, stun threshold/duration (salvage dropped in M3)
-│   └── Worm.cs               ✅ subclass: random maneuvers, train-like body (segments follow the head's exact path)
+│   ├── Enemy.cs              base enemy: AI (Idle/Chase/Stunned), stun meter, contact damage, extraction + fleeing
+│   ├── EnemyData.cs          [data] one species: speed, senses, stun threshold/duration, salvage
+│   └── Worm.cs               subclass: random maneuvers, train-like body (segments follow the head's exact path)
 │                             (more subclasses ONLY when a species moves in a truly different way)
 │
-├── World/
-│   ├── DiveExit.cs           ✅ the level's entrance: a zone where coming back ends the dive (no physics; GameFlow asks it)
-│   ├── DiveDirector.cs       the dive's boss: builds the zone's rooms below the base, room transitions, camera bounds
-│   ├── Room.cs               one room: bounds, doors, spawn points, spawns enemies, locks doors until cleared
-│   ├── Pickup.cs             things the sub collects: oxygen, repair (salvage comes back on the claw)
-│   └── ZoneData.cs           [data] one zone: room pool, enemies, salvage types, boss, depth range
+├── World/                    THE LEVEL (rooms and zones: section 9)
+│   ├── DiveExit.cs           the level's entrance: a zone where coming back ends the dive (no physics; GameFlow asks it)
+│   ├── DiveDirector.cs       (planned) [scene object] builds the dive: picks rooms, connects them, caps unused doors,
+│   │                         chooses each room's enemies; keeps the camera inside the room the sub is in
+│   ├── Room.cs               (planned) one room prefab: bounds, doors, spawn points (read from its children);
+│   │                         spawns its enemies when the sub enters, locks its doors until they're beaten
+│   ├── RoomData.cs           (planned) [data] one room's tuning: type, difficulty tier, depth window, weight, prefab
+│   ├── Pickup.cs             (planned) things the sub collects: oxygen, repair (salvage comes back on the claw)
+│   └── ZoneData.cs           (planned) [data] one zone: room pool, enemies, art kit, difficulty curve, pacing rules
 │
 └── UI/                       SCREENS: show things, ask systems to act; never decide
-    ├── Hud.cs                ✅ the dive HUD (UI Toolkit: _Depth/UI/Hud.uxml + Hud.uss)
-    ├── BaseScreen.cs         🔨 the base: menu ✅, camera views ✅, weapon picks ✅, saved loadout ✅ (M5);
-    │                         upgrade tree, enemy notes (M6) (UI Toolkit: _Depth/UI/Base.uxml + Base.uss)
-    ├── ResultsScreen.cs      ✅ the popup after a dive: why it ended, salvage, deepest depth, RETURN TO BASE
+    ├── Hud.cs                the dive HUD (UI Toolkit: _Depth/UI/Hud.uxml + Hud.uss)
+    ├── BaseScreen.cs         the base: menu, camera views, weapon picks, saved loadout
+    │                         (planned: upgrade tree, enemy notes) (UI Toolkit: _Depth/UI/Base.uxml + Base.uss)
+    ├── ResultsScreen.cs      the popup after a dive: why it ended, salvage, deepest depth, RETURN TO BASE
     │                         (UI Toolkit: _Depth/UI/Results.uxml + Popup.uss)
-    └── PauseMenu.cs          ✅ the popup while paused: RESUME, END DIVE (UI Toolkit: _Depth/UI/Pause.uxml + Popup.uss)
+    └── PauseMenu.cs          the popup while paused: RESUME, END DIVE (UI Toolkit: _Depth/UI/Pause.uxml + Popup.uss)
 ```
 
 UI files: `_Depth/UI/` holds `Hud.uxml/.uss`, `Base.uxml/.uss`, `Results.uxml`, `Pause.uxml`, `Popup.uss`
@@ -128,6 +131,8 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 | **RunState** | the current dive's numbers | any logic |
 | **Profile** | the saved progress (banked salvage, loadout as weapon ids) and the save file: reading and writing it | deciding when to load or save (GameFlow), turning ids back into weapons (BaseScreen), what anything costs |
 | **Enemy / Worm** | how a species moves, attacks, gets stunned and extracted | — |
+| **DiveDirector** (planned) | the dive's layout: which rooms, where, how they connect, capping unused doors; each room's enemies (from the zone's difficulty curve); which room the sub is in (camera bounds, telling a room the sub entered) | running a room's fight, knowing about phases or screens |
+| **Room** (planned) | its own fight: spawning the enemies it was given when the sub enters, locking its doors until they're beaten; its shape facts (bounds, doors, spawn points), read from its children | choosing its enemies or its neighbours |
 | **InputReader** | everything the Input System does | game rules |
 
 ### Direction of knowledge
@@ -153,7 +158,8 @@ Every class header repeats its line here as **Owns / Never does / To change…**
                   Profile  ◄──loads, saves loadout + salvage── GameFlow;  ◄──reads── BaseScreen   (save file: profile.json)
 ```
 Nothing points upward: the Submarine and DiveExit never call GameFlow, GameFlow never calls a screen.
-Later: `Enemy ──(died)──► Room ──(cleared)──► DiveDirector`; `Pickup ──(touched by Submarine)──► run`.
+Planned: `Enemy ──(died)──► Room` (the room that spawned it); `DiveDirector ──polls IsBeaten()──► Room`;
+`Pickup ──(touched by Submarine)──► run`.
 
 ### Rules
 - **Input always goes through the `InputReader` asset.** Nothing else touches the Input System.
@@ -171,7 +177,8 @@ Later: `Enemy ──(died)──► Room ──(cleared)──► DiveDirector`;
 - **Gameplay objects never search the scene** (`FindObjectOfType`, `GameObject.Find`).
   They get what they need from assets, `.Current`, physics contacts, or whoever spawned them.
 - **The Submarine is the only player-side Rigidbody**, so it receives all trigger contacts
-  (pickups, doors) and handles them itself. Pickups and doors need no logic of their own beyond `Pickup`.
+  (pickups) and handles them itself. Doors need no trigger: the `DiveDirector` checks which room's bounds
+  the sub is inside.
 - **Weak points need no script.** A weak point is a child collider on the `Core` layer;
   the Claw finds its owner with `GetComponentInParent<Enemy>()`.
 
@@ -193,7 +200,7 @@ Scene starts (Game scene: the base on the surface, the dive below it)
   Launching   GameFlow "holds keys" (sub.SetAutoSteering) so the Sub drives right + down into the sea;
      │        BaseScreen sees the phase, closes itself and switches its cameras off → blend to DiveCamera (zoom out)
      │  launch time up ──► sub.SetPlayerControl(true)
-  Diving      the player controls the Sub; Hud shows the RunState; (later: DiveDirector's rooms below)
+  Diving      the player controls the Sub; Hud shows the RunState; (planned: the DiveDirector's rooms below, section 9)
      │        Escape ⇄ paused: the world freezes, the player loses control, PauseMenu shows; the phase stays Diving
      │          RESUME (or Escape) → back to the dive;  END DIVE → EndDiveEarly() → straight to Results (EndedEarly)
      │  GameFlow ends the dive when:  the sub is back inside a DiveExit (after having left it) → ReachedExit
@@ -294,7 +301,7 @@ If you give the DiveCamera a priority, raise those two.
 1. A `WeaponData` asset in `_Depth/Data/Weapons` (Create > Depths > Weapon) with its own **Id** (e.g. `torpedo`;
    never reused, never changed once players have saves). `BaseScreen` logs an error for an empty or repeated Id.
 2. Add it to the BaseScreen prefab's **Weapon Choices**: the dropdowns list it, and the saved loadout is looked
-   up in that list (a saved weapon missing from it is forgotten). M6: `GameDatabase` replaces this list.
+   up in that list (a saved weapon missing from it is forgotten). Planned: `GameDatabase` replaces this list.
 3. Optional: put it in a slot of the Sub prefab, to be a new player's starting weapon.
 
 ### Known coupling: `RunState.Weapons` is the sub's own array
@@ -328,7 +335,7 @@ so `Submarine.SetWeapon` also changes what the HUD shows. If you make `StartRun`
   (e.g. `// ---------- Movement ----------`) with private helper methods per section.
 - If a class passes roughly 600 lines, split it into **partial class files**
   (`Submarine.Movement.cs`, `Submarine.Weapons.cs`). It stays one class and one component.
-  `Submarine` is split this way (M5). The rules for a split:
+  `Submarine` is split this way. The rules for a split:
   - The main file keeps the class's own name (`Submarine.cs`): Unity finds a component by its file name, and
     prefabs point to that file's `.meta`. Never rename it or delete its `.meta`.
   - The main file holds **every field** (Inspector and private), the Unity events, and a header that lists
@@ -354,21 +361,9 @@ so `Submarine.SetWeapon` also changes what the HUD shows. If you make `StartRun`
   gradual is multiplied by `Time.deltaTime` / `Time.fixedDeltaTime`, and timers are `Time.time` timestamps.
   Only screen effects that must keep playing while frozen (the fade) use `Time.unscaledTime`.
 
-## 8. Build order (milestones → scripts)
+## 8. Design decisions
 
-| Milestone | Scripts created or extended |
-|---|---|
-| **M1 The sub** | `InputReader` ✅, `Submarine` (movement, facing, aiming), camera (Cinemachine, no script) |
-| **M2 Stun combat** | `Hit`, `Projectile`, `WeaponData`, `Enemy`, `EnemyData`; `Submarine` gets weapons + damage |
-| **M3 Extraction** | `Claw` ✅; `Enemy` gets weak-point extraction + fleeing ✅ (`Pickup` moved to later) |
-| **M4 HUD** | `RunState` ✅, `Hud` ✅; `Submarine` writes hull/oxygen/salvage into `RunState` ✅ |
-| **M5 Game flow** | `GameFlow` ✅, `BaseScreen` (menu, camera views, weapon picks) ✅, the Game scene (base on the surface + dive) ✅; `Submarine` can be controlled from outside ✅; end of dive: `DiveExit`, `ResultsScreen` ✅; pause + world freeze in `GameFlow` ✅, `PauseMenu` ✅; `Profile`: banked salvage ✅, loadout ✅ |
-| **M6 Data & upgrades** | `GameDatabase`, `UpgradeData`; `BaseScreen` gets the upgrade tree and enemy notes |
-| **M7 Rooms & zones** | `DiveDirector`, `Room`, `ZoneData` |
-
-## 9. Design decisions
-
-### Movement steers velocity toward a target ✅
+### Movement steers velocity toward a target
 `Submarine` sets `Rigidbody2D.linearVelocity`, moving each axis a limited step per physics tick toward
 `input × maxSpeed` (`Mathf.MoveTowards`). Horizontal (propeller) and vertical (ballast) each have their
 own `maxSpeed`, `acceleration`, `deceleration`, so the sub can cruise sideways but rise and sink
@@ -377,14 +372,14 @@ reaches its own top speed independently. Chosen over `AddForce` + drag because t
 drift distance depend on each other and are hard to tune. Knockback still works: it gets eased
 back toward the target.
 
-### Camera: Cinemachine, no script ✅
+### Camera: Cinemachine, no script
 - A `CinemachineCamera` with a **Position Composer** follows the Sub; the Main Camera only has a
   `CinemachineBrain`. The view size is set on the Cinemachine camera's **Lens** (Orthographic Size 9),
   not on the Main Camera, because Cinemachine overrides it.
 - Damping gives a slight delay; **Lookahead** shifts the view toward where the sub is heading.
-- Later: `CinemachineConfiner2D` keeps the camera inside the current room (M7, set by `DiveDirector`).
+- Planned: `CinemachineConfiner2D` keeps the camera inside the current room, set by the `DiveDirector` (section 9).
 
-### Hull faces movement, one turret aims (team decision, may change) ✅
+### Hull faces movement, one turret aims (team decision, may change)
 - The hull faces the direction the sub is actually moving sideways (velocity, not input): when
   reversing, it turns once the sub has slowed and starts moving the other way. A small speed
   threshold (`facingSpeedThreshold`) prevents flickering near standstill. Knockback can flip the
@@ -393,11 +388,11 @@ back toward the target.
   Two weapons equipped for now; more weapon types exist.
 - Weapon sprites point down with the mount at the canvas center: turret at hull center, art angle -90°.
 
-### Weapon slots (team decision, may change) ✅
+### Weapon slots (team decision, may change)
 - The sub has weapon slots (`Submarine.SlotCount`, 2 for now). Keys **1/2** select the active slot,
   **left click** fires it, and the turret shows the selected weapon's sprite. Right click is reserved.
 - Each weapon is a `WeaponData` asset; `Submarine` holds an array of them (`weaponSlots`).
-  The extraction tool (harpoon/claw, M3) is also a slot weapon.
+  The extraction tool (harpoon/claw) is also a slot weapon.
 - One shared cooldown across slots, so switching weapons can't be used to fire faster.
 
 ### Weapons stun, they never kill (team decision)
@@ -407,7 +402,7 @@ back toward the target.
   and `Push` (knockback). Every hittable object implements `IHittable.Hit(HitInfo)` and decides
   what the hit means for itself.
 
-### Run state and HUD (M4) ✅
+### Run state and HUD
 - `RunState` is a ScriptableObject asset (same pattern as `InputReader`): one shared asset holding the
   current dive's hull, oxygen, salvage, depth, equipped weapons, selected slot and extraction progress.
   Its values are not serialized (they exist only while playing). `StartRun()` resets them when a dive
@@ -420,7 +415,7 @@ back toward the target.
   Screens find elements by the names in their UXML, kept as constants at the top of the script.
   This is the one accepted place for name lookups (UI Toolkit works that way).
 
-### Extraction: stunned core → tug of war → creature flees (team design) ✅
+### Extraction: stunned core → tug of war → creature flees (team design)
 - The harpoon/claw is a slot weapon (`WeaponData.kind = Claw`). Only one claw can be out at a time.
 - The flying claw passes **through** enemy bodies and reacts only to a **Core** (weak point: a child
   collider on the `Core` layer, no script). Stunned enemy's core = latch. Awake enemy's core, a wall,
@@ -456,7 +451,7 @@ back toward the target.
 - Worm drawing order is set in code: the head keeps its Order in Layer, each following part is one
   lower. A Sorting Group on the root keeps all parts together relative to other objects.
 
-### Hull and destruction ✅
+### Hull and destruction
 - `Submarine` implements `IHittable`: `Hit()` subtracts `Damage` from the hull, adds `Push` to the
   velocity, then the sub is invulnerable for `invulnerableTime` (the hull blinks).
 - Contact damage is detected by the **Submarine** (`OnCollisionEnter2D` + `OnCollisionStay2D`), which calls
@@ -472,26 +467,26 @@ back toward the target.
 - The Submarine sets the static `Submarine.Current` in `OnEnable` and clears it in `OnDisable`
   (which also runs when Play mode exits, so it never points to an old sub with domain reload off).
 - Enemies read it to know whom to chase; `GameFlow` reads it to control the sub; `BaseScreen` reads it
-  for the weapon picks. Kept (decided M5): there is no `Game` class to move it to.
+  for the weapon picks. Kept: there is no `Game` class to move it to.
 - `Enemy` finds its own SpriteRenderer with `GetComponentInChildren` (art on the `Visuals` child),
   so an enemy prefab only needs its `EnemyData` assigned.
 
 ### Input
 - `DepthsControls.inputactions` defines only Depths' actions (map `Sub`: Move, Aim, PrimaryFire,
-  SecondaryFire, slot keys; map `Menu`: Pause = Escape); Unity generates the type-safe `DepthsControls` class. ✅
+  SecondaryFire, slot keys; map `Menu`: Pause = Escape); Unity generates the type-safe `DepthsControls` class.
 - `InputReader` (a ScriptableObject asset in `_Depth/Settings`) is the only class that touches the
-  Input System. Scripts that need input get it through an Inspector field, set once in their prefab. ✅
+  Input System. Scripts that need input get it through an Inspector field, set once in their prefab.
 - Methods mirror the old `Input` class: `GetMove()`, `GetAimScreenPosition()`,
-  `PrimaryFirePressedThisFrame()`, `SecondaryFirePressedThisFrame()`. ✅
-- Input is switched on and off explicitly with `EnableGameplayInput()` / `DisableGameplayInput()`. ✅
+  `PrimaryFirePressedThisFrame()`, `SecondaryFirePressedThisFrame()`.
+- Input is switched on and off explicitly with `EnableGameplayInput()` / `DisableGameplayInput()`.
   The asset does not enable itself: the Input System disables all actions when Play mode exits, and
   with domain reload disabled the asset's `OnEnable` never runs again. The `Submarine` switches input
   on only in `SetPlayerControl(true)` and off in `SetPlayerControl(false)`, `OnDisable` and when destroyed.
-  Pausing takes control away through `GameFlow` (`SetPlayerControl(false)`). ✅
+  Pausing takes control away through `GameFlow` (`SetPlayerControl(false)`).
 - The `Menu` map (Escape) is separate so it stays on while the `Sub` map is off. `GameFlow` switches it on
-  in `Start` (`EnableMenuInput`) and off in `OnDisable`, and polls `PausePressedThisFrame()`. ✅
+  in `Start` (`EnableMenuInput`) and off in `OnDisable`, and polls `PausePressedThisFrame()`.
 
-### Base and dive share one scene (team decision, M5) ✅
+### Base and dive share one scene (team decision)
 - The base is the surface of the world (water surface at y = 0): land, shore, the big sub, and the
   player's real Sub prefab sitting at the surface. The dive happens below. Nothing loads between base
   and dive, so the player never leaves the place: the launch is one seamless move.
@@ -505,15 +500,15 @@ back toward the target.
 - Chosen over two scenes (Base + Dive): hiding a scene load seamlessly needs the sub and camera matched
   across the load, additive loading with objects moved between scenes, or a fade (not seamless).
   Cost: base and dive live in one scene, which grows over time; fine for a 2D prototype.
-- Weapon picks: the dropdowns list `BaseScreen.weaponChoices` (assets; replaced by `GameDatabase` + unlocks
-  in M6). A pick goes straight into the sub with `Submarine.SetWeapon(slot, weapon)` and shows on its turret.
+- Weapon picks: the dropdowns list `BaseScreen.weaponChoices` (assets; planned: replaced by `GameDatabase` + unlocks).
+  A pick goes straight into the sub with `Submarine.SetWeapon(slot, weapon)` and shows on its turret.
   The loadout is remembered between visits (see the Profile decision): the scene reload resets the sub to
   its prefab, so `BaseScreen` puts the saved weapons back on it before filling the dropdowns.
   Any weapon may go in any slot, duplicates allowed (team to decide whether the harpoon is required).
 - Buttons use `button.clicked += Method` (the first event in the project): a button has no value that
   can be polled. The weapon dropdowns are polled every frame, like the HUD.
 
-### GameFlow owns the flow; screens and the sub don't (M5, revised) ✅
+### GameFlow owns the flow; screens and the sub don't (revised)
 - `GameFlow` is a normal **scene object** (one per scene with a sub; there is a prefab), reached through
   `GameFlow.Current`. It owns the phase and every move between phases, who controls the sub, when the
   run starts, the screen fade and the reload. Its Inspector holds the launch and fade settings and
@@ -535,7 +530,7 @@ back toward the target.
   launch timer. Both versions broke the "one job per class" and "knowledge points one way" rules.
 - **Cost:** every scene with a sub needs the GameFlow prefab (Skip Base ticked if there is no base).
 
-### End of dive: results popup, then back to the base (M5) ✅
+### End of dive: results popup, then back to the base
 - A dive ends in one of four ways (`DiveEndReason`): the sub comes back to the level's entrance
   (`ReachedExit`), the hull breaks (`HullDestroyed`), the air runs out (`OutOfOxygen`), or the player
   chooses END DIVE in the pause menu (`EndedEarly`). `GameFlow` decides it and remembers the reason; the
@@ -556,7 +551,7 @@ back toward the target.
 - The world is frozen behind the popup (see the pause decision below), so nothing can hit the sub while
   the player reads the results.
 
-### Pause: freeze time, take control away (M5) ✅
+### Pause: freeze time, take control away
 - **Team decisions:** pausing is only possible **during the dive** (not at the base, during the launch or
   after the dive). The world is also **frozen behind the results popup**. The pause menu has RESUME and
   END DIVE. END DIVE ends the dive with `DiveEndReason.EndedEarly` and opens the results popup **at once**
@@ -578,7 +573,7 @@ back toward the target.
   the state (paused, or Results / ReturningToBase), like `ShowFade`. The game can't get stuck frozen because
   someone forgot to set it back.
 
-### Profile: saved progress in a JSON file (M5) ✅
+### Profile: saved progress in a JSON file
 - **Three lifetimes:** a gameplay object's own fields live until the scene reloads; `RunState` lives for one
   dive; `Profile` lives for the whole save (it survives reloads and quitting the game).
 - `Profile` is a ScriptableObject asset like `RunState` (dragged into Inspector fields), and its values are not
@@ -603,5 +598,150 @@ back toward the target.
   `SaveData` class; a `version` number is stored for converting old files later.
 
 ### Open questions (decide when we reach them)
-- How upgrades change stats: flat bonuses read by `Submarine` at spawn, or a modifier system (M6).
-- Rooms as prefabs inside one Dive scene (current plan) vs. separate scenes (M7).
+- How upgrades change stats: flat bonuses read by `Submarine` at spawn, or a modifier system.
+- Rooms and zones have their own open questions at the end of section 9.
+
+## 9. Rooms and zones (planned)
+
+How a dive's level is built. Nothing here is built yet; items marked *proposed* still need the team's OK.
+
+### The idea (team decision)
+- **Hand-made rooms, connected differently every dive.** Each room is a prefab built by a designer. When a dive
+  starts, the `DiveDirector` picks rooms from the zone's pool and connects them, door to door, below the base.
+- **One continuous world.** The rooms are spawned into the Game scene (base and dive already share one scene,
+  section 8), so the sub flies from room to room with no loading. A `CinemachineConfiner2D` keeps the camera
+  inside the room the sub is in. Crossing a door makes the camera move to the new room's bounds; how smooth that
+  feels must be tested.
+- **One zone for now, built to be reused.** The game will have several zones, but we have one artist. Every art
+  and data choice below asks: can a later zone reuse this as it is, or with small changes?
+
+### Room size
+- **Standard room: 2×2 screens = 64 × 36 units** (team decision). One screen is about 32 × 18 units (camera
+  Orthographic Size 9, 16:9). The sub crosses it in about 11 s sideways (6 u/s) and 10 s vertically (3.5 u/s):
+  room to stun, extract and dodge, and the camera still moves inside the room.
+- *Proposed:* a few other room types, since sizes don't have to match (see Doors below):
+
+  | Type | Size (screens) | Used for |
+  |---|---|---|
+  | Arena | 2×2 | most fights |
+  | Shaft | 1×2 or 1×3 | vertical drops |
+  | Corridor | 2×1 | connectors, a short breather, light enemies |
+  | Rest | 1×1 | oxygen or repair pickups, no enemies |
+  | Big | 3×3 | boss or special rooms |
+
+- **Hard limits:** a room is never smaller than one screen in either direction (the camera confiner needs a room
+  at least as big as the view). Room sizes and door positions are whole units, so rooms always line up exactly.
+
+### Doors: same width, free positions (team decision)
+1. **Every door has the same width** (about 6 units to start; tune it in a test room). So any two doors fit.
+2. **A door sits on the room's boundary**, on its left, right, top or bottom edge, so the neighbouring room lies
+   fully outside it. A right door connects to a left door, a bottom door to a top door.
+3. **A door can be anywhere along its edge.** The next room is placed wherever its door lines up with this one.
+4. **Clean edges at a door:** for the last metre or so, the walls meet the boundary straight on, so the rock of
+   two rooms meets without a visible seam.
+- **Why not a grid** (rooms in whole cells, doors at fixed spots): a grid makes overlap checks trivial and allows
+  loops, but forces every door into a few fixed places. A dive heads downward, so the layout is a chain or a tree
+  without loops, and free positions give designers more freedom. If we ever want loops, switch to a grid.
+
+### What a room knows: `RoomData` + the room prefab (team decision)
+Same split as enemies (`EnemyData` holds the numbers, the prefab holds the shape): what we **tune** lives in a
+`RoomData` asset in `_Depth/Data/Rooms/`; the **shape** lives in the prefab in `_Depth/Prefabs/Rooms/`.
+
+- **`RoomData` (typed in):**
+  - room type: Entrance, Arena, Shaft, Corridor, Rest, Treasure, Boss
+  - difficulty tier (1–5): how hard the room's *shape* is (tight spaces, hazards), separate from its enemies
+  - depth window: the earliest and latest point of a dive where it may appear (progress 0 → 1)
+  - weight: how often it's picked; max uses per dive
+  - optional fixed encounter: a hand-picked enemy list for set pieces
+  - the room prefab
+- **The prefab (placed, never typed):** a `Room` component on the root; its bounds; child markers for doors,
+  enemy spawn points (tagged by what fits there, e.g. small / large) and pickup points. `Room` works out each
+  door's side and position from where its marker sits. These facts are never copied into `RoomData`, so they
+  can't drift apart.
+- **The asset points to the prefab** (like `WeaponData` → its projectile prefab). The `DiveDirector` picks a
+  `RoomData`, reads the doors and bounds from its prefab **without spawning it**, plans the whole dive, then
+  spawns the rooms and hands each its data and enemies (an owner given at spawn time).
+- **Variants for free:** two `RoomData` assets may point to the same prefab, e.g. `CaveArena_Easy` (tier 1, early)
+  and `CaveArena_Hard` (tier 4, late, fixed encounter).
+- **Editor checks** on every room catch mistakes while building it, not mid-dive: doors on the boundary and the
+  right width, whole-unit sizes, open space just inside each door, every `RoomData` has a prefab.
+- *Proposed:* **enemies come from a budget.** The `DiveDirector` turns the zone's difficulty curve into an enemy
+  budget for each room and fills its spawn points. One room then serves an easy early fight and a hard late one.
+  The fixed encounter is the exception.
+
+### What a room looks like
+- *Proposed (to confirm with a test room):* **walls are SpriteShape** (Unity's spline terrain). The art is
+  hand-drawn with ink outlines, not pixel art, so square tilemap blocks would clash with it. A sub swims instead
+  of walking, so it doesn't need flat floors, and smooth walls don't snag it. Designers drag spline points; the
+  zone's textures skin the walls and Unity builds the collider.
+- **Layers, front to back:**
+  1. Foreground silhouettes (used sparingly): dark kelp or rock in front of the action, slight parallax.
+  2. Gameplay: SpriteShape walls, solid props with colliders, enemies, the sub.
+  3. Decoration: coral, bones, plants, glowing growths; no collider; in front of or behind the walls.
+  4. Back wall: the same rock, darker, no collision, so the cave feels like a space and not a cut-out.
+  5. Background: 2–3 parallax layers of distant shapes fading into fog.
+  6. Atmosphere (no art): darkness that grows with depth, the sub's headlight, glowing props (2D lights),
+     marine-snow particles.
+- **Readability rule: only things the sub can hit have the black ink outline.** Decoration and background have
+  none and are darker and foggier. Players learn "outline = solid" once, and it holds in every zone.
+
+### Art: one kit per zone, not art per room
+The artist never draws rooms; they draw a **zone kit**, and designers build rooms from it.
+
+- **Zone 1 kit:**
+  - walls: 1–2 edge textures (tile sideways, ink outline on top, e.g. 512×128), 1 fill texture (tiles, e.g.
+    512×512), optional corner pieces
+  - back wall: the wall fill darkened with a colour tint (no new art)
+  - props: about 5 large (wreck, giant skeleton, vent), 10 medium, 10 small scatter pieces
+  - background: 3 parallax layers that tile sideways
+  - a door gate (shown while a room's doors are locked) and a door cap (seals a door the generator didn't
+    connect), both matching the standard door width
+  - particles: marine snow, bubbles (generic, reused everywhere)
+- **Built for reuse:**
+  - *Proposed:* **paint in greyscale, colour with a gradient map.** A simple shader maps the grey values through a
+    colour ramp chosen per zone; the ink lines stay black. The same coral becomes red in a volcanic zone and pale
+    blue in an ice zone. This only works if the artist paints this way from the start.
+  - **Modular props:** e.g. a coral trunk plus three kinds of branches recombine into many shapes.
+  - **Cheap zone identity:** global light colour, fog colour and density, particle type and the colour ramp. None
+    of these needs new drawings.
+  - **Wall skins come from the zone,** so a room built for zone 1 can appear in zone 2 in zone 2's look. That
+    reuses level design as well as art.
+  - **Smallest "new" zone:** new wall edge + fill, a new colour ramp, about 5 new large props, 1 new background
+    layer. Everything else is reused with the new colours.
+
+### Connecting rooms
+**Rules the generator must never break:**
+1. Doors pair by side (right ↔ left, bottom ↔ top); all doors have the same width.
+2. No overlap: a new room's bounds, plus a margin for wall thickness, never touch a placed room.
+3. Every door is connected or capped.
+4. There is always a path from the entrance to the end (a tree guarantees it).
+5. The main path heads downward: doors leading up are allowed, but it never climbs above the entrance,
+   so it can't run into the base.
+6. Every dive has a **seed**, so a broken layout can be reproduced ("seed 4821").
+7. When a room doesn't fit, try another room or another door; after N failures, end the path with a
+   guaranteed end room.
+
+**Order:** build the **main path** (entrance → end or boss), add short **side branches** (ending in a treasure or
+rest room), then cap every leftover door.
+
+**The learning curve (tuned in `ZoneData`, in the Inspector):**
+- **Path length:** minimum and maximum rooms on the main path.
+- **Difficulty curve:** an `AnimationCurve` from progress (0 → 1) to an enemy budget. The main knob: designers
+  drag the curve.
+- **Pacing rules:** at most N fights in a row, a rest room at least every M rooms, never two high-tier rooms
+  back to back.
+- **Room fit:** a room is only picked where the dive's progress is inside its depth window and its tier is close
+  to what the curve asks for.
+- **Enemy introduction (introduce → test → combine):** each enemy in the zone has a progress from which it can
+  appear. The first time a species shows up in a dive, it comes alone in an easy room; only after that is it
+  mixed with others.
+- **Variety:** a room isn't reused within K rooms and respects its max uses.
+- **Branches:** how many, how long, and what's at their ends.
+- Not for now: scaling the curve by the player's experience (e.g. the Profile's deepest depth).
+
+### Open questions
+- Other room sizes besides 2×2 (the table above): yes, or 2×2 only?
+- Enemies from a budget (proposed) or placed by hand in every room?
+- Will the artist paint in greyscale for the gradient map? Must be decided before they start drawing.
+- Does every fight lock the doors until it's beaten, or only some rooms? Affects pacing and whether players
+  can sneak past enemies.
