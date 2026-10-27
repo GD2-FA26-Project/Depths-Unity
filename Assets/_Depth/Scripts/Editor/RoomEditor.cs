@@ -14,6 +14,10 @@ namespace Depths.EditorTools
     ///     "Build greybox walls" button
     ///   - greybox walls: plain grey boxes along the room's edges with gaps at the doors, on the Walls layer.
     ///     For testing the generator before the real art (SpriteShape walls) exists.
+    ///   - painting cells: with "Paint cells" on, click or drag in the Scene view with the rock or water brush
+    ///     (Shift swaps them). "Clear all" / "Fill all" start the room over, empty or solid.
+    ///     The painted cells and the finished wall outlines (white, red if they can't be built) are drawn on top.
+    ///   - the "Build cave walls" button: RoomWallBuilder turns the painted cells into SpriteShape walls.
     ///   - the menu Depths > Rooms > Create Test Rooms: makes a set of greybox test room prefabs and a door cap
     ///     in _Depth/Prefabs/Rooms/Test, their RoomData assets in _Depth/Data/Rooms/Test, and a test zone
     ///     (_Depth/Data/Zones/Test_Zone) that uses them. Running it again rebuilds them.
@@ -21,6 +25,8 @@ namespace Depths.EditorTools
     /// To change...
     ///   - the test rooms (sizes, doors):        CreateTestRooms()
     ///   - how greybox walls look (thickness):   the constants below
+    ///   - how painted cells look:               RockCellColor, LockedCellColor
+    ///   - how the cave walls are made:          RoomWallBuilder
     /// </summary>
     [CustomEditor(typeof(Room))]
     public class RoomEditor : Editor
@@ -29,6 +35,14 @@ namespace Depths.EditorTools
         private const float WallThickness = 2f;
         private static readonly Color WallColor = new Color(0.25f, 0.3f, 0.35f);
         private static readonly Color CapColor = new Color(0.45f, 0.3f, 0.25f); // brown, to tell caps from walls
+        private static readonly Color RockCellColor = new Color(0.45f, 0.5f, 0.55f, 0.6f);
+        private static readonly Color LockedCellColor = new Color(0.15f, 0.17f, 0.2f, 0.8f);
+
+        // Painting state, shared by every Room Inspector while the editor is open.
+        private static bool painting;
+        private static bool erasing; // the brush paints water instead of rock
+        private static int brushSize = 2;
+        private static int strokeUndoGroup; // one mouse stroke = one Undo step
 
         // A plain white square, 1 × 1 unit, made once by this tool.
         private const string SquareSpritePath = "Assets/_Depth/Art/Environment/Greybox_Square.png";
@@ -44,7 +58,12 @@ namespace Depths.EditorTools
 
         public override void OnInspectorGUI()
         {
+            EditorGUI.BeginChangeCheck();
             DrawDefaultInspector();
+            if (EditorGUI.EndChangeCheck())
+            {
+                SceneView.RepaintAll(); // e.g. Smoothing changed: redraw the outline preview
+            }
             Room room = (Room)target;
 
             EditorGUILayout.Space();
@@ -61,6 +80,145 @@ namespace Depths.EditorTools
             if (GUILayout.Button("Build greybox walls (replaces the old ones)"))
             {
                 BuildGreyboxWalls(room);
+            }
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Cave walls", EditorStyles.boldLabel);
+            bool wasPainting = painting;
+            painting = GUILayout.Toggle(painting, painting ? "Stop painting" : "Paint cells in the Scene view", "Button");
+            if (painting != wasPainting)
+            {
+                SceneView.RepaintAll();
+            }
+            if (painting)
+            {
+                EditorGUILayout.HelpBox("Click or drag to paint. Hold Shift for the other brush. The dark edge cells are locked.",
+                                        MessageType.None);
+            }
+            erasing = GUILayout.Toolbar(erasing ? 1 : 0, new[] { "Rock brush", "Water brush (eraser)" }) == 1;
+            brushSize = EditorGUILayout.IntSlider("Brush size", brushSize, 1, 6);
+
+            // Start over: an empty room to paint rock into, or a solid one to carve the cave out of.
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("Clear all (water)"))
+            {
+                Undo.RecordObject(room, "Clear room cells");
+                room.SetAllRock(false);
+                SceneView.RepaintAll();
+            }
+            if (GUILayout.Button("Fill all (rock)"))
+            {
+                Undo.RecordObject(room, "Fill room cells");
+                room.SetAllRock(true);
+                SceneView.RepaintAll();
+            }
+            EditorGUILayout.EndHorizontal();
+
+            List<string> wallProblems = new List<string>();
+            RoomWallBuilder.MakeOutlines(room, wallProblems);
+            if (wallProblems.Count > 0)
+            {
+                EditorGUILayout.HelpBox(string.Join("\n", wallProblems), MessageType.Warning);
+            }
+            if (GUILayout.Button("Build cave walls (replaces the old ones and the greybox walls)"))
+            {
+                if (RoomWallBuilder.Build(room))
+                {
+                    Transform greybox = room.transform.Find(GreyboxChildName);
+                    if (greybox != null)
+                    {
+                        Undo.DestroyObjectImmediate(greybox.gameObject); // both have colliders on the room's edge
+                    }
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------- Painting cells
+
+        // Unity calls this for the selected room every time the Scene view handles an event (mouse, repaint...).
+        private void OnSceneGUI()
+        {
+            if (!painting)
+            {
+                return;
+            }
+            Room room = (Room)target;
+            Event e = Event.current;
+
+            // While painting, left clicks paint instead of selecting other objects.
+            HandleUtility.AddDefaultControl(GUIUtility.GetControlID(FocusType.Passive));
+
+            if (e.type == EventType.MouseDown && e.button == 0)
+            {
+                strokeUndoGroup = Undo.GetCurrentGroup();
+            }
+            if ((e.type == EventType.MouseDown || e.type == EventType.MouseDrag) && e.button == 0)
+            {
+                Vector2 mouse = HandleUtility.GUIPointToWorldRay(e.mousePosition).origin;
+                Vector2 local = mouse - (Vector2)room.transform.position;
+                int left = Mathf.FloorToInt(local.x - (brushSize - 1) / 2f);
+                int bottom = Mathf.FloorToInt(local.y - (brushSize - 1) / 2f);
+
+                bool rock = erasing ? e.shift : !e.shift; // Shift swaps the brush
+                Undo.RecordObject(room, "Paint room cells");
+                for (int y = bottom; y < bottom + brushSize; y++)
+                {
+                    for (int x = left; x < left + brushSize; x++)
+                    {
+                        room.SetRock(x, y, rock); // Room ignores cells outside the room and locked cells
+                    }
+                }
+                e.Use();
+                Repaint(); // the Inspector's problem list
+                SceneView.RepaintAll();
+            }
+            if (e.type == EventType.MouseUp && e.button == 0)
+            {
+                Undo.CollapseUndoOperations(strokeUndoGroup);
+            }
+
+            if (e.type == EventType.Repaint)
+            {
+                DrawCells(room);
+                DrawOutlinePreview(room);
+            }
+        }
+
+        // Draws every rock cell as a square: grey for painted cells, dark for the locked edge.
+        private static void DrawCells(Room room)
+        {
+            Vector2 origin = room.transform.position;
+            Vector2Int size = room.GetSize();
+            for (int y = 0; y < size.y; y++)
+            {
+                for (int x = 0; x < size.x; x++)
+                {
+                    if (room.IsRock(x, y))
+                    {
+                        Color face = room.IsLocked(x, y) ? LockedCellColor : RockCellColor;
+                        Handles.DrawSolidRectangleWithOutline(new Rect(origin.x + x, origin.y + y, 1f, 1f), face, Color.clear);
+                    }
+                }
+            }
+        }
+
+        // Draws the finished wall outlines over the painted cells: white when they can be built, red when not
+        // (the Inspector says why).
+        private static void DrawOutlinePreview(Room room)
+        {
+            List<string> problems = new List<string>();
+            List<List<Vector2>> outlines = RoomWallBuilder.MakeOutlines(room, problems);
+            Handles.color = problems.Count == 0 ? Color.white : Color.red;
+            Vector3 origin = room.transform.position;
+            foreach (List<Vector2> outline in outlines)
+            {
+                Vector3[] points = new Vector3[outline.Count + 1];
+                for (int i = 0; i < outline.Count; i++)
+                {
+                    points[i] = origin + (Vector3)outline[i];
+                }
+                points[outline.Count] = points[0]; // close the loop
+                Handles.DrawAAPolyLine(3f, points);
             }
         }
 

@@ -23,17 +23,22 @@ namespace Depths.World
     ///   - its doors: each door is an empty child placed at the CENTER of the opening, on one of the room's
     ///     edges. Room works out which edge (GetDoorSide) and where along it (GetDoorOffset).
     ///     Every door is DoorWidth wide, so any two doors fit together.
+    ///   - its rock cells: the room is a grid of 1 × 1 unit cells, each rock or water, painted in the Scene view.
+    ///     The outer LockedBorder cells are locked (rock, except door openings). RoomWallBuilder turns the cells
+    ///     into the SpriteShape walls.
     ///   - what's wrong with the room (FindProblems): shown in the Inspector and drawn red in the Scene view.
-    /// Never does: choose its neighbours or its enemies (the DiveDirector does).
+    /// Never does: choose its neighbours or its enemies (the DiveDirector does), or build its own walls (the
+    /// editor tools do, before the game runs).
     ///
     /// To change...
-    ///   - the door width (for every room at once):  DoorWidth below. Rebuild the greybox walls of test rooms.
+    ///   - the door width (for every room at once):  DoorWidth below. Rebuild the walls of every room.
     ///   - the smallest allowed room:                MinSize below.
+    ///   - how deep the locked edge is:              LockedBorder below. Rebuild the walls of every room.
     ///   - what counts as a broken room:             FindProblems().
     ///
     /// Setup: the root of a room prefab (position (0, 0), no rotation, scale 1). Set Size, add an empty child per
-    /// door at the center of its opening, and drag the door children into Doors. The walls are art (SpriteShape,
-    /// or greybox walls for testing: the Inspector's "Build greybox walls" button). The bounds are drawn in
+    /// door at the center of its opening, and drag the door children into Doors. Then paint the rock in the Scene
+    /// view and press "Build cave walls" (or "Build greybox walls" for a quick test). The bounds are drawn in
     /// cyan in the Scene view, doors in yellow, problems in red.
     /// </summary>
     public class Room : MonoBehaviour
@@ -49,6 +54,12 @@ namespace Depths.World
         /// </summary>
         public static readonly Vector2Int MinSize = new Vector2Int(32, 18);
 
+        /// <summary>
+        /// How many cells deep the locked edge of every room is: rock all round, except the door openings (water).
+        /// Nobody paints these cells, so the edges of any two rooms meet cleanly (see RoomWallBuilder).
+        /// </summary>
+        public const int LockedBorder = 2;
+
         // How far a door may be from an edge, or from a whole unit, and still count as on it (floating-point slack).
         private const float Tolerance = 0.01f;
 
@@ -58,6 +69,23 @@ namespace Depths.World
 
         [Tooltip("One empty child per door, placed at the CENTER of the opening, exactly on one of the room's edges.")]
         [SerializeField] private Transform[] doors = new Transform[0];
+
+        [Header("Cave walls (press \"Build cave walls\" again after changing these)")]
+        [Tooltip("Changes the pattern of bumps on the cave walls. The same seed always gives the same walls.")]
+        [SerializeField] private int wallSeed = 1;
+
+        [Tooltip("How round the cave walls are: how many times every corner is cut. 0 = straight diagonals, " +
+                 "3 = smooth curves (the default). Keep the default unless the room needs a different feel.")]
+        [Range(0, 4)]
+        [SerializeField] private int smoothing = 3;
+
+        [Tooltip("How far the bumps push the cave walls in or out, in units. 0 = smooth walls, 0.6 = the default.")]
+        [Range(0f, 1.5f)]
+        [SerializeField] private float bumpiness = 0.6f;
+
+        // Which 1 × 1 cells are rock, row by row from the bottom-left: index = y * size.x + x.
+        // Painted in the Scene view (RoomEditor), so it's hidden in the Inspector. Changing Size clears it.
+        [SerializeField, HideInInspector] private bool[] rockCells = new bool[0];
 
         // ---------------------------------------------------------------- Unity events
 
@@ -192,6 +220,114 @@ namespace Depths.World
         }
 
         /// <summary>
+        /// Whether a cell of the room is rock. Cell (x, y) covers the square from (x, y) to (x + 1, y + 1), measured
+        /// from the room's bottom-left corner. Locked edge cells are always rock, except in door openings.
+        ///
+        /// Example:  if (room.IsRock(10, 5)) { /* the cell from (10, 5) to (11, 6) is rock */ }
+        /// </summary>
+        /// <param name="x">Column, 0 to GetSize().x - 1.</param>
+        /// <param name="y">Row, 0 to GetSize().y - 1.</param>
+        /// <returns>True for rock, false for water (and for cells outside the room).</returns>
+        public bool IsRock(int x, int y)
+        {
+            if (x < 0 || y < 0 || x >= size.x || y >= size.y)
+            {
+                return false;
+            }
+            if (IsLocked(x, y))
+            {
+                return !IsInDoorOpening(x, y);
+            }
+            if (rockCells.Length != size.x * size.y)
+            {
+                return false; // never painted, or Size changed
+            }
+            return rockCells[y * size.x + x];
+        }
+
+        /// <summary>
+        /// Paints one cell rock or water. Ignores cells outside the room and locked edge cells. Editor tools only:
+        /// call Undo.RecordObject(room, ...) first so the change can be undone and is saved.
+        ///
+        /// Example:  room.SetRock(10, 5, true);
+        /// </summary>
+        /// <param name="x">Column, 0 to GetSize().x - 1.</param>
+        /// <param name="y">Row, 0 to GetSize().y - 1.</param>
+        /// <param name="rock">True for rock, false for water.</param>
+        public void SetRock(int x, int y, bool rock)
+        {
+            if (x < 0 || y < 0 || x >= size.x || y >= size.y || IsLocked(x, y))
+            {
+                return;
+            }
+            if (rockCells.Length != size.x * size.y)
+            {
+                rockCells = new bool[size.x * size.y]; // never painted, or Size changed: start over
+            }
+            rockCells[y * size.x + x] = rock;
+        }
+
+        /// <summary>
+        /// Whether a cell is in the locked edge of the room (LockedBorder cells deep), which nobody paints.
+        ///
+        /// Example:  Color color = room.IsLocked(x, y) ? darkGrey : grey;
+        /// </summary>
+        /// <returns>True for a locked edge cell.</returns>
+        public bool IsLocked(int x, int y)
+        {
+            return x < LockedBorder || y < LockedBorder || x >= size.x - LockedBorder || y >= size.y - LockedBorder;
+        }
+
+        /// <summary>
+        /// The seed for the bumps on the cave walls: the same seed always gives the same walls.
+        ///
+        /// Example:  float noise = Mathf.PerlinNoise(x + room.GetWallSeed() * 10f, y);
+        /// </summary>
+        /// <returns>The Wall Seed set in the Inspector.</returns>
+        public int GetWallSeed()
+        {
+            return wallSeed;
+        }
+
+        /// <summary>
+        /// How many times RoomWallBuilder cuts every corner of the cave walls (0 = straight diagonals).
+        ///
+        /// Example:  for (int pass = 0; pass < room.GetSmoothing(); pass++) { outline = Smooth(outline); }
+        /// </summary>
+        /// <returns>The Smoothing set in the Inspector, 0 to 4.</returns>
+        public int GetSmoothing()
+        {
+            return smoothing;
+        }
+
+        /// <summary>
+        /// How far the bumps push the cave walls in or out, in units (0 = smooth walls).
+        ///
+        /// Example:  point += normal * noise * room.GetBumpiness();
+        /// </summary>
+        /// <returns>The Bumpiness set in the Inspector, 0 to 1.5.</returns>
+        public float GetBumpiness()
+        {
+            return bumpiness;
+        }
+
+        /// <summary>
+        /// Paints every cell of the room rock or water at once (the locked edge stays as it is). Editor tools
+        /// only: call Undo.RecordObject(room, ...) first so the change can be undone and is saved.
+        ///
+        /// Example:  room.SetAllRock(false);   // start over with an empty room
+        /// </summary>
+        /// <param name="rock">True to fill the room with rock (then carve the cave with water), false to empty it.</param>
+        public void SetAllRock(bool rock)
+        {
+            rockCells = new bool[size.x * size.y];
+            for (int i = 0; i < rockCells.Length; i++)
+            {
+                rockCells[i] = rock;
+            }
+        }
+
+        /// <summary>
         /// Everything wrong with the room, in plain words. The Inspector shows this list; the DiveDirector won't
         /// use a room with problems. An empty list means the room is fine.
         ///
@@ -283,6 +419,38 @@ namespace Depths.World
         {
             Vector2 offset = GetDoorOffset(door);
             return (side == DoorSide.Left || side == DoorSide.Right) ? offset.y : offset.x;
+        }
+
+        // Whether a locked edge cell is part of a door opening, and so water: inside the opening's width, and
+        // within LockedBorder cells of the door's edge.
+        private bool IsInDoorOpening(int x, int y)
+        {
+            Vector2 cellCenter = new Vector2(x + 0.5f, y + 0.5f);
+            for (int i = 0; i < doors.Length; i++)
+            {
+                DoorSide side;
+                if (doors[i] == null || !TryFindSide(doors[i].position, out side))
+                {
+                    continue;
+                }
+
+                float along = DistanceAlongEdge(i, side);
+                bool vertical = side == DoorSide.Left || side == DoorSide.Right;
+                bool inWidth = Mathf.Abs((vertical ? cellCenter.y : cellCenter.x) - along) < DoorWidth / 2f;
+                bool inDepth;
+                switch (side)
+                {
+                    case DoorSide.Left:   inDepth = x < LockedBorder; break;
+                    case DoorSide.Right:  inDepth = x >= size.x - LockedBorder; break;
+                    case DoorSide.Bottom: inDepth = y < LockedBorder; break;
+                    default:              inDepth = y >= size.y - LockedBorder; break;
+                }
+                if (inWidth && inDepth)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 }
