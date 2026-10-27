@@ -1,27 +1,40 @@
-# Dev Log: Rooms built by hand, levels built by the game
+# Dev Log: Cave Painter, or how anyone on the team can build a level
 
 *Waldron Wang · October 26, 2026*
 
-Every dive in Depths should feel new, but a cave made purely from noise feels like nothing. So we split the job:
-**we build the rooms by hand, and the game connects them differently every dive.** A room is a piece of cave a
-designer cared about: a tight shaft, an arena with pillars to dodge around, a quiet rest stop. The `DiveDirector`
-picks rooms from a pool and chains them, door to door, into a new level each time.
+This week we finished **Cave Painter**, our room tool. You paint a room's rock on a grid, press one button, and get
+smooth, ink-outlined cave walls with their colliders. Together with the `DiveDirector`, which chains painted rooms
+into a new level every dive, it's how Depths gets its levels.
 
-This log introduces the system and walks you through it, in the order you'll use it: build and paint a room,
-store it as data, and let the `DiveDirector` put it into a dive.
+## Why we need it
+
+Our walls aren't square tiles. They're smooth cave walls with an ink outline, drawn by Unity's SpriteShape, and
+the first plan was that each of us would shape a room by placing the curve's points and nudging them until the
+cave looked right. When I tried to picture the whole team doing that, I saw three problems.
+
+The first one is simple: not everyone can draw a good shape. Turning dozens of curve points into a cave that looks
+natural takes a trained eye, and I don't want a room to look good or bad depending on who happened to make it.
+The obvious person to ask is our artist, but they're busy drawing the creatures, props and backgrounds, and
+redrawing the walls of every room on top of that isn't fair. And even with a perfect eye, there's a third
+problem: the game pairs rooms differently every dive, so the walls of any two rooms have to meet at a door without
+a seam. Wall shapes drawn by hand almost never line up like that.
+
+Cave Painter takes the drawing out of our hands. You only decide where the rock goes, by painting cells on a grid,
+a bit like a pixel image. The tool turns those cells into curves: it rounds the corners, roughens them with a
+few rocky bumps, and builds the walls and their colliders. Since the tool does the drawing, every room gets the
+same roundness and the same ink outline, whoever painted it. The art is kept apart from the shapes, too. The
+artist draws one rock texture and one outline for the zone, every wall in every room wears them, and when new art
+arrives, all the rooms change at once without anyone repainting a thing. The seams are handled by the tool as
+well: the outer edge of every room is locked into the same pattern, so walls and doors always line up with whatever
+room comes next, and the Inspector warns you about a broken room while you're still working on it, long before it
+can turn up in a dive.
+
+The rest of this log walks you through it in the order you'll use it: first we build and paint a room with Cave
+Painter, then we store it as data, and finally we let the `DiveDirector` put it into a dive.
 
 ---
 
-## 1. Building and painting a room
-
-### Why we paint instead of drawing curves
-
-Our walls are smooth, ink-outlined cave walls (Unity's SpriteShape), not square tiles. The first idea was to drag
-spline points by hand, but a good-looking curve takes a good eye, and our artist is busy drawing the zone's art.
-
-So instead, **you paint the room on a grid, and a tool draws the curves.** You only decide where the rock goes,
-cell by cell. The tool rounds the corners, adds a bit of rocky bumpiness, and builds the walls and their colliders.
-Every room comes out with the same clean look, whoever painted it.
+## 1. Building and painting a room with Cave Painter
 
 ### Step 1: the room box
 
