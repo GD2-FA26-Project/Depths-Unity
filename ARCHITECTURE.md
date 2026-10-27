@@ -94,7 +94,8 @@ Scripts/
 │   ├── DiveExit.cs           the level's entrance: a zone where coming back ends the dive (no physics; GameFlow asks it)
 │   ├── DiveDirector.cs       [scene object] builds the dive from a seed: picks rooms, connects them, caps unused doors
 │   │                         (planned: side branches, each room's enemies, keeping the camera in the sub's room)
-│   ├── Room.cs               one room prefab: size, doors (read from its children), what's wrong with it;
+│   ├── Room.cs               one room prefab: size, doors (read from its children), its painted rock cells,
+│   │                         what's wrong with it
 │   │                         (planned: spawn points, spawning its enemies when the sub enters, locking its doors)
 │   ├── RoomData.cs           [data] one room's tuning: prefab, type, weight, max uses (planned: tier, depth window)
 │   ├── Pickup.cs             (planned) things the sub collects: oxygen, repair (salvage comes back on the claw)
@@ -102,8 +103,10 @@ Scripts/
 │                             (planned: enemies, art kit, difficulty curve, pacing rules)
 │
 ├── Editor/                   EDITOR TOOLS: only in the Unity editor, never in the game
-│   └── RoomEditor.cs         the Room Inspector (problems, "Build greybox walls"); menu Depths > Rooms > Create Test Rooms
-│                             (greybox test rooms, their RoomData, a test zone, a door cap)
+│   ├── RoomEditor.cs         the Room Inspector (problems, "Build greybox walls", painting cells in the Scene view,
+│   │                         "Build cave walls"); menu Depths > Rooms > Create Test Rooms
+│   │                         (greybox test rooms, their RoomData, a test zone, a door cap)
+│   └── RoomWallBuilder.cs    turns a room's painted cells into smooth SpriteShape walls and their colliders
 │
 └── UI/                       SCREENS: show things, ask systems to act; never decide
     ├── Hud.cs                the dive HUD (UI Toolkit: _Depth/UI/Hud.uxml + Hud.uss)
@@ -692,8 +695,41 @@ Same split as enemies (`EnemyData` holds the numbers, the prefab holds the shape
 ### What a room looks like
 - *Proposed (to confirm with a test room):* **walls are SpriteShape** (Unity's spline terrain). The art is
   hand-drawn with ink outlines, not pixel art, so square tilemap blocks would clash with it. A sub swims instead
-  of walking, so it doesn't need flat floors, and smooth walls don't snag it. Designers drag spline points; the
-  zone's textures skin the walls and Unity builds the collider.
+  of walking, so it doesn't need flat floors, and smooth walls don't snag it. The zone's textures skin the walls.
+- **Designers paint cells; a tool draws the curves.** Not everyone on the team can drag spline points into a good
+  shape, and the artist is busy with the zone kit. So a room's shape is a grid of 1 × 1 unit cells, each rock or
+  water, painted in the Scene view (Room Inspector → "Paint cells"). The **Build cave walls** button turns the
+  cells into SpriteShape walls (`RoomWallBuilder`):
+  1. **Trace:** follow the borders between rock and water cells into closed outlines, one per rock blob, through
+     the middle of each cell edge (so stairs become diagonals).
+  2. **Smooth:** cut every corner a few times (Chaikin's method), so diagonals become curves. Straight runs stay
+     straight.
+  3. **Bumps:** push each point in or out a little with seeded noise, so walls look like rock, not plastic. The
+     room's **Wall Seed** picks the pattern; the same seed always gives the same walls.
+  4. **Simplify:** drop points closer than half a unit, so SpriteShape gets a sensible number.
+  5. **Build:** each outline becomes a rock fill (a closed SpriteShape with a `PolygonCollider2D` from the same
+     points, so what you see is what you hit) plus ink lines (open SpriteShapes) along the parts inside the room.
+  - The walls are built once in the editor and saved in the prefab: nothing is generated during a dive.
+  - Each room has **Smoothing** (corner cuts, default 3) and **Bumpiness** (units, default 0.6) next to its Wall
+    Seed. Keep the defaults unless a room needs a different feel, so the rooms of a zone look alike. How long
+    the bumps are is one setting for every room (`RoomWallBuilder.BumpScale`).
+  - **Why cells of 1 unit:** door positions and `DoorWidth` are whole units, so only 1-unit cells line up with
+    every door.
+  - **Why rock is drawn and water isn't:** each rock blob is one simple shape. Water is the background behind it.
+    Water closed in by rock, with no way to a door, would be a hole in a shape, so the tool refuses it (and it's
+    unreachable anyway). Rock cells touching only at a corner have no clear outline, so the tool refuses those
+    too. Both show in the Room Inspector.
+- **Clean room joins (doors rule 4):** the outer 2 cells of every room are **locked**: rock all round, except the
+  door openings, which are water. Nobody paints them. Then:
+  - each wall runs 1 cell past the room's edge, under the neighbour's locked rock, so the rock of two rooms meets
+    with no gap;
+  - the ink line stops at the room's edge (one point past it, to overlap the neighbour's line), so there's no
+    ink line across a join;
+  - door sides stay straight and unbumped near the edge (bumps fade out over the last 3 units), so they line up
+    with the neighbour's door sides.
+- **Two wall profiles** (SpriteShape Profile assets): `Walls_Fill` (the rock fill texture, no edge) and
+  `Walls_Ink` (the ink edge sprite, no fill), in `_Depth/Art/Environment/`. One pair for now; per zone later
+  (from `ZoneData`, see "Wall skins come from the zone" below).
 - **Layers, front to back:**
   1. Foreground silhouettes (used sparingly): dark kelp or rock in front of the action, slight parallax.
   2. Gameplay: SpriteShape walls, solid props with colliders, enemies, the sub.
