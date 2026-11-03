@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3791df88beb040978b1adaea38838b28, type: 3}
+  m_Name: WormTug
+  m_EditorClassIdentifier: Assembly-CSharp::Depths.Combat.TugProfile
+  steadyOffset: -2.8
+  creatureAcceleration: 10
+  phases:
+  - {fileID: 11400000, guid: bf0bf9f91d5c4ad0aca434a31bc2464e, type: 2}
+  steadyTime: 2
+  distanceToWin: 15
+  letGoSpeed: 2
+  strainShake: 0
+  warningShake: 0
+  warningSwell: 0
+  tiredSag: 0
+  kickShake: 0

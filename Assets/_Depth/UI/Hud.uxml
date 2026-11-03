@@ -28,12 +28,18 @@
             </ui:VisualElement>
         </ui:VisualElement>
 
-        <!-- Bottom: weapon slots (left), oxygen (right).
+        <!-- Bottom: dodge bar and weapon slots (left), oxygen (right).
              One slot-N element per weapon slot (Submarine.SlotCount). Changing the number of slots:
              see the change checklist in ARCHITECTURE.md. -->
 
         <ui:VisualElement class="row row--bottom" picking-mode="Ignore">
             <ui:VisualElement class="slots" picking-mode="Ignore">
+                <ui:VisualElement class="panel dodge-panel">
+                    <ui:Label text="DODGE" class="panel-title" />
+                    <ui:VisualElement class="bar">
+                        <ui:VisualElement name="dodge-fill" class="bar-fill bar-fill--dodge" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
                 <ui:VisualElement name="slot-1" class="panel slot">
                     <ui:Label text="WEAPON SLOT 2" class="panel-title" />
                     <ui:Label name="slot-1-name" text="-" />

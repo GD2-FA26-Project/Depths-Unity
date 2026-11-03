@@ -15,7 +15,7 @@ namespace Depths.Core
     public class InputReader : ScriptableObject
     {
         // The actions defined in DepthsControls.inputactions: the Sub map (Move, Aim, PrimaryFire, SecondaryFire,
-        // slot keys) and the Menu map (Pause). Each map is switched on and off on its own.
+        // Dodge, slot keys) and the Menu map (Pause). Each map is switched on and off on its own.
         private DepthsControls controls;
 
         // Runs automatically when the asset is loaded: creates the controls (once).
@@ -29,7 +29,7 @@ namespace Depths.Core
         }
 
         /// <summary>
-        /// Turns on the sub controls (WASD, mouse aim, fire buttons).
+        /// Turns on the sub controls (WASD, mouse aim, fire buttons, dodge).
         /// Until this is called, every method below reports "nothing pressed".
         ///
         /// Must be called each time Play mode starts, e.g. from OnEnable of a script in the scene.
@@ -152,6 +152,21 @@ namespace Depths.Core
         public bool SecondaryFirePressedThisFrame()
         {
             return controls.Sub.SecondaryFire.WasPressedThisFrame();
+        }
+
+        /// <summary>
+        /// Was the dodge key (Space) pressed down this frame?
+        ///
+        /// Call this from Update only (see PrimaryFirePressedThisFrame for why).
+        /// Example:  if (input.DodgePressedThisFrame()) { /* burst of speed */ }
+        /// </summary>
+        /// <returns>
+        /// True only on the single frame the key went down.
+        /// Holding the key does NOT keep returning true; the player must press again.
+        /// </returns>
+        public bool DodgePressedThisFrame()
+        {
+            return controls.Sub.Dodge.WasPressedThisFrame();
         }
 
         /// <summary>

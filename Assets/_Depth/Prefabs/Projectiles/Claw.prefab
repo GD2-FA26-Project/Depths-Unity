@@ -224,6 +224,13 @@ MonoBehaviour:
   coreLayers:
     serializedVersion: 2
     m_Bits: 4096
+  ropeSink: 0.6
+  ropeSideDrag: 6
+  ropeAlongDrag: 0.9
+  ropeCurrent: 0.4
+  ropeWake: 0.6
+  ropeThinnestWidth: 0.4
+  ropeHum: 0.02
 --- !u!1 &8348490792341669989
 GameObject:
   m_ObjectHideFlags: 0

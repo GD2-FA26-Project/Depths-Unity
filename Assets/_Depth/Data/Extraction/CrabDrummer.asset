@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 069aa19137044f6e8a07d24e3cc0af82, type: 3}
+  m_Name: CrabDrummer
+  m_EditorClassIdentifier: Assembly-CSharp::Depths.Combat.DrummerPhase
+  tugSize: 1
+  minTugTime: 0.4
+  maxTugTime: 0.7
+  minTugsBeforeSurge: 1
+  maxTugsBeforeSurge: 3
+  minSurges: 2
+  maxSurges: 2
+  warningOffset: -3
+  warningTime: 0.7
+  dodgeWindow: 0.3
+  surgeSpeed: 6
+  surgeTime: 0.45
+  dodgePullSpeed: 5
+  dodgePullTime: 0.5
+  tiredTime: 1.5
+  tiredOffset: -1

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Depths.Combat;
 using Depths.Player;
 using UnityEngine;
@@ -7,15 +8,19 @@ namespace Depths.Enemies
     /// <summary>
     /// A creature in the trench. Everything an enemy does lives in this class, in sections:
     ///   - AI:         Idle (waits) > Chase (goes after the sub) > Stunned (helpless for a while)
+    ///                 > Tugged (the claw latched on: fights the rope, moved by the TugDuel)
     ///                 > Fleeing (after its core was extracted: swims away, then disappears for good).
-    ///   - Attack:     touching the sub damages and pushes it (not while stunned or fleeing).
+    ///   - Attack:     touching the sub damages and pushes it (not while stunned, tugged or fleeing).
     ///   - Stun:       weapon hits fill a stun meter; when full, the enemy is stunned. Weapons never kill.
-    ///   - Extraction: while stunned, the claw can latch onto its core; when extracted it gives salvage and flees.
-    ///   - Visuals:    the sprites turn more yellow as the meter fills, and blue while stunned.
-    /// All numbers come from its EnemyData asset.
+    ///   - Extraction: while stunned, the claw can latch onto its core; the tug of war decides whether it
+    ///                 gives salvage and flees, or breaks free.
+    ///   - Visuals:    the sprites turn more yellow as the meter fills, and blue while stunned. On the rope the
+    ///                 art shakes under strain, swells and turns red when a move is coming, sags when tired,
+    ///                 and rattles and flashes at the big moments.
+    /// All numbers come from its EnemyData asset, the looks on the rope from its TugProfile.
     ///
     /// Species that MOVE differently (e.g. Worm) extend this class and override the movement hooks:
-    /// IdleMovement, ChaseMovement, FleeMovement, RecoilAfterAttack. Everything else is shared.
+    /// IdleMovement, ChaseMovement, TugMovement, FleeMovement, RecoilAfterAttack. Everything else is shared.
     ///
     /// Prefab setup: Layer = Enemy. This component with its Data assigned. A Rigidbody2D
     /// (Gravity Scale 0, Freeze Rotation Z, Interpolate) and a collider (not a trigger), either on
@@ -29,6 +34,7 @@ namespace Depths.Enemies
             Idle,
             Chase,
             Stunned,
+            Tugged,
             Fleeing,
         }
 
@@ -36,19 +42,39 @@ namespace Depths.Enemies
         private const float FleeSpeedFactor = 1.5f;
 
         // How quickly a stunned (limp) enemy drifts to a stop, in units per second, per second.
-        // Low on purpose, so pushes and the claw's line can drag it around.
+        // Low on purpose, so pushes can move it around.
         private const float StunnedDrag = 2f;
+
+        // The name of the child objects that hold the art.
+        private const string VisualsName = "Visuals";
+
+        // How fast the art shakes on the rope. Higher = a faster shiver.
+        private const float TugShakeSpeed = 30f;
+
+        // How quickly the creature goes tired and recovers, per second. 6 = in about 0.15 seconds.
+        private const float TiredFadeSpeed = 6f;
+
+        // How quickly the rattle of a kick settles, per second. Higher = snappier.
+        private const float KickFadeSpeed = 10f;
+
+        // How quickly a flash fades, per second. 4 = in a quarter of a second.
+        private const float FlashFadeSpeed = 4f;
 
         [SerializeField] protected EnemyData data;
 
         private static readonly Color StunnedColor = new Color(0.45f, 0.75f, 1f);
         private static readonly Color AlmostStunnedColor = new Color(1f, 0.9f, 0.3f);
+        private static readonly Color TugWarningColor = new Color(1f, 0.15f, 0.1f);
+        private static readonly Color TugTiredTint = new Color(0.6f, 0.6f, 0.7f);
 
         /// <summary>The body that moves and chases (for a worm: the head).</summary>
         protected Rigidbody2D body;
 
         private SpriteRenderer[] spriteRenderers;
         private Color[] normalColors;
+        private Transform[] visuals;             // the art objects: only these shake, so the core and rope stay put
+        private Vector3[] visualPositions;
+        private Vector3[] visualScales;
 
         private State state = State.Idle;
         private float stunMeter;
@@ -56,6 +82,15 @@ namespace Depths.Enemies
         private float nextAttackTime;
         private float fleeTimer;
         private Vector2 fleeDirection;
+        private float tugWarning;     // 0 = no move coming, 1 = fully red
+        private float tugStrain;      // 0 = slack rope, 1 = full load
+        private bool tugResting;      // the creature is tired right now
+        private float tugTiredness;   // eases toward tugResting: 0 = fighting, 1 = tired
+        private float kickRattle;     // how far a kick is rattling the art right now, in units
+        private float flashAmount;    // 0 = no flash, 1 = a flash just started
+        private Color flashColor;
+        private bool tugLooksShown;   // the art has been moved and must be put back after the duel
+        private float shakeSeed;      // so two creatures don't shake in step
 
         // ---------------------------------------------------------------- Unity events
 
@@ -71,6 +106,9 @@ namespace Depths.Enemies
             {
                 normalColors[i] = spriteRenderers[i].color;
             }
+
+            FindVisuals();
+            shakeSeed = Random.value * 100f;
         }
 
         // Thinking and moving go in FixedUpdate, in step with physics.
@@ -92,6 +130,7 @@ namespace Depths.Enemies
             {
                 UpdateFleeing();
             }
+            // Tugged: nothing here, the TugDuel moves it through MoveInTug every physics step.
 
             UpdateStunMeterDecay();
         }
@@ -100,6 +139,7 @@ namespace Depths.Enemies
         private void Update()
         {
             UpdateColor();
+            UpdateTugLooks();
         }
 
         // ---------------------------------------------------------------- Public API
@@ -113,9 +153,9 @@ namespace Depths.Enemies
         {
             body.linearVelocity += hit.Push;
 
-            if (state == State.Stunned || state == State.Fleeing)
+            if (state == State.Stunned || state == State.Tugged || state == State.Fleeing)
             {
-                return; // Already helpless, or already extracted: no more stun.
+                return; // Already helpless, on the rope, or already extracted: no more stun.
             }
 
             stunMeter += hit.Stun;
@@ -131,7 +171,7 @@ namespace Depths.Enemies
 
         /// <summary>
         /// Called by the Submarine while it touches this enemy. Damages and pushes the sub,
-        /// unless this enemy is stunned or still on its attack cooldown.
+        /// unless this enemy is stunned, on the rope, fleeing, or still on its attack cooldown.
         ///
         /// Example (in Submarine):  enemy.TryAttack(this, collision.GetContact(0).point);
         /// </summary>
@@ -139,7 +179,8 @@ namespace Depths.Enemies
         /// <param name="contactPoint">Where they touch, in world space. The sub is pushed away from this point.</param>
         public void TryAttack(Submarine sub, Vector2 contactPoint)
         {
-            if (state == State.Stunned || state == State.Fleeing || Time.time < nextAttackTime)
+            if (state == State.Stunned || state == State.Tugged || state == State.Fleeing
+                || Time.time < nextAttackTime)
             {
                 return;
             }
@@ -156,41 +197,97 @@ namespace Depths.Enemies
         }
 
         /// <summary>
-        /// Makes the current stun last at least this many more seconds. Does nothing if not stunned.
-        /// Called by the claw when it latches on, so a fair extraction attempt always fits in the stun.
-        ///
-        /// Example:  enemy.ExtendStun(weapon.extractTime + 1.5f);
-        /// </summary>
-        /// <param name="seconds">Minimum seconds of stun left from now.</param>
-        public void ExtendStun(float seconds)
-        {
-            if (state == State.Stunned)
-            {
-                stunTimer = Mathf.Max(stunTimer, seconds);
-            }
-        }
-
-        /// <summary>
-        /// Changes this enemy's velocity directly, without stun (unlike Hit).
-        /// Used for pulls, e.g. the claw's line dragging a stunned enemy toward the sub.
-        /// Call it every physics step for a continuous pull.
-        ///
-        /// Example:  enemy.AddVelocity(towardSub * pullStrength * Time.fixedDeltaTime);
-        /// </summary>
-        /// <param name="change">Added to the velocity, in units per second.</param>
-        public void AddVelocity(Vector2 change)
-        {
-            body.linearVelocity += change;
-        }
-
-        /// <summary>
         /// Is this enemy stunned right now? Only stunned enemies can be latched onto by the claw.
-        /// When it returns false while the claw is latched, the enemy has woken up and breaks free.
         /// </summary>
         /// <returns>True while stunned.</returns>
         public bool IsStunned()
         {
             return state == State.Stunned;
+        }
+
+        /// <summary>
+        /// How this enemy fights the claw in a tug of war.
+        /// </summary>
+        /// <returns>The profile from its EnemyData, or null if none is assigned.</returns>
+        public TugProfile GetTugProfile()
+        {
+            return data.tugProfile;
+        }
+
+        /// <summary>
+        /// Puts this enemy on the rope: it stops its own AI until the tug of war ends with Extract or BreakFree.
+        /// Its stun no longer counts: from now on only the tug of war decides what happens.
+        /// Called by the claw when it latches on.
+        ///
+        /// Example (in Claw):  enemy.BeginTug();
+        /// </summary>
+        public void BeginTug()
+        {
+            state = State.Tugged;
+            tugTiredness = 0f;
+        }
+
+        /// <summary>
+        /// Moves this enemy during a tug of war. Called by the TugDuel from FixedUpdate, every physics step.
+        ///
+        /// Example (in TugDuel):  enemy.MoveInTug(awayFromCore * creatureSpeed);
+        /// </summary>
+        /// <param name="velocity">The velocity the duel wants, in units per second.</param>
+        public void MoveInTug(Vector2 velocity)
+        {
+            TugMovement(velocity);
+        }
+
+        /// <summary>
+        /// Sets how the creature looks during a tug of war. Only looks: nothing here changes the fight.
+        /// Called by the TugDuel, every physics step.
+        ///
+        /// Example (in TugDuel):  enemy.ShowTugLooks(warning, GetRopeLoad(), resting);
+        /// </summary>
+        /// <param name="warning">0 = no move coming, 1 = a move is about to hit: fully red and swollen.</param>
+        /// <param name="strain">How hard the rope is pulling: 0 = slack, 1 = full load, shaking the most.</param>
+        /// <param name="resting">True while the creature is tired: it stops shaking and sags.</param>
+        public void ShowTugLooks(float warning, float strain, bool resting)
+        {
+            tugWarning = warning;
+            tugStrain = strain;
+            tugResting = resting;
+        }
+
+        /// <summary>
+        /// Rattles the art for a moment, at a big moment of the tug of war. It stays centered on the creature,
+        /// so the rope stays attached. It may keep playing just after the duel ended.
+        ///
+        /// Example (in Claw):  latchedEnemy.PlayTugKick(kick);
+        /// </summary>
+        /// <param name="kick">How big the moment is: 1 = the biggest kick.</param>
+        public void PlayTugKick(float kick)
+        {
+            kickRattle = kick * data.tugProfile.kickShake;
+        }
+
+        /// <summary>
+        /// Tints the whole creature for a moment. Sprites can only be tinted, so use a strong color, not white.
+        /// It may keep playing while the creature flees.
+        ///
+        /// Example (in Claw):  latchedEnemy.PlayTugFlash(DodgeColor);
+        /// </summary>
+        /// <param name="color">The color it flashes.</param>
+        public void PlayTugFlash(Color color)
+        {
+            flashColor = color;
+            flashAmount = 1f;
+        }
+
+        /// <summary>
+        /// Ends a lost tug of war: the enemy wakes up and goes back to its normal AI.
+        /// Called by the claw when the creature wins, or when the sub is gone.
+        ///
+        /// Example (in Claw):  latchedEnemy.BreakFree();
+        /// </summary>
+        public void BreakFree()
+        {
+            state = State.Chase; // Wakes up angry, like at the end of a stun.
         }
 
         /// <summary>
@@ -286,6 +383,16 @@ namespace Depths.Enemies
         }
 
         /// <summary>
+        /// How the enemy moves on the rope. Default: its body takes exactly the velocity the duel wants,
+        /// and walls stop it as usual.
+        /// </summary>
+        /// <param name="velocity">The velocity the duel wants, in units per second.</param>
+        protected virtual void TugMovement(Vector2 velocity)
+        {
+            body.linearVelocity = velocity;
+        }
+
+        /// <summary>
         /// What the enemy does every physics step after its core was extracted.
         /// Default: swim away fast in a straight line.
         /// </summary>
@@ -327,7 +434,7 @@ namespace Depths.Enemies
         // The meter slowly drains when the enemy isn't being hit, so stray shots don't add up forever.
         private void UpdateStunMeterDecay()
         {
-            if (state == State.Stunned || state == State.Fleeing)
+            if (state == State.Stunned || state == State.Tugged || state == State.Fleeing)
             {
                 return;
             }
@@ -337,10 +444,11 @@ namespace Depths.Enemies
         // ---------------------------------------------------------------- Visuals
 
         // Placeholder feedback until we have real effects: yellow-ish as the meter fills, blue when stunned,
-        // normal colors again while fleeing.
+        // red when a move is coming on the rope, normal colors while fleeing.
         private void UpdateColor()
         {
             float fill = stunMeter / data.stunThreshold;  // 0 = empty, 1 = full
+            flashAmount = Mathf.MoveTowards(flashAmount, 0f, FlashFadeSpeed * Time.deltaTime);
 
             for (int i = 0; i < spriteRenderers.Length; i++)
             {
@@ -348,15 +456,90 @@ namespace Depths.Enemies
                 {
                     spriteRenderers[i].color = StunnedColor;
                 }
+                else if (state == State.Tugged)
+                {
+                    Color tugColor = Color.Lerp(normalColors[i], normalColors[i] * TugTiredTint, tugTiredness);
+                    tugColor = Color.Lerp(tugColor, TugWarningColor, tugWarning);
+                    spriteRenderers[i].color = Color.Lerp(tugColor, flashColor, flashAmount);
+                }
                 else if (state == State.Fleeing)
                 {
-                    spriteRenderers[i].color = normalColors[i];
+                    spriteRenderers[i].color = Color.Lerp(normalColors[i], flashColor, flashAmount);
                 }
                 else
                 {
                     spriteRenderers[i].color = Color.Lerp(normalColors[i], AlmostStunnedColor, fill);
                 }
             }
+        }
+
+        // Remembers where the art objects normally sit, to put them back after shaking.
+        private void FindVisuals()
+        {
+            List<Transform> found = new List<Transform>();
+            foreach (Transform child in GetComponentsInChildren<Transform>())
+            {
+                if (child.name == VisualsName)
+                {
+                    found.Add(child);
+                }
+            }
+
+            visuals = found.ToArray();
+            visualPositions = new Vector3[visuals.Length];
+            visualScales = new Vector3[visuals.Length];
+            for (int i = 0; i < visuals.Length; i++)
+            {
+                visualPositions[i] = visuals[i].localPosition;
+                visualScales[i] = visuals[i].localScale;
+            }
+        }
+
+        // On the rope the art shakes and swells around its normal place. After the duel it goes back there.
+        private void UpdateTugLooks()
+        {
+            bool tugged = state == State.Tugged;
+            bool rattling = kickRattle > 0f;
+            if (!tugged && !rattling && !tugLooksShown)
+            {
+                return;
+            }
+            tugLooksShown = tugged || rattling;
+
+            float shake = 0f;
+            float size = 1f;
+            if (tugged)
+            {
+                float wantedTiredness = tugResting ? 1f : 0f;
+                tugTiredness = Mathf.MoveTowards(tugTiredness, wantedTiredness, TiredFadeSpeed * Time.deltaTime);
+
+                TugProfile looks = data.tugProfile;
+                shake = looks.strainShake * tugStrain * (1f - tugTiredness) + looks.warningShake * tugWarning;
+                size = (1f + looks.warningSwell * tugWarning) * (1f - looks.tiredSag * tugTiredness);
+            }
+
+            kickRattle *= Mathf.Exp(-KickFadeSpeed * Time.deltaTime);
+            if (kickRattle < 0.005f)
+            {
+                kickRattle = 0f;
+            }
+            shake += kickRattle;
+
+            Vector3 offset = GetShakeOffset(shake);
+            for (int i = 0; i < visuals.Length; i++)
+            {
+                visuals[i].localPosition = visualPositions[i] + offset;
+                visuals[i].localScale = visualScales[i] * size;
+            }
+        }
+
+        // A smooth wobble in both directions, up to the given distance.
+        private Vector3 GetShakeOffset(float distance)
+        {
+            float time = Time.time * TugShakeSpeed;
+            float x = Mathf.PerlinNoise(time, shakeSeed) * 2f - 1f;
+            float y = Mathf.PerlinNoise(shakeSeed, time) * 2f - 1f;
+            return new Vector3(x, y, 0f) * distance;
         }
 
         // ---------------------------------------------------------------- Editor helpers

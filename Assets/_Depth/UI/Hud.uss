@@ -81,6 +81,21 @@
     background-color: rgb(255, 200, 60);
 }
 
+/* ---------- Dodge bar (above the weapon slots) ---------- */
+
+.dodge-panel {
+    width: 220px;
+}
+
+.bar-fill--dodge {
+    background-color: rgb(120, 220, 160);
+}
+
+/* Not ready yet: grayed out. Hud.cs adds/removes this class. */
+.bar-fill--dodge-charging {
+    background-color: rgb(150, 150, 150);
+}
+
 /* ---------- Weapon slots ---------- */
 
 .slot {

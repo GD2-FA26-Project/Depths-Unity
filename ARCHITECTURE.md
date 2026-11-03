@@ -81,12 +81,18 @@ Scripts/
 ├── Combat/
 │   ├── Hit.cs                IHittable interface + HitInfo (damage, stun, push): the shared contract
 │   ├── Projectile.cs         anything fired that flies: torpedo, gun (planned: net, mine, pulse)
-│   ├── Claw.cs               the extraction tool: fly, latch onto a stunned Core, tug of war, reel back
-│   └── WeaponData.cs         [data] one weapon: turret sprite, projectile prefab, cooldown, speed, stun, push
+│   ├── Claw.cs               the extraction tool: fly, latch onto a stunned Core, run the tug of war, reel back
+│   ├── Claw.Rope.cs          how the rope looks: drifts when slack, straight and thin when tight (no game rules)
+│   ├── Claw.Effects.cs       the kicks at a duel's big moments: rattle, screen shake, flashes, sparks (no game rules)
+│   ├── TugDuel.cs            the rules of one tug of war: creature speed, rope force, tug bar, which phase plays
+│   ├── TugProfile.cs         [data] how one creature fights: steady pull, its phases, distance to win
+│   ├── TugPhase.cs           base for tug phases: the asset (numbers) and the run (one phase while it plays)
+│   ├── DrummerPhase.cs       [data] a tug phase: small tugs and surges with their own rhythm, ending in Tired
+│   └── WeaponData.cs         [data] one weapon: turret sprite, projectile prefab, cooldown, speed, stun, push, rope
 │
 ├── Enemies/
-│   ├── Enemy.cs              base enemy: AI (Idle/Chase/Stunned), stun meter, contact damage, extraction + fleeing
-│   ├── EnemyData.cs          [data] one species: speed, senses, stun threshold/duration, salvage
+│   ├── Enemy.cs              base enemy: AI (Idle/Chase/Stunned/Tugged), stun meter, contact damage, extraction + fleeing
+│   ├── EnemyData.cs          [data] one species: speed, senses, stun threshold/duration, salvage, tug profile
 │   └── Worm.cs               subclass: random maneuvers, train-like body (segments follow the head's exact path)
 │                             (more subclasses ONLY when a species moves in a truly different way)
 │
@@ -139,6 +145,9 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 | **RunState** | the current dive's numbers | any logic |
 | **Profile** | the saved progress (banked salvage, loadout as weapon ids) and the save file: reading and writing it | deciding when to load or save (GameFlow), turning ids back into weapons (BaseScreen), what anything costs |
 | **Enemy / Worm** | how a species moves, attacks, gets stunned and extracted | — |
+| **Claw** | the claw's journey (flying, latched, reeling), starting and ending the duel, how the rope looks, the kicks | the rules of the duel |
+| **TugDuel** | how fast the creature moves on the rope, how hard the rope pulls the sub, the tug bar, which phase plays | tuning numbers, knowing what a phase does, deciding what happens when the duel ends (the Claw does), drawing |
+| **TugPhase / DrummerPhase** | how the creature moves while that phase plays, and when the phase ends | the rope, the bar |
 | **DiveDirector** | the dive's layout: which rooms, where, how they connect, capping unused doors; the seed. Planned: each room's enemies (from the zone's difficulty curve); which room the sub is in (camera bounds, telling a room the sub entered) | running a room's fight, knowing about phases or screens |
 | **Room** | its shape facts (size, doors; planned: spawn points), read from its children; what's wrong with it (`FindProblems`); the door width (`Room.DoorWidth`). Planned: its own fight (spawning the enemies it was given when the sub enters, locking its doors until they're beaten) | choosing its enemies or its neighbours |
 | **InputReader** | everything the Input System does | game rules |
@@ -312,6 +321,29 @@ If you give the DiveCamera a priority, raise those two.
    up in that list (a saved weapon missing from it is forgotten). Planned: `GameDatabase` replaces this list.
 3. Optional: put it in a slot of the Sub prefab, to be a new player's starting weapon.
 
+### Add a kind of tug phase
+1. A class extending `TugPhase`, with a `CreateAssetMenu` line and its numbers as fields. `Begin` returns a new run.
+2. A class extending `TugPhaseRun` (a private class inside the first one is fine): it decides the creature's wanted
+   speed and when the phase is finished, and holds everything the phase has to remember. Never store that on the
+   asset: creatures share assets.
+3. Optional overrides: `OnDodge`, `GetWarning` (the red glow), `IsResting` (looks tired), `GetAcceleration`.
+   A big moment gets a kick with `duel.ReportMoment`; a new kind of moment also needs a kick in `Claw.PlayMoment`.
+4. A phase that asks for a dodge must wait until the dodge will be ready (`duel.GetDodgeCooldownLeft()`), so a correct
+   dodge is never blocked. See `DrummerPhase`.
+5. An asset of it in `_Depth/Data/Extraction`, dragged into the **Phases** list of a `TugProfile`. `TugDuel` doesn't change.
+
+### Tune a creature's duel
+1. Each creature's numbers are in a pair of assets in `_Depth/Data/Extraction` (e.g. `CrabTug` + `CrabDrummer`).
+   A new creature: duplicate a pair, put the new drummer in the new tug's **Phases** list, and drag the new tug into
+   the **Tug Profile** of its `EnemyData`.
+2. **How many dodged surges win:** Distance To Win against Dodge Pull Speed × Dodge Pull Time. Steady Offset stays just
+   above minus the claw's Pull Speed, so holding alone gains very little.
+3. **How fast letting go loses:** raise Let Go Speed together with Distance To Win (Crab 8 and 0, Worm 15 and 2 give about 3 s).
+4. **Personality:** Tug Size, Tug Time, Creature Acceleration, and the Tugs Before Surge range
+   (equal numbers = a rhythm to learn, far apart = hard to predict).
+5. **Looks:** the Looks numbers in the `TugProfile`. They only move the art, never the fight. Keep them at 0 for a
+   creature made of several moving parts, like the worm: one shake doesn't fit parts that each rotate.
+
 ### Known coupling: `RunState.Weapons` is the sub's own array
 After `Submarine.StartRun()`, `RunState.Weapons` is the same array object as the sub's slots (not a copy),
 so `Submarine.SetWeapon` also changes what the HUD shows. If you make `StartRun` copy the array,
@@ -385,6 +417,8 @@ back toward the target.
   `CinemachineBrain`. The view size is set on the Cinemachine camera's **Lens** (Orthographic Size 9),
   not on the Main Camera, because Cinemachine overrides it.
 - Damping gives a slight delay; **Lookahead** shifts the view toward where the sub is heading.
+- Screen shake is **Cinemachine Impulse**: a **Cinemachine Impulse Listener** extension on the `DiveCamera`, and code
+  sends the shakes (`Claw.Effects.cs`). A camera without a Listener ignores them.
 - Planned: `CinemachineConfiner2D` keeps the camera inside the current room, set by the `DiveDirector` (section 9).
 
 ### Hull faces movement, one turret aims (team decision, may change)
@@ -428,15 +462,27 @@ back toward the target.
 - The flying claw passes **through** enemy bodies and reacts only to a **Core** (weak point: a child
   collider on the `Core` layer, no script). Stunned enemy's core = latch. Awake enemy's core, a wall,
   or `clawRange` reached = miss, reel back empty.
-- While latched, `Claw` runs the tug of war: the creature pulls the sub toward itself
-  (`tugStrength`, kept below the sub's slowest acceleration so the player can win). When the player
-  pulls away and stretches the line, the line pulls on both ends: the sub is held back and the limp
-  (stunned) creature is dragged toward the sub. The winch shortens the line if they come closer.
-  Steering away from the creature fills the extraction meter over `extractTime` seconds; easing off
-  drains it at half speed.
-- Latching extends the stun to at least `extractTime` + 1.5 s. If the enemy still wakes up first
-  (the player dawdled), it breaks free (fail). Stunned enemies drift with a low fixed drag so pushes
-  and the line can move them.
+- Latching starts a `TugDuel` and puts the enemy in the `Tugged` state: its own AI stops, its stun no longer
+  counts, and only the duel decides how it ends. The experience we want (team design): a short boss fight, won by
+  reading the creature and not by overpowering it. With correct inputs the player always stays in control.
+- **The sub keeps its normal controls.** The rope has a fixed length, the distance at the moment of latching
+  (at least `minRopeLength`). Past that length it pulls the sub back like a spring, and it can't stretch past
+  `maxStretch`. While the player pulls away, the sub recovers faster (`recoveryBoost`).
+- **Creature speed along the rope = the player's pull + an offset.** The pull comes from the keys, not the sub's real
+  speed, so pulling can change the rope's length. By default the offset is `steadyOffset`. `letGoSpeed` is taken off
+  while the player isn't pulling, so letting go loses within about 3 seconds.
+- **The tug bar follows real movement:** how far the core moved along the rope while the rope is tight. It starts half
+  full. Full = core torn out, empty = the creature breaks free (`distanceToWin` each way). Walls count too.
+- **Phases:** a creature's `TugProfile` lists its phases, played in order with `steadyTime` of steady pull between
+  them. A phase decides how the creature moves until it ends, so adding one never changes `TugDuel`.
+- **Drummer phase:** small tugs bring the back and forth, and need no key. Then a surge: the creature glows red, a dodge
+  in the last moment (`dodgeWindow`, any direction) pulls it in, and a miss or an early dodge lets the surge hit.
+  Dodged surges are how the player wins (a Crab takes 2, a Worm 4), because holding alone gains very little. Tired
+  ends the phase, only if the last surge was dodged. A surge waits until the dodge will be ready for its window.
+- The dodge (Space) is a burst of speed on a cooldown, with no immunity. It only pulls the creature when it answers a
+  surge: a free pull would let mashing win. Dodging away from the creature pulls it furthest, because the rope stays tight.
+- The rope is only looks (`Claw.Rope.cs`): it follows the real distance and never pulls anything. It doesn't collide
+  with walls.
 - On success `Enemy.Extract()` returns `EnemyData.salvageAmount`; the enemy flees for
   `fleeDuration` seconds (no attacks, no stun) and is destroyed. The claw reels the salvage back
   and calls `Submarine.AddSalvage()` on arrival.
@@ -481,7 +527,7 @@ back toward the target.
 
 ### Input
 - `DepthsControls.inputactions` defines only Depths' actions (map `Sub`: Move, Aim, PrimaryFire,
-  SecondaryFire, slot keys; map `Menu`: Pause = Escape); Unity generates the type-safe `DepthsControls` class.
+  SecondaryFire, Dodge, slot keys; map `Menu`: Pause = Escape); Unity generates the type-safe `DepthsControls` class.
 - `InputReader` (a ScriptableObject asset in `_Depth/Settings`) is the only class that touches the
   Input System. Scripts that need input get it through an Inspector field, set once in their prefab.
 - Methods mirror the old `Input` class: `GetMove()`, `GetAimScreenPosition()`,

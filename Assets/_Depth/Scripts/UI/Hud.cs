@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 namespace Depths.UI
 {
     /// <summary>
-    /// THE DIVE HUD: hull, salvage, depth, weapon slots, oxygen and the extraction meter.
+    /// THE DIVE HUD: hull, salvage, depth, weapon slots, dodge, oxygen and the extraction meter.
     ///
     /// Owns: showing the RunState's values (read every frame).
     /// Never does: change the game. It only reads the RunState and GameFlow's phase.
@@ -37,11 +37,15 @@ namespace Depths.UI
         private const string OxygenLabelName = "oxygen-label";
         private const string ExtractPanelName = "extract-panel";
         private const string ExtractFillName = "extract-fill";
+        private const string DodgeFillName = "dodge-fill";
         private const string SlotName = "slot-";           // + slot number: "slot-0", "slot-1"; one per Submarine.SlotCount
         private const string SlotWeaponNameSuffix = "-name"; // "slot-0-name"
 
         // The class Hud.uss uses to highlight the selected weapon slot.
         private const string SelectedSlotClass = "slot--selected";
+
+        // The class Hud.uss uses to gray out the dodge bar until the dodge is ready again.
+        private const string DodgeChargingClass = "bar-fill--dodge-charging";
 
         private VisualElement hud;
         private Label hullLabel;
@@ -52,6 +56,7 @@ namespace Depths.UI
         private Label oxygenLabel;
         private VisualElement extractPanel;
         private VisualElement extractFill;
+        private VisualElement dodgeFill;
         private VisualElement[] slots = new VisualElement[Submarine.SlotCount];
         private Label[] slotWeaponNames = new Label[Submarine.SlotCount];
 
@@ -72,6 +77,7 @@ namespace Depths.UI
             oxygenLabel = root.Q<Label>(OxygenLabelName);
             extractPanel = root.Q<VisualElement>(ExtractPanelName);
             extractFill = root.Q<VisualElement>(ExtractFillName);
+            dodgeFill = root.Q<VisualElement>(DodgeFillName);
 
             for (int i = 0; i < Submarine.SlotCount; i++)
             {
@@ -99,6 +105,7 @@ namespace Depths.UI
             ShowOxygen();
             ShowWeaponSlots();
             ShowExtraction();
+            ShowDodge();
         }
 
         // ---------------------------------------------------------------- Each part of the HUD
@@ -171,6 +178,13 @@ namespace Depths.UI
 
             extractPanel.style.display = DisplayStyle.Flex;
             extractFill.style.width = Length.Percent(run.ExtractProgress * 100f);
+        }
+
+        // The bar refills after a dodge, and is grayed out until the dodge is ready again.
+        private void ShowDodge()
+        {
+            dodgeFill.style.width = Length.Percent(run.DodgeCharge * 100f);
+            dodgeFill.EnableInClassList(DodgeChargingClass, run.DodgeCharge < 1f);
         }
 
         // ---------------------------------------------------------------- Helpers
