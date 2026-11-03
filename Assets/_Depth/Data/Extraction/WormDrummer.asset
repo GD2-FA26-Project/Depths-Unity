@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 069aa19137044f6e8a07d24e3cc0af82, type: 3}
+  m_Name: WormDrummer
+  m_EditorClassIdentifier: Assembly-CSharp::Depths.Combat.DrummerPhase
+  tugSize: 2
+  minTugTime: 1
+  maxTugTime: 1.5
+  minTugsBeforeSurge: 2
+  maxTugsBeforeSurge: 2
+  minSurges: 4
+  maxSurges: 4
+  warningOffset: -3
+  warningTime: 0.9
+  dodgeWindow: 0.3
+  surgeSpeed: 7
+  surgeTime: 0.6
+  dodgePullSpeed: 5
+  dodgePullTime: 0.35
+  tiredTime: 2.5
+  tiredOffset: -1

@@ -24,6 +24,7 @@ namespace Depths.Player
     ///                            "holds keys" set from outside (the launch). It starts with NO player control.
     ///   - Submarine.Movement.cs  WASD with a heavy underwater feel (speeds up gradually, drifts after you
     ///                            let go). Horizontal (propeller) and vertical (ballast) are tuned separately.
+    ///                            Also the dodge (Space): a burst of speed on a cooldown.
     ///   - Submarine.Weapons.cs   aiming (the turret points at the mouse), weapon slots (keys 1/2, the loadout)
     ///                            and firing (a projectile, or the extraction claw: only one claw out at a time).
     ///   - Submarine.Health.cs    the hull (hits, invulnerability after a hit) and the oxygen (drains while
@@ -80,6 +81,13 @@ namespace Depths.Player
         [Tooltip("How quickly up/down speed fades after letting go. Lower = longer drift.")]
         [SerializeField] private float verticalDeceleration = 3f;
 
+        [Header("Dodge (Space)")]
+        [Tooltip("Speed added at once by a dodge, in units per second. The sub's normal movement eases it away again.")]
+        [SerializeField] private float dodgeSpeed = 6f;
+
+        [Tooltip("Seconds before the sub can dodge again.")]
+        [SerializeField] private float dodgeCooldown = 1.2f;
+
         [Header("Aiming")]
         [Tooltip("The object that rotates. Place it at the mount point on the hull.")]
         [SerializeField] private Transform turret;
@@ -127,8 +135,14 @@ namespace Depths.Player
         private Camera mainCamera;                   // Weapons (aiming)
         private Vector2 aimDirection = Vector2.right; // Weapons
         private float nextFireTime;                  // Weapons
+        private float nextDodgeTime;                 // Movement; Visuals (the HUD's dodge bar)
+        private int dodgeCount;                      // Movement
+        private float accelerationBoost = 1f;        // Movement; used up by the next physics step
         private Claw activeClaw;                     // Weapons; the claw that is out right now, or null
         private float invulnerableUntil;             // Health; Visuals (the blink)
+        private Color normalHullColor;               // Visuals; the hull's color without a flash
+        private Color hullFlashColor;                // Visuals
+        private float hullFlashAmount;               // Visuals; 0 = no flash, 1 = a flash just started
         private bool isDestroyed;                    // Health; checked everywhere
         private bool ranOutOfOxygen;                 // Health; why it was destroyed: true = air, false = hull
         private bool playerControl;                  // this file; starts false: the sub only moves once SetPlayerControl(true) is called
@@ -140,6 +154,7 @@ namespace Depths.Player
         {
             body = GetComponent<Rigidbody2D>();
             mainCamera = Camera.main;
+            normalHullColor = hullRenderer.color;
 
             SelectSlot(0);   // Show the first weapon on the turret.
         }
@@ -178,16 +193,18 @@ namespace Depths.Player
             {
                 return;
             }
-            // Only the player aims and fires (not at the base or during the launch).
+            // Only the player aims, fires and dodges (not at the base or during the launch).
             if (playerControl)
             {
                 UpdateAiming();                // Submarine.Weapons.cs
                 UpdateWeapons();               // Submarine.Weapons.cs; after aiming, so shots use this frame's aim
+                UpdateDodge();                 // Submarine.Movement.cs
             }
 
             UpdateOxygen();                    // Submarine.Health.cs
             UpdateRunDisplayValues();          // Submarine.Visuals.cs
             UpdateFacing();                    // Submarine.Visuals.cs
+            UpdateHullFlash();                 // Submarine.Visuals.cs
             UpdateDamageBlink();               // Submarine.Visuals.cs
         }
 

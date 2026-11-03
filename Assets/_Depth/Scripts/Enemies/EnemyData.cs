@@ -1,3 +1,4 @@
+using Depths.Combat;
 using UnityEngine;
 
 namespace Depths.Enemies
@@ -55,5 +56,8 @@ namespace Depths.Enemies
 
         [Tooltip("After extraction it flees for this many seconds, then disappears for good.")]
         public float fleeDuration = 5f;
+
+        [Tooltip("How this species fights the claw in the tug of war. Several species can share one asset.")]
+        public TugProfile tugProfile;
     }
 }

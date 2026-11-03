@@ -47,6 +47,16 @@
                     "priority": 0
                 },
                 {
+                    "name": "Dodge",
+                    "type": "Button",
+                    "id": "4fbec61c-b383-4b6b-933a-c96d76a39ba7",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false,
+                    "priority": 0
+                },
+                {
                     "name": "SelectSlot1",
                     "type": "Button",
                     "id": "be876686-b974-46c0-8adf-db8e399f101a",
@@ -153,6 +163,17 @@
                     "processors": "",
                     "groups": "",
                     "action": "SecondaryFire",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "fa20eac2-e5aa-4602-beea-2b1c67bab277",
+                    "path": "<Keyboard>/space",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Dodge",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

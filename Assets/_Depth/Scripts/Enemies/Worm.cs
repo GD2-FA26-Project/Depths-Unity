@@ -153,6 +153,16 @@ namespace Depths.Enemies
         {
         }
 
+        // On the rope the head always faces away from the sub, even while it is being dragged backward.
+        protected override void TugMovement(Vector2 velocity)
+        {
+            if (Submarine.Current != null)
+            {
+                headingAngle = DirectionToAngle(body.position - (Vector2)Submarine.Current.transform.position);
+            }
+            base.TugMovement(velocity);
+        }
+
         // After extraction: turn instantly and swim straight away (the body follows as usual).
         protected override void FleeMovement(Vector2 direction)
         {

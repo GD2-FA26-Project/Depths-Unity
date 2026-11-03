@@ -67,11 +67,26 @@ namespace Depths.Combat
         [Tooltip("How far the claw flies before it gives up and reels back, in units.")]
         public float clawRange = 9f;
 
-        [Tooltip("Seconds of pulling away needed to tear the core out.")]
-        public float extractTime = 1.5f;
+        [Tooltip("The speed the player pulls the creature with while steering straight away from it, in units per " +
+                 "second. The creature's offset is added to it, so it must be stronger than that offset.")]
+        public float pullSpeed = 3f;
 
-        [Tooltip("How hard the latched creature pulls the sub toward itself, in units per second, per second. " +
-                 "Keep it BELOW the sub's slowest acceleration (vertical, 6), or the player can never pull away.")]
-        public float tugStrength = 4f;
+        [Tooltip("While the player pulls away, the sub's acceleration is multiplied by this. " +
+                 "Higher = it recovers faster after being yanked. 1 = no boost.")]
+        public float recoveryBoost = 3f;
+
+        [Header("Rope (Claw only)")]
+        [Tooltip("The shortest the rope can be, in units. A claw that latches closer than this starts with a slack rope.")]
+        public float minRopeLength = 4f;
+
+        [Tooltip("How hard a stretched rope pulls the sub back. Per fraction of the rope's length, " +
+                 "so short and long ropes feel the same.")]
+        public float ropeStiffness = 200f;
+
+        [Tooltip("Extra pull while the sub is moving away faster than the creature. Calms the sub's bouncing on the rope.")]
+        public float ropeDamping = 10f;
+
+        [Tooltip("How far the rope can stretch, as a fraction of its length. 0.08 = 8% longer.")]
+        public float maxStretch = 0.08f;
     }
 }

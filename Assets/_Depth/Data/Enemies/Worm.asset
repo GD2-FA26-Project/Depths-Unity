@@ -25,3 +25,4 @@ MonoBehaviour:
   stunDecayPerSecond: 20
   salvageAmount: 8
   fleeDuration: 5
+  tugProfile: {fileID: 11400000, guid: fce62baac8ab4e8e9014b337424440db, type: 2}

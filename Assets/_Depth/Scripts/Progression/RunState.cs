@@ -56,6 +56,9 @@ namespace Depths.Progression
         /// <summary>Progress of the current extraction, 0 to 1. -1 when the claw is not latched.</summary>
         public float ExtractProgress { get; set; }
 
+        /// <summary>How ready the dodge is, 0 to 1. 0 = just used, 1 = ready.</summary>
+        public float DodgeCharge { get; set; }
+
         /// <summary>
         /// Resets everything for a new dive: full hull and oxygen, no salvage, first slot selected.
         /// Call once when the dive starts. Game flow does this through Submarine.StartRun(),
@@ -78,6 +81,7 @@ namespace Depths.Progression
             Weapons = weapons;
             SelectedSlot = 0;
             ExtractProgress = -1f;
+            DodgeCharge = 1f;
         }
     }
 }

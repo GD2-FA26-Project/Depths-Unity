@@ -135,6 +135,16 @@ namespace Depths.Core
                     ""priority"": 0
                 },
                 {
+                    ""name"": ""Dodge"",
+                    ""type"": ""Button"",
+                    ""id"": ""4fbec61c-b383-4b6b-933a-c96d76a39ba7"",
+                    ""expectedControlType"": ""Button"",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
+                },
+                {
                     ""name"": ""SelectSlot1"",
                     ""type"": ""Button"",
                     ""id"": ""be876686-b974-46c0-8adf-db8e399f101a"",
@@ -246,6 +256,17 @@ namespace Depths.Core
                 },
                 {
                     ""name"": """",
+                    ""id"": ""fa20eac2-e5aa-4602-beea-2b1c67bab277"",
+                    ""path"": ""<Keyboard>/space"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""Dodge"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
                     ""id"": ""c0c2cf87-2b49-4904-990c-f9522e4ad766"",
                     ""path"": ""<Keyboard>/1"",
                     ""interactions"": """",
@@ -306,6 +327,7 @@ namespace Depths.Core
             m_Sub_Aim = m_Sub.FindAction("Aim", throwIfNotFound: true);
             m_Sub_PrimaryFire = m_Sub.FindAction("PrimaryFire", throwIfNotFound: true);
             m_Sub_SecondaryFire = m_Sub.FindAction("SecondaryFire", throwIfNotFound: true);
+            m_Sub_Dodge = m_Sub.FindAction("Dodge", throwIfNotFound: true);
             m_Sub_SelectSlot1 = m_Sub.FindAction("SelectSlot1", throwIfNotFound: true);
             m_Sub_SelectSlot2 = m_Sub.FindAction("SelectSlot2", throwIfNotFound: true);
             // Menu
@@ -396,6 +418,7 @@ namespace Depths.Core
         private readonly InputAction m_Sub_Aim;
         private readonly InputAction m_Sub_PrimaryFire;
         private readonly InputAction m_Sub_SecondaryFire;
+        private readonly InputAction m_Sub_Dodge;
         private readonly InputAction m_Sub_SelectSlot1;
         private readonly InputAction m_Sub_SelectSlot2;
         /// <summary>
@@ -425,6 +448,10 @@ namespace Depths.Core
             /// Provides access to the underlying input action "Sub/SecondaryFire".
             /// </summary>
             public InputAction @SecondaryFire => m_Wrapper.m_Sub_SecondaryFire;
+            /// <summary>
+            /// Provides access to the underlying input action "Sub/Dodge".
+            /// </summary>
+            public InputAction @Dodge => m_Wrapper.m_Sub_Dodge;
             /// <summary>
             /// Provides access to the underlying input action "Sub/SelectSlot1".
             /// </summary>
@@ -471,6 +498,9 @@ namespace Depths.Core
                 @SecondaryFire.started += instance.OnSecondaryFire;
                 @SecondaryFire.performed += instance.OnSecondaryFire;
                 @SecondaryFire.canceled += instance.OnSecondaryFire;
+                @Dodge.started += instance.OnDodge;
+                @Dodge.performed += instance.OnDodge;
+                @Dodge.canceled += instance.OnDodge;
                 @SelectSlot1.started += instance.OnSelectSlot1;
                 @SelectSlot1.performed += instance.OnSelectSlot1;
                 @SelectSlot1.canceled += instance.OnSelectSlot1;
@@ -500,6 +530,9 @@ namespace Depths.Core
                 @SecondaryFire.started -= instance.OnSecondaryFire;
                 @SecondaryFire.performed -= instance.OnSecondaryFire;
                 @SecondaryFire.canceled -= instance.OnSecondaryFire;
+                @Dodge.started -= instance.OnDodge;
+                @Dodge.performed -= instance.OnDodge;
+                @Dodge.canceled -= instance.OnDodge;
                 @SelectSlot1.started -= instance.OnSelectSlot1;
                 @SelectSlot1.performed -= instance.OnSelectSlot1;
                 @SelectSlot1.canceled -= instance.OnSelectSlot1;
@@ -670,6 +703,13 @@ namespace Depths.Core
             /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
             /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
             void OnSecondaryFire(InputAction.CallbackContext context);
+            /// <summary>
+            /// Method invoked when associated input action "Dodge" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+            /// </summary>
+            /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+            /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+            /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+            void OnDodge(InputAction.CallbackContext context);
             /// <summary>
             /// Method invoked when associated input action "SelectSlot1" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
             /// </summary>
