@@ -20,6 +20,8 @@ MonoBehaviour:
   contactDamage: 15
   contactPush: 6
   attackCooldown: 1
-  stunThreshold: 100
+  stunThreshold: 5
   stunDuration: 3
   stunDecayPerSecond: 15
+  salvageAmount: 3
+  fleeDuration: 5

@@ -97,7 +97,7 @@ namespace Depths.Enemies
         }
 
         // Everything the player sees goes in Update.
-        private void Update()
+        protected virtual void Update()
         {
             UpdateColor();
         }
@@ -190,6 +190,7 @@ namespace Depths.Enemies
         /// <returns>True while stunned.</returns>
         public bool IsStunned()
         {
+            Debug.Log(gameObject.name + " State: " + state);
             return state == State.Stunned;
         }
 
@@ -240,6 +241,13 @@ namespace Depths.Enemies
 
         private void UpdateStunned()
         {
+            Debug.Log("UPDATE STUNNED RUNNING");
+
+            Debug.Log(
+               "Enemy Object: " + gameObject.GetEntityId() +
+               " | Currently stunned"
+           );
+
             // Helpless and limp: drifts slowly to a stop (not with its own acceleration).
             body.linearVelocity = Vector2.MoveTowards(body.linearVelocity, Vector2.zero,
                 StunnedDrag * Time.fixedDeltaTime);
@@ -247,6 +255,7 @@ namespace Depths.Enemies
             stunTimer -= Time.fixedDeltaTime;
             if (stunTimer <= 0f)
             {
+                Debug.Log("STUN TIMER EXPIRED");
                 state = State.Chase; // Wakes up angry. Goes back to Idle if the sub is far away.
             }
         }
@@ -322,6 +331,9 @@ namespace Depths.Enemies
             state = State.Stunned;
             stunTimer = data.stunDuration;
             stunMeter = 0f;
+
+            Debug.Log("BECAME STUNNED: " + gameObject.name);
+            Debug.Log("State immediately after: " + state);
         }
 
         // The meter slowly drains when the enemy isn't being hit, so stray shots don't add up forever.
