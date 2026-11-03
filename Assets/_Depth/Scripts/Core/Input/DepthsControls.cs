@@ -163,6 +163,26 @@ namespace Depths.Core
                     ""interactions"": """",
                     ""initialStateCheck"": false,
                     ""priority"": 0
+                },
+                {
+                    ""name"": ""SelectWeapon1"",
+                    ""type"": ""Button"",
+                    ""id"": ""0f31d83d-817f-422f-b802-8b15756e6bf2"",
+                    ""expectedControlType"": ""Button"",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
+                },
+                {
+                    ""name"": ""SelectWeapon2"",
+                    ""type"": ""Button"",
+                    ""id"": ""865aebcf-3488-401a-8d84-9e2d4e3b3f2e"",
+                    ""expectedControlType"": ""Button"",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
                 }
             ],
             ""bindings"": [
@@ -286,6 +306,28 @@ namespace Depths.Core
                     ""action"": ""SelectSlot2"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""53de909b-1a04-4635-89b6-c6a181b798f7"",
+                    ""path"": ""<Keyboard>/q"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""SelectWeapon1"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""5b8ce4d1-dec7-4752-b83a-3f71edefa362"",
+                    ""path"": ""<Keyboard>/e"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""SelectWeapon2"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
                 }
             ]
         },
@@ -330,6 +372,8 @@ namespace Depths.Core
             m_Sub_Dodge = m_Sub.FindAction("Dodge", throwIfNotFound: true);
             m_Sub_SelectSlot1 = m_Sub.FindAction("SelectSlot1", throwIfNotFound: true);
             m_Sub_SelectSlot2 = m_Sub.FindAction("SelectSlot2", throwIfNotFound: true);
+            m_Sub_SelectWeapon1 = m_Sub.FindAction("SelectWeapon1", throwIfNotFound: true);
+            m_Sub_SelectWeapon2 = m_Sub.FindAction("SelectWeapon2", throwIfNotFound: true);
             // Menu
             m_Menu = asset.FindActionMap("Menu", throwIfNotFound: true);
             m_Menu_Pause = m_Menu.FindAction("Pause", throwIfNotFound: true);
@@ -421,6 +465,8 @@ namespace Depths.Core
         private readonly InputAction m_Sub_Dodge;
         private readonly InputAction m_Sub_SelectSlot1;
         private readonly InputAction m_Sub_SelectSlot2;
+        private readonly InputAction m_Sub_SelectWeapon1;
+        private readonly InputAction m_Sub_SelectWeapon2;
         /// <summary>
         /// Provides access to input actions defined in input action map "Sub".
         /// </summary>
@@ -460,6 +506,14 @@ namespace Depths.Core
             /// Provides access to the underlying input action "Sub/SelectSlot2".
             /// </summary>
             public InputAction @SelectSlot2 => m_Wrapper.m_Sub_SelectSlot2;
+            /// <summary>
+            /// Provides access to the underlying input action "Sub/SelectWeapon1".
+            /// </summary>
+            public InputAction @SelectWeapon1 => m_Wrapper.m_Sub_SelectWeapon1;
+            /// <summary>
+            /// Provides access to the underlying input action "Sub/SelectWeapon2".
+            /// </summary>
+            public InputAction @SelectWeapon2 => m_Wrapper.m_Sub_SelectWeapon2;
             /// <summary>
             /// Provides access to the underlying input action map instance.
             /// </summary>
@@ -507,6 +561,12 @@ namespace Depths.Core
                 @SelectSlot2.started += instance.OnSelectSlot2;
                 @SelectSlot2.performed += instance.OnSelectSlot2;
                 @SelectSlot2.canceled += instance.OnSelectSlot2;
+                @SelectWeapon1.started += instance.OnSelectWeapon1;
+                @SelectWeapon1.performed += instance.OnSelectWeapon1;
+                @SelectWeapon1.canceled += instance.OnSelectWeapon1;
+                @SelectWeapon2.started += instance.OnSelectWeapon2;
+                @SelectWeapon2.performed += instance.OnSelectWeapon2;
+                @SelectWeapon2.canceled += instance.OnSelectWeapon2;
             }
 
             /// <summary>
@@ -539,6 +599,12 @@ namespace Depths.Core
                 @SelectSlot2.started -= instance.OnSelectSlot2;
                 @SelectSlot2.performed -= instance.OnSelectSlot2;
                 @SelectSlot2.canceled -= instance.OnSelectSlot2;
+                @SelectWeapon1.started -= instance.OnSelectWeapon1;
+                @SelectWeapon1.performed -= instance.OnSelectWeapon1;
+                @SelectWeapon1.canceled -= instance.OnSelectWeapon1;
+                @SelectWeapon2.started -= instance.OnSelectWeapon2;
+                @SelectWeapon2.performed -= instance.OnSelectWeapon2;
+                @SelectWeapon2.canceled -= instance.OnSelectWeapon2;
             }
 
             /// <summary>
@@ -724,6 +790,20 @@ namespace Depths.Core
             /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
             /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
             void OnSelectSlot2(InputAction.CallbackContext context);
+            /// <summary>
+            /// Method invoked when associated input action "SelectWeapon1" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+            /// </summary>
+            /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+            /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+            /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+            void OnSelectWeapon1(InputAction.CallbackContext context);
+            /// <summary>
+            /// Method invoked when associated input action "SelectWeapon2" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+            /// </summary>
+            /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+            /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+            /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+            void OnSelectWeapon2(InputAction.CallbackContext context);
         }
         /// <summary>
         /// Interface to implement callback methods for all input action callbacks associated with input actions defined by "Menu" which allows adding and removing callbacks.

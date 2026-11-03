@@ -34,7 +34,7 @@ The rules that follow from that:
    object, it **polls** a read-only method (`sub.IsDestroyed()`).
 4. **One source of truth per fact.** Each fact lives in exactly one place, and everyone else asks
    that place: the phase lives only in `GameFlow`, the rule for when the sub dies only in `Submarine`,
-   fade timing only in `GameFlow`, the number of weapon slots only in `Submarine.SlotCount`.
+   fade timing only in `GameFlow`, the number of weapons per slot only in `Submarine.WeaponsPerSlot`.
 5. **Minimal Inspector wiring.** Inspector references are only allowed **inside a prefab or one object's
    children** (set once when building it) or **to assets** (the `InputReader`, data assets).
    Never wire objects together across a scene; use `Submarine.Current` / `GameFlow.Current` instead.
@@ -72,7 +72,8 @@ Scripts/
 │   └── UpgradeData.cs        (planned) [data] one upgrade: cost, requirement, effect
 │
 ├── Player/
-│   └── Submarine.cs          THE SUB: movement, facing, aiming, weapon slots + firing, taking damage, oxygen,
+│   └── Submarine.cs          THE SUB: movement, facing, aiming, the stun and extraction slots + firing,
+│                             taking damage, oxygen,
 │                             being controlled from outside (planned: picking things up).
 │                             ONE class in partial files: Submarine.cs (every field, Unity events, control by
 │                             GameFlow), .Movement.cs, .Weapons.cs (aiming + slots + firing),
@@ -88,7 +89,8 @@ Scripts/
 │   ├── TugProfile.cs         [data] how one creature fights: steady pull, its phases, distance to win
 │   ├── TugPhase.cs           base for tug phases: the asset (numbers) and the run (one phase while it plays)
 │   ├── DrummerPhase.cs       [data] a tug phase: small tugs and surges with their own rhythm, ending in Tired
-│   └── WeaponData.cs         [data] one weapon: turret sprite, projectile prefab, cooldown, speed, stun, push, rope
+│   └── WeaponData.cs         [data] one weapon: its kind (= its slot: Stun or Extraction), turret sprite,
+│                             projectile or claw prefab, cooldown, speed, stun, push, rope
 │
 ├── Enemies/
 │   ├── Enemy.cs              base enemy: AI (Idle/Chase/Stunned/Tugged), stun meter, contact damage, extraction + fleeing
@@ -145,7 +147,7 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 | **RunState** | the current dive's numbers | any logic |
 | **Profile** | the saved progress (banked salvage, loadout as weapon ids) and the save file: reading and writing it | deciding when to load or save (GameFlow), turning ids back into weapons (BaseScreen), what anything costs |
 | **Enemy / Worm** | how a species moves, attacks, gets stunned and extracted | — |
-| **Claw** | the claw's journey (flying, latched, reeling), starting and ending the duel, how the rope looks, the kicks | the rules of the duel |
+| **Claw** | the claw's journey (flying, latched, reeling), whether it has latched (the sub polls `HasLatched()`), starting and ending the duel, how the rope looks, the kicks | the rules of the duel, slowing the sub |
 | **TugDuel** | how fast the creature moves on the rope, how hard the rope pulls the sub, the tug bar, which phase plays | tuning numbers, knowing what a phase does, deciding what happens when the duel ends (the Claw does), drawing |
 | **TugPhase / DrummerPhase** | how the creature moves while that phase plays, and when the phase ends | the rope, the bar |
 | **DiveDirector** | the dive's layout: which rooms, where, how they connect, capping unused doors; the seed. Planned: each room's enemies (from the zone's difficulty curve); which room the sub is in (camera bounds, telling a room the sub entered) | running a room's fight, knowing about phases or screens |
@@ -180,7 +182,7 @@ Planned: `Enemy ──(died)──► Room` (the room that spawned it); `DiveDir
 
 ### Rules
 - **Input always goes through the `InputReader` asset.** Nothing else touches the Input System.
-  Two action maps, switched separately: **Sub** (steer, aim, fire, slots; on only while the player controls
+  Two action maps, switched separately: **Sub** (steer, aim, fire, slot and weapon keys; on only while the player controls
   the sub, via `Submarine.SetPlayerControl`) and **Menu** (Escape; on for the whole scene, via GameFlow).
 - **Only GameFlow sets `Time.timeScale`** (`FreezeWorldWhenNeeded`). Nothing else freezes or speeds up time.
 - **Systems and the live sub are reached through `.Current`** (`GameFlow.Current`, `Submarine.Current`),
@@ -241,13 +243,15 @@ Without a **DiveExit** a dive can only end by losing the sub (GameFlow warns, un
 Changes that must touch more than one place. Each place is also marked `CHANGE CHECKLIST` in the code
 or has a comment pointing here. If you add such a coupling, add it here.
 
-### Change the number of weapon slots
-1. `Submarine.SlotCount` (the one constant; `Hud` and `BaseScreen` read it).
-2. Sub prefab → **Weapon Slots** array size.
-3. `Hud.uxml`: one `slot-N` element (with its `slot-N-name` label) per slot.
-4. `Base.uxml`: one `slot-N-dropdown` (with its label) per slot.
-5. Slot keys: a `SelectSlotN` action in `DepthsControls.inputactions` and a case in
-   `InputReader.GetSlotPressedThisFrame()`.
+### Change the number of weapons per slot
+The sub has two slots (stun and extraction), each holding `Submarine.WeaponsPerSlot` weapons.
+1. `Submarine.WeaponsPerSlot` (the one constant; `Hud`, `BaseScreen` and `GameFlow.SaveLoadout` read it).
+2. Sub prefab → **Stun Weapons** and **Extraction Weapons** array sizes (the sub logs an error if they don't match).
+3. `Hud.uxml`: one `stun-N` and one `extraction-N` label per weapon.
+4. `Base.uxml`: one `stun-N-dropdown` and one `extraction-N-dropdown` (with their labels) per weapon.
+5. Weapon keys (Q, E, …): a `SelectWeaponN` action in `DepthsControls.inputactions`, a case in
+   `InputReader.GetWeaponPressedThisFrame()`, and its key name in `Hud.WeaponKeys` (the HUD shows it in front of the
+   weapon). If you rebind Q or E, change `Hud.WeaponKeys` and the dropdown labels in `Base.uxml` too.
 
 ### Add a game phase
 1. `GamePhase` (in `GameFlow.cs`), with a comment saying what the phase means.
@@ -289,7 +293,7 @@ or has a comment pointing here. If you add such a coupling, add it here.
 
 ### Rename or add a UI element that code uses
 The UXML `name` and the constant at the top of the screen's script must match (`Hud.cs`, `BaseScreen.cs`,
-`ResultsScreen.cs`, `PauseMenu.cs`, `GameFlow.cs` for `Fade.uxml`). Same for USS classes set from code (`slot--selected` in `Hud.cs`).
+`ResultsScreen.cs`, `PauseMenu.cs`, `GameFlow.cs` for `Fade.uxml`). Same for USS classes set from code (`slot--active` and `slot-weapon--selected` in `Hud.cs`).
 
 ### Add a scene with a sub (e.g. a test arena)
 1. The GameFlow prefab (tick **Skip Base** if the scene has no base), the Sub, a DiveCamera, the HUD,
@@ -302,6 +306,11 @@ The UXML `name` and the constant at the top of the screen's script must match (`
 `BaseScreen.ShownPriority` / `HiddenPriority` must stay **above** the DiveCamera's Priority (unchecked = 0).
 If you give the DiveCamera a priority, raise those two.
 
+### Aim camera
+1. The Sub's `AimCamera` Priority must stay **above** the DiveCamera's, or aiming never zooms.
+2. The Brain's Custom Blends (`AimBlends`) find the cameras **by their GameObject names** (`DiveCamera`, `AimCamera`).
+   Renaming either one silently falls back to the 2 s Default Blend.
+
 ### Change what's saved (the Profile)
 1. A field in `Profile.SaveData` (that is exactly what goes into the save file) and a way to read or change it
    in `Profile` (like `BankedSalvage` / `BankSalvage`). Marked `CHANGE CHECKLIST` in `Profile.cs`.
@@ -312,14 +321,17 @@ If you give the DiveCamera a priority, raise those two.
    `Profile.CurrentVersion` and convert in `Load()`.
 4. To test from a clean start: Profile asset ⋮ menu > **Delete Save File**.
 5. Saved weapons are saved by `WeaponData.id`: **changing a weapon's Id makes every saved loadout forget it**
-   (that slot falls back to the Sub prefab's weapon).
+   (that place falls back to the Sub prefab's weapon).
 
 ### Add a weapon
 1. A `WeaponData` asset in `_Depth/Data/Weapons` (Create > Depths > Weapon) with its own **Id** (e.g. `torpedo`;
    never reused, never changed once players have saves). `BaseScreen` logs an error for an empty or repeated Id.
-2. Add it to the BaseScreen prefab's **Weapon Choices**: the dropdowns list it, and the saved loadout is looked
-   up in that list (a saved weapon missing from it is forgotten). Planned: `GameDatabase` replaces this list.
-3. Optional: put it in a slot of the Sub prefab, to be a new player's starting weapon.
+   Its **Kind** decides its slot: Stun (key 1, fires its Projectile Prefab) or Extraction (key 2, launches its
+   Claw Prefab).
+2. Add it to the BaseScreen prefab's **Weapon Choices**: the dropdowns of its slot list it, and the saved loadout
+   is looked up in that list (a saved weapon missing from it is forgotten). Planned: `GameDatabase` replaces this list.
+3. Optional: put it in the Sub prefab's **Stun Weapons** or **Extraction Weapons** (the one matching its Kind), to be
+   a new player's starting weapon.
 
 ### Add a kind of tug phase
 1. A class extending `TugPhase`, with a `CreateAssetMenu` line and its numbers as fields. `Begin` returns a new run.
@@ -344,10 +356,10 @@ If you give the DiveCamera a priority, raise those two.
 5. **Looks:** the Looks numbers in the `TugProfile`. They only move the art, never the fight. Keep them at 0 for a
    creature made of several moving parts, like the worm: one shake doesn't fit parts that each rotate.
 
-### Known coupling: `RunState.Weapons` is the sub's own array
-After `Submarine.StartRun()`, `RunState.Weapons` is the same array object as the sub's slots (not a copy),
-so `Submarine.SetWeapon` also changes what the HUD shows. If you make `StartRun` copy the array,
-`SetWeapon` must also write `RunState.Weapons`.
+### Known coupling: the RunState's weapon arrays are the sub's own arrays
+After `Submarine.StartRun()`, `RunState.StunWeapons` and `RunState.ExtractionWeapons` are the same array objects as
+the sub's slots (not copies), so `Submarine.SetWeapon` also changes what the HUD shows. If you make `StartRun` copy
+the arrays, `SetWeapon` must also write them into the RunState.
 
 ### Where single-place changes go (no checklist needed)
 | To change… | Go to |
@@ -417,8 +429,8 @@ back toward the target.
   `CinemachineBrain`. The view size is set on the Cinemachine camera's **Lens** (Orthographic Size 9),
   not on the Main Camera, because Cinemachine overrides it.
 - Damping gives a slight delay; **Lookahead** shifts the view toward where the sub is heading.
-- Screen shake is **Cinemachine Impulse**: a **Cinemachine Impulse Listener** extension on the `DiveCamera`, and code
-  sends the shakes (`Claw.Effects.cs`). A camera without a Listener ignores them.
+- Screen shake is **Cinemachine Impulse**: a **Cinemachine Impulse Listener** extension on the `DiveCamera` (and the
+  Sub's `AimCamera`), and code sends the shakes (`Claw.Effects.cs`). A camera without a Listener ignores them.
 - Planned: `CinemachineConfiner2D` keeps the camera inside the current room, set by the `DiveDirector` (section 9).
 
 ### Hull faces movement, one turret aims (team decision, may change)
@@ -426,16 +438,40 @@ back toward the target.
   reversing, it turns once the sub has slowed and starts moving the other way. A small speed
   threshold (`facingSpeedThreshold`) prevents flickering near standstill. Knockback can flip the
   hull, which is accepted. Only the hull sprite flips; collider and turret are untouched.
-- One turret shows the active weapon; the weapon art is not mirrored when aiming left.
-  Two weapons equipped for now; more weapon types exist.
+- One turret shows the weapon left click would fire (the active slot's selected weapon); the weapon art is not
+  mirrored when aiming left.
 - Weapon sprites point down with the mount at the canvas center: turret at hull center, art angle -90°.
 
-### Weapon slots (team decision, may change)
-- The sub has weapon slots (`Submarine.SlotCount`, 2 for now). Keys **1/2** select the active slot,
-  **left click** fires it, and the turret shows the selected weapon's sprite. Right click is reserved.
-- Each weapon is a `WeaponData` asset; `Submarine` holds an array of them (`weaponSlots`).
-  The extraction tool (harpoon/claw) is also a slot weapon.
-- One shared cooldown across slots, so switching weapons can't be used to fire faster.
+### Weapon slots: stun and extraction (team decision, may change)
+- The sub has **two slots**, stun and extraction, each with `Submarine.WeaponsPerSlot` (2) weapons.
+  - Keys **1 / 2** pick the **active slot** (1 = stun, 2 = extraction).
+  - **Q / E** pick the active slot's first / second weapon. Each slot remembers its own pick.
+  - **Left click** fires the active slot's selected weapon: a click fires a projectile (stun); the claw
+    (extraction) is held and aimed, see below. Right click is reserved.
+- A weapon's slot is its `WeaponData.kind` (`Stun` or `Extraction`): one fact, so a weapon can't say it is one kind
+  and sit in the other slot. The sub logs an error for a weapon in the wrong slot on its prefab, and the base's
+  dropdowns only offer weapons that fit.
+- `Submarine` holds one array per slot (`stunWeapons`, `extractionWeapons`), the selected index of each and the
+  active slot, and writes all three into the `RunState` for the HUD.
+- Q / E ignore an empty place. The extraction weapon can't be changed while its claw is out (switching to the stun
+  slot is still allowed).
+- The two stun weapons share one cooldown, so switching can't be used to fire faster. The claw has its own
+  cooldown, and only one claw can be out at a time.
+- **Firing the claw is a commitment.** With the extraction slot active, hold left click for `aimHoldTime` (0.5 s):
+  an arc appears: a curved bracket around the aim (`WeaponData.aimArc` wide, 45°; `aimArcRadius` from the turret).
+  Moving the mouse aims inside the arc only; letting go fires. A shorter click does nothing, so a stray click never fires the claw.
+  Holding while the claw is still out starts the aim as soon as it is back.
+- **The shot is "committed"** (`Submarine.IsClawShotCommitted()`) from the start of aiming until the claw latches,
+  or comes back empty: the sub only reaches `aimingSpeedFactor` (0.3) of its top speed and can't dodge. Normal
+  controls come back the moment it latches (`Claw.HasLatched()`), because the tug of war needs them.
+  Losing control (pause, end of dive) or switching to the stun slot drops a held aim without firing.
+- The arc is a `LineRenderer` on a child of the Sub (not of the Turret, which rotates), with Use World Space off, so
+  it moves with the sub without being redrawn; it is drawn once when aiming starts.
+- **While aiming, the camera zooms in.** The Sub prefab has an `AimCamera` child: a `CinemachineCamera` with no
+  target and no Position/Rotation Control, so it simply rides along as the sub's child. It has a smaller Lens and a
+  Priority above the DiveCamera, and the sub only switches it on while aiming, shifted `aimCameraLead` toward the aim.
+  Cinemachine blends in and out; the blend times are in the Brain's **Custom Blends** asset (`AimBlends`), not the
+  Default Blend (2 s, kept for the launch). The sub never touches the DiveCamera.
 
 ### Weapons stun, they never kill (team decision)
 - Enemies have a **stun meter**. Each hit fills it by `WeaponData.stun`; when full, the enemy is
@@ -458,7 +494,9 @@ back toward the target.
   This is the one accepted place for name lookups (UI Toolkit works that way).
 
 ### Extraction: stunned core → tug of war → creature flees (team design)
-- The harpoon/claw is a slot weapon (`WeaponData.kind = Claw`). Only one claw can be out at a time.
+- The harpoon/claw is the extraction slot's weapon (`WeaponData.kind = Extraction`), fired with left click while
+  that slot is active (key 2).
+  Only one claw can be out at a time.
 - The flying claw passes **through** enemy bodies and reacts only to a **Core** (weak point: a child
   collider on the `Core` layer, no script). Stunned enemy's core = latch. Awake enemy's core, a wall,
   or `clawRange` reached = miss, reel back empty.
@@ -527,7 +565,8 @@ back toward the target.
 
 ### Input
 - `DepthsControls.inputactions` defines only Depths' actions (map `Sub`: Move, Aim, PrimaryFire,
-  SecondaryFire, Dodge, slot keys; map `Menu`: Pause = Escape); Unity generates the type-safe `DepthsControls` class.
+  SecondaryFire, Dodge, SelectSlot1/2 = keys 1/2, SelectWeapon1/2 = Q/E; map `Menu`: Pause = Escape); Unity
+  generates the type-safe `DepthsControls` class.
 - `InputReader` (a ScriptableObject asset in `_Depth/Settings`) is the only class that touches the
   Input System. Scripts that need input get it through an Inspector field, set once in their prefab.
 - Methods mirror the old `Input` class: `GetMove()`, `GetAimScreenPosition()`,
@@ -558,7 +597,8 @@ back toward the target.
   A pick goes straight into the sub with `Submarine.SetWeapon(slot, weapon)` and shows on its turret.
   The loadout is remembered between visits (see the Profile decision): the scene reload resets the sub to
   its prefab, so `BaseScreen` puts the saved weapons back on it before filling the dropdowns.
-  Any weapon may go in any slot, duplicates allowed (team to decide whether the harpoon is required).
+  There is one dropdown per weapon of each slot, listing only the weapons whose kind fits that slot;
+  the same weapon may be picked twice.
 - Buttons use `button.clicked += Method` (the first event in the project): a button has no value that
   can be polled. The weapon dropdowns are polled every frame, like the HUD.
 
@@ -644,7 +684,9 @@ back toward the target.
 - **Weapons are saved by an explicit `WeaponData.id`** (e.g. `"torpedo"`), not by the asset: a save file holds
   only text and numbers. Not the asset's file name either, which would silently break saves when renamed.
   `BaseScreen` turns an id back into the asset by looking it up in its Weapon Choices; an unknown id, or a slot
-  with nothing saved, keeps the Sub prefab's weapon. In JSON the loadout is a list: `"loadout": ["gun", "harpoon"]`.
+  with nothing saved, keeps the Sub prefab's weapon. In JSON the loadout is a list, the stun weapons first:
+  `"loadout": ["gun", "torpedo", "harpoon", ""]`. `BaseScreen` puts each saved weapon into the next place of the slot
+  its kind fits, so only the order within a slot matters, and a save from before the two slots still loads.
 - **Bank when the results open, not when the dive ends:** during `DiveEnding` the world still runs, so a claw
   reeling in could still add salvage. From `Results` on the world is frozen, so the amount is final.
 - Quitting the game mid-dive loses the salvage being carried (only the results bank it).

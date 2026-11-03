@@ -38,11 +38,17 @@ namespace Depths.UI
         private const string ExtractPanelName = "extract-panel";
         private const string ExtractFillName = "extract-fill";
         private const string DodgeFillName = "dodge-fill";
-        private const string SlotName = "slot-";           // + slot number: "slot-0", "slot-1"; one per Submarine.SlotCount
-        private const string SlotWeaponNameSuffix = "-name"; // "slot-0-name"
+        private const string StunSlotName = "stun-slot";
+        private const string ExtractionSlotName = "extraction-slot";
+        private const string StunWeaponName = "stun-";             // + index: "stun-0", "stun-1"; one per Submarine.WeaponsPerSlot
+        private const string ExtractionWeaponName = "extraction-"; // + index: "extraction-0", "extraction-1"
 
-        // The class Hud.uss uses to highlight the selected weapon slot.
-        private const string SelectedSlotClass = "slot--selected";
+        // The classes Hud.uss uses to highlight the active slot, and the selected weapon of each slot.
+        private const string ActiveSlotClass = "slot--active";
+        private const string SelectedWeaponClass = "slot-weapon--selected";
+
+        // The key in front of each weapon's name: weapon 1 is picked with Q, weapon 2 with E.
+        private static readonly string[] WeaponKeys = { "Q", "E" };
 
         // The class Hud.uss uses to gray out the dodge bar until the dodge is ready again.
         private const string DodgeChargingClass = "bar-fill--dodge-charging";
@@ -57,8 +63,10 @@ namespace Depths.UI
         private VisualElement extractPanel;
         private VisualElement extractFill;
         private VisualElement dodgeFill;
-        private VisualElement[] slots = new VisualElement[Submarine.SlotCount];
-        private Label[] slotWeaponNames = new Label[Submarine.SlotCount];
+        private VisualElement stunSlot;
+        private VisualElement extractionSlot;
+        private Label[] stunWeaponLabels = new Label[Submarine.WeaponsPerSlot];
+        private Label[] extractionWeaponLabels = new Label[Submarine.WeaponsPerSlot];
 
         // ---------------------------------------------------------------- Unity events
 
@@ -79,10 +87,12 @@ namespace Depths.UI
             extractFill = root.Q<VisualElement>(ExtractFillName);
             dodgeFill = root.Q<VisualElement>(DodgeFillName);
 
-            for (int i = 0; i < Submarine.SlotCount; i++)
+            stunSlot = root.Q<VisualElement>(StunSlotName);
+            extractionSlot = root.Q<VisualElement>(ExtractionSlotName);
+            for (int i = 0; i < Submarine.WeaponsPerSlot; i++)
             {
-                slots[i] = root.Q<VisualElement>(SlotName + i);
-                slotWeaponNames[i] = root.Q<Label>(SlotName + i + SlotWeaponNameSuffix);
+                stunWeaponLabels[i] = root.Q<Label>(StunWeaponName + i);
+                extractionWeaponLabels[i] = root.Q<Label>(ExtractionWeaponName + i);
             }
         }
 
@@ -143,27 +153,37 @@ namespace Depths.UI
             oxygenFill.style.height = Length.Percent(percent);
         }
 
-        // Each slot shows its weapon's name; the selected one is highlighted.
         private void ShowWeaponSlots()
         {
-            for (int i = 0; i < Submarine.SlotCount; i++)
+            ShowSlot(stunSlot, stunWeaponLabels, run.StunWeapons, run.SelectedStunWeapon,
+                run.ActiveSlot == WeaponKind.Stun);
+            ShowSlot(extractionSlot, extractionWeaponLabels, run.ExtractionWeapons, run.SelectedExtractionWeapon,
+                run.ActiveSlot == WeaponKind.Extraction);
+        }
+
+        // The active slot is highlighted. Each weapon of the slot shows its key and name; the selected one is highlighted.
+        private void ShowSlot(VisualElement slot, Label[] labels, WeaponData[] weapons, int selected, bool isActive)
+        {
+            slot.EnableInClassList(ActiveSlotClass, isActive);
+
+            for (int i = 0; i < labels.Length; i++)
             {
                 WeaponData weapon = null;
-                if (run.Weapons != null && i < run.Weapons.Length)
+                if (weapons != null && i < weapons.Length)
                 {
-                    weapon = run.Weapons[i];
+                    weapon = weapons[i];
                 }
 
                 if (weapon != null)
                 {
-                    slotWeaponNames[i].text = weapon.displayName;
+                    labels[i].text = WeaponKeys[i] + "  " + weapon.displayName;
                 }
                 else
                 {
-                    slotWeaponNames[i].text = "-"; // Empty slot.
+                    labels[i].text = WeaponKeys[i] + "  -"; // Empty.
                 }
 
-                slots[i].EnableInClassList(SelectedSlotClass, i == run.SelectedSlot);
+                labels[i].EnableInClassList(SelectedWeaponClass, i == selected);
             }
         }
 

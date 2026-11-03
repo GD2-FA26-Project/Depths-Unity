@@ -100,6 +100,7 @@ namespace Depths.Combat
         private Enemy latchedEnemy;
         private Transform latchedCore;
         private TugDuel duel;            // the tug of war while latched, otherwise null
+        private bool hasLatched;         // true from the moment it latched, also while it reels back afterwards
         private int carriedSalvage;
 
         private Vector2[] ropePoints;    // Rope: where each point of the rope is, from the sub to the claw
@@ -144,6 +145,19 @@ namespace Depths.Combat
                 return -1f;
             }
             return duel.GetProgress();
+        }
+
+        /// <summary>
+        /// Has this claw latched onto a core? It stays true after the duel, while the claw reels back.
+        /// The sub uses it to know when a shot stops holding it back: until the claw latches, or comes back
+        /// empty, the sub is slowed (see Submarine.IsClawShotCommitted).
+        ///
+        /// Example:  bool free = claw.HasLatched();
+        /// </summary>
+        /// <returns>True once it has latched. False while it flies out, and on the way back after a miss.</returns>
+        public bool HasLatched()
+        {
+            return hasLatched;
         }
 
         // ---------------------------------------------------------------- Unity events
@@ -226,6 +240,7 @@ namespace Depths.Combat
             }
 
             state = State.Latched;
+            hasLatched = true;
             latchedEnemy = enemy;
             latchedCore = core;
             duel = new TugDuel(sub, enemy, core, weapon);

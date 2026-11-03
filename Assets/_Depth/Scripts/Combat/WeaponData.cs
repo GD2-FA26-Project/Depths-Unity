@@ -2,11 +2,15 @@ using UnityEngine;
 
 namespace Depths.Combat
 {
-    /// <summary>What a weapon does when fired.</summary>
+    /// <summary>
+    /// What a weapon does when fired, and so which of the sub's two slots it goes in.
+    /// The sub has one slot of each kind, with Submarine.WeaponsPerSlot weapons in each.
+    /// </summary>
     public enum WeaponKind
     {
-        Projectile,  // fires a Projectile (torpedo, gun): stuns what it hits
-        Claw,        // launches the Claw on a line: latches onto a stunned enemy's core and extracts salvage
+        Stun,        // stun slot (key 1): fires a Projectile (torpedo, gun) that stuns what it hits
+        Extraction,  // extraction slot (key 2): launches the Claw on a line, which latches onto a
+                     // stunned enemy's core and extracts salvage
     }
 
     /// <summary>
@@ -14,8 +18,8 @@ namespace Depths.Combat
     /// Each weapon is one asset (e.g. Torpedo.asset, Harpoon.asset) in _Depth/Data/Weapons.
     ///
     /// Create one: right-click in the Project window > Create > Depths > Weapon, and give it its own Id.
-    /// Use it: drag the asset into one of the Submarine's weapon slots, and into the BaseScreen's Weapon Choices
-    /// so the player can pick it (see "Add a weapon" in ARCHITECTURE.md).
+    /// Use it: drag the asset into the Submarine's Stun Weapons or Extraction Weapons (whichever fits its Kind),
+    /// and into the BaseScreen's Weapon Choices so the player can pick it (see "Add a weapon" in ARCHITECTURE.md).
     /// </summary>
     [CreateAssetMenu(fileName = "NewWeapon", menuName = "Depths/Weapon")]
     public class WeaponData : ScriptableObject
@@ -34,13 +38,14 @@ namespace Depths.Combat
         public Sprite turretSprite;
 
         [Header("Firing")]
-        [Tooltip("Projectile: fires a projectile that stuns. Claw: launches the extraction claw.")]
-        public WeaponKind kind = WeaponKind.Projectile;
+        [Tooltip("Stun: fires a projectile that stuns (stun slot, key 1). " +
+                 "Extraction: launches the extraction claw (extraction slot, key 2).")]
+        public WeaponKind kind = WeaponKind.Stun;
 
-        [Tooltip("What this weapon fires when Kind = Projectile. A prefab with a Projectile component.")]
+        [Tooltip("What this weapon fires when Kind = Stun. A prefab with a Projectile component.")]
         public Projectile projectilePrefab;
 
-        [Tooltip("What this weapon launches when Kind = Claw. A prefab with a Claw component.")]
+        [Tooltip("What this weapon launches when Kind = Extraction. A prefab with a Claw component.")]
         public Claw clawPrefab;
 
         [Tooltip("Seconds between shots.")]
@@ -66,6 +71,10 @@ namespace Depths.Combat
         [Header("Extraction (Claw only)")]
         [Tooltip("How far the claw flies before it gives up and reels back, in units.")]
         public float clawRange = 9f;
+
+        [Tooltip("How wide the aiming arc is, in degrees. When aiming starts, the arc is centered on the mouse; " +
+                 "the claw can then only be aimed inside it.")]
+        public float aimArc = 45f;
 
         [Tooltip("The speed the player pulls the creature with while steering straight away from it, in units per " +
                  "second. The creature's offset is added to it, so it must be stronger than that offset.")]

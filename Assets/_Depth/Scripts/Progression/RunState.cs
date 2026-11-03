@@ -44,14 +44,26 @@ namespace Depths.Progression
         public float DeepestDepth { get; set; }
 
         /// <summary>
-        /// The weapons in the sub's slots for this dive (entries may be null = empty slot).
-        /// Note: this IS the Submarine's own slot array (the same object, not a copy), so changing a slot
+        /// The weapons in the sub's stun slot for this dive (entries may be null = empty).
+        /// Note: this IS the Submarine's own array (the same object, not a copy), so changing a weapon
         /// on the sub (Submarine.SetWeapon) changes it here too.
         /// </summary>
-        public WeaponData[] Weapons { get; private set; }
+        public WeaponData[] StunWeapons { get; private set; }
 
-        /// <summary>Which weapon slot is selected: 0 = first slot (key 1), 1 = second slot (key 2).</summary>
-        public int SelectedSlot { get; set; }
+        /// <summary>
+        /// The weapons in the sub's extraction slot for this dive (entries may be null = empty).
+        /// Like StunWeapons, this IS the Submarine's own array.
+        /// </summary>
+        public WeaponData[] ExtractionWeapons { get; private set; }
+
+        /// <summary>Which slot is active (keys 1/2): the one whose selected weapon left click fires.</summary>
+        public WeaponKind ActiveSlot { get; set; }
+
+        /// <summary>Which stun weapon is selected: an index into StunWeapons (Q = 0, E = 1).</summary>
+        public int SelectedStunWeapon { get; set; }
+
+        /// <summary>Which extraction weapon is selected: an index into ExtractionWeapons (Q = 0, E = 1).</summary>
+        public int SelectedExtractionWeapon { get; set; }
 
         /// <summary>Progress of the current extraction, 0 to 1. -1 when the claw is not latched.</summary>
         public float ExtractProgress { get; set; }
@@ -60,16 +72,18 @@ namespace Depths.Progression
         public float DodgeCharge { get; set; }
 
         /// <summary>
-        /// Resets everything for a new dive: full hull and oxygen, no salvage, first slot selected.
+        /// Resets everything for a new dive: full hull and oxygen, no salvage, the stun slot active and the first
+        /// weapon of each slot selected.
         /// Call once when the dive starts. Game flow does this through Submarine.StartRun(),
         /// because the sub holds the starting hull, air and weapons.
         ///
-        /// Example:  run.StartRun(maxHull, maxOxygen, weaponSlots);
+        /// Example:  run.StartRun(maxHull, maxOxygen, stunWeapons, extractionWeapons);
         /// </summary>
         /// <param name="maxHull">Hull points at the start.</param>
         /// <param name="maxOxygen">Seconds of air at the start.</param>
-        /// <param name="weapons">The weapons equipped for this dive, one per slot.</param>
-        public void StartRun(float maxHull, float maxOxygen, WeaponData[] weapons)
+        /// <param name="stunWeapons">The weapons in the stun slot for this dive.</param>
+        /// <param name="extractionWeapons">The weapons in the extraction slot for this dive.</param>
+        public void StartRun(float maxHull, float maxOxygen, WeaponData[] stunWeapons, WeaponData[] extractionWeapons)
         {
             MaxHull = maxHull;
             Hull = maxHull;
@@ -78,8 +92,11 @@ namespace Depths.Progression
             Salvage = 0;
             Depth = 0f;
             DeepestDepth = 0f;
-            Weapons = weapons;
-            SelectedSlot = 0;
+            StunWeapons = stunWeapons;
+            ExtractionWeapons = extractionWeapons;
+            ActiveSlot = WeaponKind.Stun;
+            SelectedStunWeapon = 0;
+            SelectedExtractionWeapon = 0;
             ExtractProgress = -1f;
             DodgeCharge = 1f;
         }

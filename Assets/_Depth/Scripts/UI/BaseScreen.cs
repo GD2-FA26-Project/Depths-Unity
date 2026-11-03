@@ -12,7 +12,8 @@ namespace Depths.UI
     /// <summary>
     /// THE BASE SCREEN: the menus at the surface and the base's two camera views.
     ///   - Shore view:   the banked salvage, UPGRADES and CREATURE LOG (M6, disabled for now) and GO DIVING.
-    ///   - Loadout view: the camera glides to the sub. Pick a weapon per slot; the sub shows it on its
+    ///   - Loadout view: the camera glides to the sub. Pick the weapons of both slots (stun and extraction);
+    ///                   each dropdown only lists the weapons that fit its slot, and the sub shows a pick on its
     ///                   turret right away. START DIVING asks GameFlow to start the dive; BACK returns.
     ///
     /// Owns: the base menus, the ShoreView / LoadoutView cameras, and the weapon picks (put on the sub).
@@ -61,8 +62,9 @@ namespace Depths.UI
         private const string GoDivingButtonName = "go-diving-button";
         private const string StartDivingButtonName = "start-diving-button";
         private const string BackButtonName = "back-button";
-        private const string SlotDropdownName = "slot-";              // + slot number + suffix
-        private const string SlotDropdownSuffix = "-dropdown";        // "slot-0-dropdown"; one per Submarine.SlotCount
+        private const string StunDropdownName = "stun-";               // + index + suffix: "stun-0-dropdown"
+        private const string ExtractionDropdownName = "extraction-";   // + index + suffix: "extraction-0-dropdown"
+        private const string DropdownSuffix = "-dropdown";             // one of each per Submarine.WeaponsPerSlot
 
         // Camera priorities: the higher one is shown. CHANGE CHECKLIST: both must stay ABOVE the DiveCamera's
         // Priority (unchecked = 0), so a base camera is in charge until the base closes and switches them off.
@@ -73,8 +75,17 @@ namespace Depths.UI
         private VisualElement screen;
         private VisualElement menuPanel;
         private VisualElement loadoutPanel;
-        private DropdownField[] slotDropdowns = new DropdownField[Submarine.SlotCount];
-        private int[] chosenIndex = new int[Submarine.SlotCount];   // which weaponChoices entry each slot has; -1 = none
+        private List<WeaponPick> weaponPicks = new List<WeaponPick>();   // one per weapon dropdown
+
+        // One weapon dropdown of the loadout: which place on the sub it fills, and the weapons it offers.
+        private class WeaponPick
+        {
+            public WeaponKind slot;
+            public int index;                                           // which weapon in the slot: 0 to WeaponsPerSlot - 1
+            public DropdownField dropdown;
+            public List<WeaponData> choices = new List<WeaponData>();   // the Weapon Choices that fit this slot, in order
+            public int chosenIndex = -1;                                // which entry of choices the sub has; -1 = none
+        }
 
         // ---------------------------------------------------------------- Unity events
 
@@ -170,18 +181,33 @@ namespace Depths.UI
         // ---------------------------------------------------------------- Weapon picks
 
         // Puts the weapons of the last dive back on the sub. The Profile only has their ids (a save file can't
-        // hold an asset), so each id is looked up in weaponChoices. A slot with nothing saved (a new player),
-        // or with an id that isn't in weaponChoices, keeps the weapon set on the Sub prefab.
+        // hold an asset), so each id is looked up in weaponChoices. Each saved weapon goes into the next place of
+        // the slot that fits its kind, so the order of the save only matters within a slot (and a save from before
+        // the two slots still works). A place with nothing saved (a new player), or with an id that isn't in
+        // weaponChoices, keeps the weapon set on the Sub prefab.
         private void PutSavedLoadoutOnSub()
         {
-            // Last slot first: SetWeapon also selects the slot it changes, so going backwards
-            // leaves the first slot selected, as before (the turret shows the first slot's weapon).
-            for (int i = Submarine.SlotCount - 1; i >= 0; i--)
+            int nextStun = 0;
+            int nextExtraction = 0;
+            int savedCount = 2 * Submarine.WeaponsPerSlot;   // every weapon of both slots
+
+            for (int i = 0; i < savedCount; i++)
             {
                 WeaponData saved = FindWeaponChoice(profile.GetLoadoutWeaponId(i));
-                if (saved != null)
+                if (saved == null)
                 {
-                    sub.SetWeapon(i, saved);
+                    continue;
+                }
+
+                if (saved.kind == WeaponKind.Stun)
+                {
+                    sub.SetWeapon(WeaponKind.Stun, nextStun, saved);
+                    nextStun++;
+                }
+                else
+                {
+                    sub.SetWeapon(WeaponKind.Extraction, nextExtraction, saved);
+                    nextExtraction++;
                 }
             }
         }
@@ -233,41 +259,57 @@ namespace Depths.UI
             }
         }
 
-        // Lists the weapon choices in every slot dropdown, each starting on the weapon the sub already has
-        // in that slot (the saved loadout, or else the one set on the Sub prefab).
+        // Makes one pick per dropdown, for every weapon of both slots.
         private void FillWeaponDropdowns(VisualElement root)
         {
-            List<string> weaponNames = new List<string>();
-            foreach (WeaponData weapon in weaponChoices)
+            for (int i = 0; i < Submarine.WeaponsPerSlot; i++)
             {
-                weaponNames.Add(weapon.displayName);
-            }
-
-            for (int i = 0; i < Submarine.SlotCount; i++)
-            {
-                slotDropdowns[i] = root.Q<DropdownField>(SlotDropdownName + i + SlotDropdownSuffix);
-                slotDropdowns[i].choices = weaponNames;
-
-                // Where the sub's weapon is in weaponChoices (-1 if it isn't in the list: nothing is shown).
-                chosenIndex[i] = System.Array.IndexOf(weaponChoices, sub.GetWeapon(i));
-                if (chosenIndex[i] >= 0)
-                {
-                    slotDropdowns[i].index = chosenIndex[i];
-                }
+                AddWeaponPick(root, WeaponKind.Stun, i, StunDropdownName);
+                AddWeaponPick(root, WeaponKind.Extraction, i, ExtractionDropdownName);
             }
         }
 
+        // One dropdown lists only the weapon choices that fit its slot, and starts on the weapon the sub already
+        // has in that place (the saved loadout, or else the one set on the Sub prefab).
+        private void AddWeaponPick(VisualElement root, WeaponKind slot, int index, string dropdownName)
+        {
+            WeaponPick pick = new WeaponPick();
+            pick.slot = slot;
+            pick.index = index;
+            pick.dropdown = root.Q<DropdownField>(dropdownName + index + DropdownSuffix);
+
+            List<string> weaponNames = new List<string>();
+            foreach (WeaponData weapon in weaponChoices)
+            {
+                if (weapon != null && weapon.kind == slot)
+                {
+                    pick.choices.Add(weapon);
+                    weaponNames.Add(weapon.displayName);
+                }
+            }
+            pick.dropdown.choices = weaponNames;
+
+            // Where the sub's weapon is in this pick's choices (-1 if it isn't in the list: nothing is shown).
+            pick.chosenIndex = pick.choices.IndexOf(sub.GetWeapon(slot, index));
+            if (pick.chosenIndex >= 0)
+            {
+                pick.dropdown.index = pick.chosenIndex;
+            }
+
+            weaponPicks.Add(pick);
+        }
+
         // Polls the dropdowns (like the Hud polls the RunState): when the player picks a different weapon,
-        // it goes into the sub's slot, and the sub shows it on the turret at once.
+        // it goes into that place on the sub, and the sub shows it on the turret at once.
         private void PutChosenWeaponsOnSub()
         {
-            for (int i = 0; i < Submarine.SlotCount; i++)
+            foreach (WeaponPick pick in weaponPicks)
             {
-                int index = slotDropdowns[i].index;
-                if (index >= 0 && index != chosenIndex[i])
+                int index = pick.dropdown.index;
+                if (index >= 0 && index != pick.chosenIndex)
                 {
-                    chosenIndex[i] = index;
-                    sub.SetWeapon(i, weaponChoices[index]);
+                    pick.chosenIndex = index;
+                    sub.SetWeapon(pick.slot, pick.index, pick.choices[index]);
                 }
             }
         }

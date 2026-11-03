@@ -13,14 +13,18 @@
             <ui:Button name="go-diving-button" text="GO DIVING" class="base-button" />
         </ui:VisualElement>
 
-        <!-- Loadout view: pick a weapon per slot, then start the dive.
-             One slot-N-dropdown per weapon slot (Submarine.SlotCount). Changing the number of slots:
-             see the change checklist in ARCHITECTURE.md. -->
+        <!-- Loadout view: pick the weapons of both slots, then start the dive.
+             One stun-N-dropdown and one extraction-N-dropdown per weapon in a slot (Submarine.WeaponsPerSlot).
+             Changing that number: see the change checklist in ARCHITECTURE.md. -->
         <ui:VisualElement name="loadout-panel" class="base-panel">
-            <ui:Label text="WEAPON SLOT 1" class="slot-label" />
-            <ui:DropdownField name="slot-0-dropdown" class="weapon-dropdown" />
-            <ui:Label text="WEAPON SLOT 2" class="slot-label" />
-            <ui:DropdownField name="slot-1-dropdown" class="weapon-dropdown" />
+            <ui:Label text="STUN WEAPON 1 (Q)" class="slot-label" />
+            <ui:DropdownField name="stun-0-dropdown" class="weapon-dropdown" />
+            <ui:Label text="STUN WEAPON 2 (E)" class="slot-label" />
+            <ui:DropdownField name="stun-1-dropdown" class="weapon-dropdown" />
+            <ui:Label text="EXTRACTION WEAPON 1 (Q)" class="slot-label" />
+            <ui:DropdownField name="extraction-0-dropdown" class="weapon-dropdown" />
+            <ui:Label text="EXTRACTION WEAPON 2 (E)" class="slot-label" />
+            <ui:DropdownField name="extraction-1-dropdown" class="weapon-dropdown" />
             <ui:Button name="start-diving-button" text="START DIVING" class="base-button" />
             <ui:Button name="back-button" text="BACK" class="base-button base-button--small" />
         </ui:VisualElement>

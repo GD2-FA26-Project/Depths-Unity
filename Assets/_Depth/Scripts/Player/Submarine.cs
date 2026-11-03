@@ -1,6 +1,7 @@
 using Depths.Combat;
 using Depths.Core;
 using Depths.Progression;
+using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -25,8 +26,11 @@ namespace Depths.Player
     ///   - Submarine.Movement.cs  WASD with a heavy underwater feel (speeds up gradually, drifts after you
     ///                            let go). Horizontal (propeller) and vertical (ballast) are tuned separately.
     ///                            Also the dodge (Space): a burst of speed on a cooldown.
-    ///   - Submarine.Weapons.cs   aiming (the turret points at the mouse), weapon slots (keys 1/2, the loadout)
-    ///                            and firing (a projectile, or the extraction claw: only one claw out at a time).
+    ///   - Submarine.Weapons.cs   aiming (the turret points at the mouse), the two weapon slots (keys 1/2 pick the
+    ///                            active slot, Q/E its weapon) and firing (left click: a projectile from the stun
+    ///                            slot; in the extraction slot, hold to aim the claw inside an arc and let go to
+    ///                            fire it, only one claw out at a time). Movement.cs reads IsClawShotCommitted()
+    ///                            to slow the sub and block the dodge while a claw shot is aimed or flying.
     ///   - Submarine.Health.cs    the hull (hits, invulnerability after a hit) and the oxygen (drains while
     ///                            the player has control): at 0 the sub is destroyed.
     ///   - Submarine.Visuals.cs   the hull faces where it moves and blinks after a hit; HUD-only values (depth).
@@ -38,19 +42,23 @@ namespace Depths.Player
     ///
     /// Setup on the Sub root object, together with a Rigidbody2D (Gravity Scale 0,
     /// Freeze Rotation Z) and a collider. Assign the InputReader and RunState assets, the Turret child,
-    /// the Weapon SpriteRenderer (under Turret), the weapon slots and the hull SpriteRenderer (on Visuals).
+    /// the Weapon SpriteRenderer (under Turret), the weapons of both slots, the Aim Arc Line (a LineRenderer on a
+    /// child of the Sub, not of the Turret, with Use World Space OFF), the Aim Camera (a CinemachineCamera child,
+    /// see its tooltip) and the hull SpriteRenderer (on Visuals).
     /// The scene also needs a GameFlow, or the sub never gets player control.
     /// </summary>
     [RequireComponent(typeof(Rigidbody2D))]
     public partial class Submarine : MonoBehaviour, IHittable
     {
         /// <summary>
-        /// How many weapon slots the sub has. The HUD and the base's loadout screen use it too.
-        /// CHANGE CHECKLIST (see ARCHITECTURE.md, "Change the number of weapon slots"): also change
-        /// the Weapon Slots size on the Sub prefab, the slot-N elements in Hud.uxml, the
-        /// slot-N-dropdown elements in Base.uxml, and the slot keys (DepthsControls + InputReader.GetSlotPressedThisFrame).
+        /// How many weapons each of the two slots (stun, extraction) holds. The HUD, the base's loadout screen
+        /// and the saved loadout use it too.
+        /// CHANGE CHECKLIST (see ARCHITECTURE.md, "Change the number of weapons per slot"): also change
+        /// the Stun Weapons and Extraction Weapons sizes on the Sub prefab, the stun-N / extraction-N elements
+        /// in Hud.uxml, the stun-N-dropdown / extraction-N-dropdown elements in Base.uxml, and the weapon keys
+        /// (DepthsControls + InputReader.GetWeaponPressedThisFrame).
         /// </summary>
-        public const int SlotCount = 2;
+        public const int WeaponsPerSlot = 2;
 
         [SerializeField] private InputReader input;
 
@@ -97,11 +105,39 @@ namespace Depths.Player
         [SerializeField] private float weaponArtAngle = -90f;
 
         [Header("Weapons")]
-        [Tooltip("The weapon in each slot. Key 1 selects the first slot, key 2 the second. Slots may be empty.")]
-        [SerializeField] private WeaponData[] weaponSlots = new WeaponData[SlotCount];
+        [Tooltip("The stun slot (key 1): weapons of Kind Stun. Q picks the first, E the second. Entries may be empty.")]
+        [SerializeField] private WeaponData[] stunWeapons = new WeaponData[WeaponsPerSlot];
 
-        [Tooltip("The SpriteRenderer on the turret that shows the selected weapon.")]
+        [Tooltip("The extraction slot (key 2): weapons of Kind Extraction. Q picks the first, E the second. Entries may be empty.")]
+        [SerializeField] private WeaponData[] extractionWeapons = new WeaponData[WeaponsPerSlot];
+
+        [Tooltip("The SpriteRenderer on the turret that shows the selected weapon of the active slot.")]
         [SerializeField] private SpriteRenderer weaponRenderer;
+
+        [Header("Claw shot (extraction slot)")]
+        [Tooltip("How long left click must be held before aiming starts, in seconds. A shorter click does nothing, " +
+                 "so a stray click never fires the claw.")]
+        [SerializeField] private float aimHoldTime = 0.5f;
+
+        [Tooltip("While a claw shot is aimed, and until the claw latches (or comes back empty), the sub's top speed " +
+                 "is multiplied by this, and it can't dodge. 1 = no slowdown.")]
+        [SerializeField] private float aimingSpeedFactor = 0.3f;
+
+        [Tooltip("How far from the turret the aiming arc is drawn, in units.")]
+        [SerializeField] private float aimArcRadius = 2.5f;
+
+        [Tooltip("Draws the aiming arc: the curved bracket the claw can be aimed inside. " +
+                 "A LineRenderer on a child of the Sub, with Use World Space OFF.")]
+        [SerializeField] private LineRenderer aimArcLine;
+
+        [Tooltip("The zoomed-in camera, switched on only while aiming: a CinemachineCamera child of the Sub (not of " +
+                 "the Turret) with no Tracking Target, no Position or Rotation Control, Z = -10, a smaller Lens " +
+                 "Orthographic Size than the DiveCamera, and Priority above it. Inactive in the prefab.")]
+        [SerializeField] private CinemachineCamera aimCamera;
+
+        [Tooltip("While aiming, the zoomed view is shifted this far toward where the claw is aimed, in units, " +
+                 "so the target stays in view. 0 = centered on the sub.")]
+        [SerializeField] private float aimCameraLead = 2f;
 
         [Header("Hull")]
         [Tooltip("Hull points when the dive starts. At 0 the sub is destroyed.")]
@@ -134,11 +170,19 @@ namespace Depths.Player
         private Rigidbody2D body;                    // all files
         private Camera mainCamera;                   // Weapons (aiming)
         private Vector2 aimDirection = Vector2.right; // Weapons
-        private float nextFireTime;                  // Weapons
+        private WeaponKind activeSlot;               // Weapons; the slot left click fires (keys 1/2)
+        private int selectedStunWeapon;              // Weapons; index into stunWeapons
+        private int selectedExtractionWeapon;        // Weapons; index into extractionWeapons
+        private float nextStunFireTime;              // Weapons; shared by both stun weapons
+        private float nextExtractionFireTime;        // Weapons
         private float nextDodgeTime;                 // Movement; Visuals (the HUD's dodge bar)
         private int dodgeCount;                      // Movement
         private float accelerationBoost = 1f;        // Movement; used up by the next physics step
         private Claw activeClaw;                     // Weapons; the claw that is out right now, or null
+        private float aimHoldStartTime = -1f;        // Weapons; when left click went down in the extraction slot; -1 = not held
+        private bool isAiming;                       // Weapons; the claw is being aimed inside the arc
+        private Vector2 aimArcCenter;                // Weapons; the middle of the arc (the aim when aiming started)
+        private float aimArcHalfAngle;               // Weapons; how far the aim may turn from the middle, in degrees
         private float invulnerableUntil;             // Health; Visuals (the blink)
         private Color normalHullColor;               // Visuals; the hull's color without a flash
         private Color hullFlashColor;                // Visuals
@@ -156,7 +200,9 @@ namespace Depths.Player
             mainCamera = Camera.main;
             normalHullColor = hullRenderer.color;
 
-            SelectSlot(0);   // Show the first weapon on the turret.
+            CheckWeaponSetup();                // Submarine.Weapons.cs
+            ResetWeaponSelection();            // Submarine.Weapons.cs; shows the first stun weapon on the turret
+            StopAiming();                      // Submarine.Weapons.cs; hides the aiming arc
         }
 
         // While the player's sub exists in the scene, it is the one enemies chase.
@@ -224,14 +270,14 @@ namespace Depths.Player
 
         /// <summary>
         /// Starts a new dive in the RunState: full hull and air, no salvage, this sub's weapons,
-        /// first slot selected. GameFlow calls it when the dive begins.
+        /// the stun slot active and the first weapon of each slot selected. GameFlow calls it when the dive begins.
         ///
         /// Example:  sub.StartRun();
         /// </summary>
         public void StartRun()
         {
-            run.StartRun(maxHull, maxOxygen, weaponSlots);
-            SelectSlot(0);
+            run.StartRun(maxHull, maxOxygen, stunWeapons, extractionWeapons);
+            ResetWeaponSelection();
         }
 
         /// <summary>
@@ -251,6 +297,7 @@ namespace Depths.Player
             }
 
             playerControl = on;
+            StopAiming();                      // Submarine.Weapons.cs; a held aim doesn't survive losing control
             if (on)
             {
                 input.EnableGameplayInput();
