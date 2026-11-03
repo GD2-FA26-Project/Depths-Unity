@@ -1,88 +1,327 @@
 /* How the base screen looks. Works like CSS: ".name" styles every element with that class,
-   "#name" styles the one element with that name. Edit here or visually in the UI Builder. */
+   "#name" styles the one element with that name. Edit here or visually in the UI Builder.
+   Sizes are for the Panel Settings' 1920x1080 reference resolution (UI Toolkit scales them to the screen).
+   Placeholder look: flat colors and the default font, made to be replaced by real art later
+   (most elements can take a background-image). */
 
 /* ---------- Layout ---------- */
 
-/* Fills the whole screen; the menu sits on the right, centered vertically. */
+/* Fills the whole screen. Only its buttons and panels catch clicks (picking-mode Ignore in Base.uxml). */
 .base-screen {
     flex-grow: 1;
-    justify-content: center;
-    align-items: flex-end;
-    padding-right: 64px;
 }
 
-/* One column of controls (the main menu, or the loadout). */
+/* One view (shore menu or loadout), covering the whole screen; its parts are placed in the corners below. */
 .base-panel {
-    width: 300px;
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
 }
 
-/* ---------- Buttons ---------- */
+/* Bottom-right column: what the view offers (menu buttons or weapon blocks), then GO DIVING under it.
+   Both views use it, so GO DIVING stays in the same place when the view changes. */
+.dive-stack {
+    position: absolute;
+    right: 96px;
+    bottom: 96px;
+    align-items: flex-end;
+}
 
-.base-button {
-    height: 44px;
-    margin: 0 0 10px 0;
-    background-color: rgba(20, 22, 30, 0.85);
-    border-width: 1px;
-    border-color: rgba(255, 255, 255, 0.15);
-    border-radius: 2px;
-    color: rgb(235, 235, 235);
-    font-size: 20px;
+/* ---------- GO DIVING (the main button, on both views) ---------- */
+
+.dive-button {
+    width: 570px;
+    height: 150px;
+    margin: 0;
+    padding: 0 45px;
+    background-color: rgb(245, 184, 61);
+    border-width: 3px;
+    border-bottom-width: 9px;    /* the darker bottom edge makes it look raised */
+    border-color: rgb(245, 184, 61);
+    border-bottom-color: rgb(196, 138, 26);
+    border-radius: 12px;
+    color: rgb(26, 26, 26);
+    font-size: 51px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-left;
+    transition-property: background-color, border-color, translate;
+    transition-duration: 0.12s;
+}
+
+.dive-button:hover {
+    background-color: rgb(255, 211, 107);
+    border-color: rgb(255, 211, 107);
+    border-bottom-color: rgb(196, 138, 26);
+}
+
+/* Pressed: the button sinks onto its bottom edge. (":hover:active" too, or Unity's default button look wins.) */
+.dive-button:active,
+.dive-button:hover:active {
+    border-bottom-width: 3px;
+    translate: 0 6px;
+}
+
+/* ---------- Shore view ---------- */
+
+/* The banked salvage, top right. */
+.salvage-chip {
+    position: absolute;
+    right: 96px;
+    top: 84px;
+    height: 72px;
+    flex-direction: row;
+    align-items: center;
+    padding: 0 27px 0 15px;
+    background-color: rgba(30, 34, 41, 0.9);
+    border-radius: 9px;
+}
+
+/* Empty for now: give it a background-image when the salvage icon is drawn. */
+.salvage-icon {
+    width: 45px;
+    height: 45px;
+    margin-right: 18px;
+}
+
+.salvage-caption {
+    margin: 0 18px 0 0;
+    padding: 0;
+    color: rgb(184, 190, 200);
+    font-size: 21px;
+}
+
+.salvage-amount {
+    margin: 0;
+    padding: 0;
+    color: rgb(242, 242, 242);
+    font-size: 33px;
     -unity-font-style: bold;
 }
 
-.base-button:hover {
-    border-color: rgb(235, 235, 235);
+/* UPGRADES and CREATURE LOG: narrower than GO DIVING (60%) so it stays the main button. */
+.side-buttons {
+    width: 342px;
+    margin-bottom: 36px;
 }
 
-.base-button:active {
-    background-color: rgba(60, 64, 80, 0.95);
+.side-button {
+    height: 114px;
+    margin: 0 0 12px 0;
+    padding: 0 27px;
+    background-color: rgba(30, 34, 41, 0.75);
+    border-width: 3px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 9px;
+    color: rgb(242, 242, 242);
+    font-size: 27px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-left;
+    transition-property: background-color, border-color;
+    transition-duration: 0.12s;
 }
 
-/* Not available yet (Upgrades, Creature Log until M6). */
-.base-button:disabled {
+.side-button:hover {
+    background-color: rgb(58, 64, 76);
+    border-color: rgb(255, 255, 255);
+}
+
+.side-button:active,
+.side-button:hover:active {
+    background-color: rgb(20, 23, 28);
+}
+
+/* Not available yet (Upgrades, Creature Log). */
+.side-button:disabled {
     opacity: 0.4;
 }
 
-.base-button--small {
-    height: 32px;
-    font-size: 16px;
+/* ---------- Loadout view ---------- */
+
+/* BACK, top right (where the salvage is on the shore view). */
+.back-button {
+    position: absolute;
+    right: 96px;
+    top: 84px;
+    height: 66px;
+    margin: 0;
+    padding: 0 27px;
+    background-color: rgba(30, 34, 41, 0.75);
+    border-width: 3px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 9px;
+    color: rgb(242, 242, 242);
+    font-size: 23px;
+    -unity-font-style: bold;
+    transition-property: background-color, border-color;
+    transition-duration: 0.12s;
 }
 
-/* ---------- Main menu ---------- */
+.back-button:hover {
+    background-color: rgb(58, 64, 76);
+    border-color: rgb(255, 255, 255);
+}
 
-/* The banked salvage, above the menu buttons. */
-.banked-salvage-label {
-    color: rgb(235, 235, 235);
-    font-size: 22px;
-    -unity-font-style: bold;
-    -unity-text-align: middle-right;
+/* The two blocks (stun, extraction) side by side, as wide as GO DIVING. */
+.weapon-blocks {
+    width: 570px;
+    flex-direction: row;
+    justify-content: space-between;
+    margin-bottom: 36px;
+}
+
+.weapon-block {
+    width: 279px;
+    padding: 15px 15px 18px 15px;
+    background-color: rgba(30, 34, 41, 0.9);
+    border-radius: 15px;
+}
+
+/* "STUN" / "EXTRACTION" */
+.weapon-block-title {
     margin: 0 0 12px 0;
     padding: 0;
-}
-
-/* ---------- Loadout ---------- */
-
-.slot-label {
-    color: rgb(235, 235, 235);
+    color: rgb(184, 190, 200);
     font-size: 18px;
     -unity-font-style: bold;
-    margin: 0 0 4px 0;
+    letter-spacing: 2px;
+}
+
+.weapon-block-row {
+    flex-direction: row;
+    justify-content: space-between;
+}
+
+/* One weapon of the loadout: its picture and name. Click it to open the picker. */
+.weapon-slot {
+    width: 118px;
+    margin: 0;
+    padding: 12px 0 15px 0;
+    flex-direction: column;
+    align-items: center;
+    background-color: rgb(44, 49, 58);
+    border-width: 3px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 12px;
+    transition-property: background-color, border-color, translate;
+    transition-duration: 0.12s;
+}
+
+.weapon-slot:hover {
+    background-color: rgb(58, 64, 76);
+    border-color: rgb(255, 255, 255);
+    translate: 0 -6px;
+}
+
+/* The weapon's turret sprite (BaseScreen.cs sets it as the background image).
+   The turret sprites are 600x600 with the weapon small in the middle, so this zooms in on it.
+   When trimmed menu pictures exist, replace the three background lines with: -unity-background-scale-mode: scale-to-fit; */
+.weapon-picture {
+    width: 108px;
+    height: 315px;
+    background-size: 1080px 1080px;
+    background-position-x: left -504px;
+    background-position-y: top -480px;
+}
+
+.weapon-name {
+    margin: 9px 0 0 0;
     padding: 0;
+    color: rgb(242, 242, 242);
+    font-size: 23px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
 }
 
-.weapon-dropdown {
-    margin: 0 0 16px 0;
+/* ---------- Weapon picker (placeholder look) ---------- */
+
+/* Covers the whole screen with a dim layer; the panel sits in the middle. Hidden until a slot is clicked. */
+.picker-screen {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    justify-content: center;
+    align-items: center;
+    background-color: rgba(10, 12, 16, 0.65);
+    display: none;
+}
+
+.picker-panel {
+    min-width: 840px;
+    padding: 36px;
+    background-color: rgb(30, 34, 41);
+    border-radius: 18px;
+}
+
+.picker-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+}
+
+.picker-title {
+    margin: 0 36px 0 0;
+    padding: 0;
+    color: rgb(242, 242, 242);
+    font-size: 33px;
+    -unity-font-style: bold;
+}
+
+.picker-close-button {
+    width: 66px;
+    height: 66px;
+    margin: 0;
+    background-color: rgb(44, 49, 58);
+    border-width: 3px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 9px;
+    color: rgb(242, 242, 242);
+    font-size: 27px;
+    -unity-font-style: bold;
+}
+
+.picker-close-button:hover {
+    background-color: rgb(58, 64, 76);
+    border-color: rgb(255, 255, 255);
+}
+
+.picker-choices {
+    flex-direction: row;
+}
+
+/* One weapon the player can pick (BaseScreen.cs makes one per weapon that fits the slot). */
+.picker-choice {
+    width: 240px;
+    margin: 0 18px 0 0;
+    padding: 18px 0 21px 0;
+    flex-direction: column;
+    align-items: center;
+    background-color: rgb(44, 49, 58);
+    border-width: 3px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 15px;
+    transition-property: background-color, border-color, translate;
+    transition-duration: 0.12s;
+}
+
+.picker-choice:hover {
+    background-color: rgb(58, 64, 76);
+    border-color: rgb(255, 255, 255);
+    translate: 0 -6px;
+}
+
+/* The weapon already in that slot. */
+.picker-choice--equipped {
+    border-color: rgb(245, 184, 61);
+}
+
+.picker-equipped-label {
+    margin: 6px 0 0 0;
+    padding: 0;
+    color: rgb(245, 184, 61);
     font-size: 18px;
-}
-
-/* The box of the dropdown (the part showing the chosen weapon). */
-.weapon-dropdown .unity-base-popup-field__input {
-    height: 36px;
-    background-color: rgba(20, 22, 30, 0.85);
-    border-color: rgba(255, 255, 255, 0.15);
-    color: rgb(235, 235, 235);
-}
-
-.weapon-dropdown .unity-base-popup-field__input:hover {
-    border-color: rgb(235, 235, 235);
 }

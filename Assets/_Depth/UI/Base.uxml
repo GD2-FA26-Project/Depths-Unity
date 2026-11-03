@@ -1,32 +1,79 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
     <!-- The base screen. Structure only: how it looks is in Base.uss, the behavior is in BaseScreen.cs.
-         Elements with a "name" are the ones BaseScreen.cs looks up; don't rename them without changing BaseScreen.cs. -->
+         Elements with a "name" are the ones BaseScreen.cs looks up; don't rename them without changing BaseScreen.cs.
+         Only the buttons and panels live here: the world behind them is the scene, seen through the base cameras. -->
     <Style src="Base.uss" />
 
     <ui:VisualElement name="base-screen" class="base-screen" picking-mode="Ignore">
 
-        <!-- Shore view: the banked salvage (from the Profile) and the main menu -->
-        <ui:VisualElement name="menu-panel" class="base-panel">
-            <ui:Label name="banked-salvage-label" text="SALVAGE: 0" class="banked-salvage-label" />
-            <ui:Button name="upgrades-button" text="UPGRADES" class="base-button" />
-            <ui:Button name="creature-log-button" text="CREATURE LOG" class="base-button" />
-            <ui:Button name="go-diving-button" text="GO DIVING" class="base-button" />
+        <!-- Shore view: the banked salvage (top right), and the menu stacked above GO DIVING (bottom right) -->
+        <ui:VisualElement name="menu-panel" class="base-panel" picking-mode="Ignore">
+            <ui:VisualElement class="salvage-chip">
+                <ui:VisualElement class="salvage-icon" />
+                <ui:Label text="Salvage" class="salvage-caption" />
+                <ui:Label name="banked-salvage-label" text="0" class="salvage-amount" />
+            </ui:VisualElement>
+
+            <ui:VisualElement class="dive-stack" picking-mode="Ignore">
+                <ui:VisualElement class="side-buttons" picking-mode="Ignore">
+                    <ui:Button name="upgrades-button" text="Upgrades" class="side-button" />
+                    <ui:Button name="creature-log-button" text="Creature Log" class="side-button" />
+                </ui:VisualElement>
+                <ui:Button name="go-diving-button" text="Go Diving" class="dive-button" />
+            </ui:VisualElement>
         </ui:VisualElement>
 
-        <!-- Loadout view: pick the weapons of both slots, then start the dive.
-             One stun-N-dropdown and one extraction-N-dropdown per weapon in a slot (Submarine.WeaponsPerSlot).
-             Changing that number: see the change checklist in ARCHITECTURE.md. -->
-        <ui:VisualElement name="loadout-panel" class="base-panel">
-            <ui:Label text="STUN WEAPON 1 (Q)" class="slot-label" />
-            <ui:DropdownField name="stun-0-dropdown" class="weapon-dropdown" />
-            <ui:Label text="STUN WEAPON 2 (E)" class="slot-label" />
-            <ui:DropdownField name="stun-1-dropdown" class="weapon-dropdown" />
-            <ui:Label text="EXTRACTION WEAPON 1 (Q)" class="slot-label" />
-            <ui:DropdownField name="extraction-0-dropdown" class="weapon-dropdown" />
-            <ui:Label text="EXTRACTION WEAPON 2 (E)" class="slot-label" />
-            <ui:DropdownField name="extraction-1-dropdown" class="weapon-dropdown" />
-            <ui:Button name="start-diving-button" text="START DIVING" class="base-button" />
-            <ui:Button name="back-button" text="BACK" class="base-button base-button--small" />
+        <!-- Loadout view: BACK (top right), and the two weapon blocks stacked above GO DIVING (bottom right).
+             Each block shows its slot's weapons: one slot button per weapon (stun-N-slot, extraction-N-slot,
+             N = 0 to Submarine.WeaponsPerSlot - 1), holding the weapon's picture and name.
+             Clicking a slot opens the weapon picker below. Changing the number of weapons per slot:
+             see the change checklist in ARCHITECTURE.md. -->
+        <ui:VisualElement name="loadout-panel" class="base-panel" picking-mode="Ignore">
+            <ui:Button name="back-button" text="Back" class="back-button" />
+
+            <ui:VisualElement class="dive-stack" picking-mode="Ignore">
+                <ui:VisualElement class="weapon-blocks" picking-mode="Ignore">
+                    <ui:VisualElement class="weapon-block">
+                        <ui:Label text="STUN" class="weapon-block-title" />
+                        <ui:VisualElement class="weapon-block-row">
+                            <ui:Button name="stun-0-slot" class="weapon-slot">
+                                <ui:VisualElement class="weapon-picture" />
+                                <ui:Label text="Weapon" class="weapon-name" />
+                            </ui:Button>
+                            <ui:Button name="stun-1-slot" class="weapon-slot">
+                                <ui:VisualElement class="weapon-picture" />
+                                <ui:Label text="Weapon" class="weapon-name" />
+                            </ui:Button>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement class="weapon-block">
+                        <ui:Label text="EXTRACTION" class="weapon-block-title" />
+                        <ui:VisualElement class="weapon-block-row">
+                            <ui:Button name="extraction-0-slot" class="weapon-slot">
+                                <ui:VisualElement class="weapon-picture" />
+                                <ui:Label text="Weapon" class="weapon-name" />
+                            </ui:Button>
+                            <ui:Button name="extraction-1-slot" class="weapon-slot">
+                                <ui:VisualElement class="weapon-picture" />
+                                <ui:Label text="Weapon" class="weapon-name" />
+                            </ui:Button>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:Button name="start-diving-button" text="Go Diving" class="dive-button" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Weapon picker: dims the screen and shows the weapons that fit the clicked slot.
+             BaseScreen.cs fills picker-choices with one button per weapon (picture + name) each time it opens. -->
+        <ui:VisualElement name="weapon-picker" class="picker-screen">
+            <ui:VisualElement class="picker-panel">
+                <ui:VisualElement class="picker-header">
+                    <ui:Label name="picker-title" text="Choose a weapon" class="picker-title" />
+                    <ui:Button name="picker-close-button" text="X" class="picker-close-button" />
+                </ui:VisualElement>
+                <ui:VisualElement name="picker-choices" class="picker-choices" />
+            </ui:VisualElement>
         </ui:VisualElement>
 
     </ui:VisualElement>
