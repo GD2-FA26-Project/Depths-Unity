@@ -210,11 +210,11 @@ Scene starts (Game scene: the base on the surface, the dive below it)
   every object's Start              → GameFlow.Start: time scale back to 1, Menu keys on, fade in from black;
                                       Skip Base ? start diving : EnterBase
                                       BaseScreen / Hud / ResultsScreen .Start: build their UI (they only READ the phase);
-                                      BaseScreen puts the saved loadout on the sub, then fills the weapon dropdowns
+                                      BaseScreen puts the saved loadout on the sub, then shows it in the weapon slots
 
   AtBase      the Sub waits at the surface (no player control, no air used); BaseScreen open;
      │        camera on ShoreView / LoadoutView
-     │  START DIVING ──BaseScreen asks──► GameFlow.StartDive(): sub.StartRun() (full hull/air, picked weapons);
+     │  GO DIVING ───BaseScreen asks──► GameFlow.StartDive(): sub.StartRun() (full hull/air, picked weapons);
      │                                    the picked weapons are saved as the loadout
   Launching   GameFlow "holds keys" (sub.SetAutoSteering) so the Sub drives right + down into the sea;
      │        BaseScreen sees the phase, closes itself and switches its cameras off → blend to DiveCamera (zoom out)
@@ -248,10 +248,11 @@ The sub has two slots (stun and extraction), each holding `Submarine.WeaponsPerS
 1. `Submarine.WeaponsPerSlot` (the one constant; `Hud`, `BaseScreen` and `GameFlow.SaveLoadout` read it).
 2. Sub prefab → **Stun Weapons** and **Extraction Weapons** array sizes (the sub logs an error if they don't match).
 3. `Hud.uxml`: one `stun-N` and one `extraction-N` label per weapon.
-4. `Base.uxml`: one `stun-N-dropdown` and one `extraction-N-dropdown` (with their labels) per weapon.
+4. `Base.uxml`: one `stun-N-slot` and one `extraction-N-slot` button (with its picture and name) per weapon.
+   The weapon blocks in `Base.uss` are sized for two weapons each: widen `.weapon-blocks` / `.weapon-block` for more.
 5. Weapon keys (Q, E, …): a `SelectWeaponN` action in `DepthsControls.inputactions`, a case in
    `InputReader.GetWeaponPressedThisFrame()`, and its key name in `Hud.WeaponKeys` (the HUD shows it in front of the
-   weapon). If you rebind Q or E, change `Hud.WeaponKeys` and the dropdown labels in `Base.uxml` too.
+   weapon). If you rebind Q or E, change `Hud.WeaponKeys` too.
 
 ### Add a game phase
 1. `GamePhase` (in `GameFlow.cs`), with a comment saying what the phase means.
@@ -328,7 +329,7 @@ If you give the DiveCamera a priority, raise those two.
    never reused, never changed once players have saves). `BaseScreen` logs an error for an empty or repeated Id.
    Its **Kind** decides its slot: Stun (key 1, fires its Projectile Prefab) or Extraction (key 2, launches its
    Claw Prefab).
-2. Add it to the BaseScreen prefab's **Weapon Choices**: the dropdowns of its slot list it, and the saved loadout
+2. Add it to the BaseScreen prefab's **Weapon Choices**: the weapon picker lists it for its slot, and the saved loadout
    is looked up in that list (a saved weapon missing from it is forgotten). Planned: `GameDatabase` replaces this list.
 3. Optional: put it in the Sub prefab's **Stun Weapons** or **Extraction Weapons** (the one matching its Kind), to be
    a new player's starting weapon.
@@ -450,7 +451,7 @@ back toward the target.
     (extraction) is held and aimed, see below. Right click is reserved.
 - A weapon's slot is its `WeaponData.kind` (`Stun` or `Extraction`): one fact, so a weapon can't say it is one kind
   and sit in the other slot. The sub logs an error for a weapon in the wrong slot on its prefab, and the base's
-  dropdowns only offer weapons that fit.
+  weapon picker only offers weapons that fit.
 - `Submarine` holds one array per slot (`stunWeapons`, `extractionWeapons`), the selected index of each and the
   active slot, and writes all three into the `RunState` for the HUD.
 - Q / E ignore an empty place. The extraction weapon can't be changed while its claw is out (switching to the stun
@@ -593,14 +594,15 @@ back toward the target.
 - Chosen over two scenes (Base + Dive): hiding a scene load seamlessly needs the sub and camera matched
   across the load, additive loading with objects moved between scenes, or a fade (not seamless).
   Cost: base and dive live in one scene, which grows over time; fine for a 2D prototype.
-- Weapon picks: the dropdowns list `BaseScreen.weaponChoices` (assets; planned: replaced by `GameDatabase` + unlocks).
+- Weapon picks: the weapon picker lists `BaseScreen.weaponChoices` (assets; planned: replaced by `GameDatabase` + unlocks).
   A pick goes straight into the sub with `Submarine.SetWeapon(slot, weapon)` and shows on its turret.
   The loadout is remembered between visits (see the Profile decision): the scene reload resets the sub to
-  its prefab, so `BaseScreen` puts the saved weapons back on it before filling the dropdowns.
-  There is one dropdown per weapon of each slot, listing only the weapons whose kind fits that slot;
-  the same weapon may be picked twice.
+  its prefab, so `BaseScreen` puts the saved weapons back on it before showing the slots.
+  The loadout view shows one slot button per weapon of each slot (the weapon's turret sprite and name);
+  clicking one opens a pop-up picker listing only the weapons whose kind fits that slot.
+  The same weapon may be picked twice.
 - Buttons use `button.clicked += Method` (the first event in the project): a button has no value that
-  can be polled. The weapon dropdowns are polled every frame, like the HUD.
+  can be polled. The slot and picker buttons use a lambda (`() => OpenPicker(slot)`) so each knows its slot or weapon.
 
 ### GameFlow owns the flow; screens and the sub don't (revised)
 - `GameFlow` is a normal **scene object** (one per scene with a sub; there is a prefab), reached through
@@ -678,7 +680,7 @@ back toward the target.
   Profile in their `Start`), saves the loadout when a dive starts, and banks + saves the salvage when the results
   open (both in its "Saved progress" section). Screens only read it (`BaseScreen` shows the banked salvage and
   puts the saved loadout on the sub). The `Submarine` never knows the Profile exists.
-- **The loadout is saved when a dive starts,** not on every dropdown change: starting a dive is when the player
+- **The loadout is saved when a dive starts,** not on every weapon pick: starting a dive is when the player
   has settled on it, and saving stays in GameFlow, not in a screen. Changing weapons at the base and then quitting
   without diving forgets that change (fine for now).
 - **Weapons are saved by an explicit `WeaponData.id`** (e.g. `"torpedo"`), not by the asset: a save file holds

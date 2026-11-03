@@ -55,7 +55,7 @@ namespace Depths.Player
         /// and the saved loadout use it too.
         /// CHANGE CHECKLIST (see ARCHITECTURE.md, "Change the number of weapons per slot"): also change
         /// the Stun Weapons and Extraction Weapons sizes on the Sub prefab, the stun-N / extraction-N elements
-        /// in Hud.uxml, the stun-N-dropdown / extraction-N-dropdown elements in Base.uxml, and the weapon keys
+        /// in Hud.uxml, the stun-N-slot / extraction-N-slot buttons in Base.uxml, and the weapon keys
         /// (DepthsControls + InputReader.GetWeaponPressedThisFrame).
         /// </summary>
         public const int WeaponsPerSlot = 2;
