@@ -504,17 +504,24 @@ namespace Depths.Core
         // is the moment the player has settled on a loadout (and quitting mid-dive keeps it).
         private void SaveLoadout()
         {
-            for (int slot = 0; slot < Submarine.SlotCount; slot++)
+            // The stun weapons first, then the extraction weapons. (The BaseScreen sorts them back into their
+            // slots by their kind, so only the order within a slot matters.)
+            for (int i = 0; i < Submarine.WeaponsPerSlot; i++)
             {
-                WeaponData weapon = sub.GetWeapon(slot);
-                string weaponId = "";   // an empty slot
-                if (weapon != null)
-                {
-                    weaponId = weapon.id;
-                }
-                profile.SetLoadoutWeaponId(slot, weaponId);
+                profile.SetLoadoutWeaponId(i, GetWeaponId(sub.GetWeapon(WeaponKind.Stun, i)));
+                profile.SetLoadoutWeaponId(Submarine.WeaponsPerSlot + i, GetWeaponId(sub.GetWeapon(WeaponKind.Extraction, i)));
             }
             profile.Save();
+        }
+
+        // What the save file remembers a weapon by: its id, or "" for an empty place.
+        private string GetWeaponId(WeaponData weapon)
+        {
+            if (weapon == null)
+            {
+                return "";
+            }
+            return weapon.id;
         }
 
         // Called when the results open (ShowResults), not when the dive ended: during DiveEnding the world

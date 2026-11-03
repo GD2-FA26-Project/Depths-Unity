@@ -93,6 +93,7 @@ namespace Depths.Player
         private void DestroySub()
         {
             isDestroyed = true;
+            StopAiming();                      // Submarine.Weapons.cs
             input.DisableGameplayInput();
 
             body.simulated = false;          // No more collisions or movement.

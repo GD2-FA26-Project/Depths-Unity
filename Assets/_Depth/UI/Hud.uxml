@@ -28,9 +28,9 @@
             </ui:VisualElement>
         </ui:VisualElement>
 
-        <!-- Bottom: dodge bar and weapon slots (left), oxygen (right).
-             One slot-N element per weapon slot (Submarine.SlotCount). Changing the number of slots:
-             see the change checklist in ARCHITECTURE.md. -->
+        <!-- Bottom: dodge bar and the two weapon slots (left), oxygen (right).
+             One stun-N and one extraction-N label per weapon in a slot (Submarine.WeaponsPerSlot).
+             Changing that number: see the change checklist in ARCHITECTURE.md. -->
 
         <ui:VisualElement class="row row--bottom" picking-mode="Ignore">
             <ui:VisualElement class="slots" picking-mode="Ignore">
@@ -40,13 +40,15 @@
                         <ui:VisualElement name="dodge-fill" class="bar-fill bar-fill--dodge" />
                     </ui:VisualElement>
                 </ui:VisualElement>
-                <ui:VisualElement name="slot-1" class="panel slot">
-                    <ui:Label text="WEAPON SLOT 2" class="panel-title" />
-                    <ui:Label name="slot-1-name" text="-" />
+                <ui:VisualElement name="extraction-slot" class="panel slot">
+                    <ui:Label text="2  EXTRACTION" class="panel-title" />
+                    <ui:Label name="extraction-0" text="-" class="slot-weapon" />
+                    <ui:Label name="extraction-1" text="-" class="slot-weapon" />
                 </ui:VisualElement>
-                <ui:VisualElement name="slot-0" class="panel slot">
-                    <ui:Label text="WEAPON SLOT 1" class="panel-title" />
-                    <ui:Label name="slot-0-name" text="-" />
+                <ui:VisualElement name="stun-slot" class="panel slot">
+                    <ui:Label text="1  STUN" class="panel-title" />
+                    <ui:Label name="stun-0" text="-" class="slot-weapon" />
+                    <ui:Label name="stun-1" text="-" class="slot-weapon" />
                 </ui:VisualElement>
             </ui:VisualElement>
 

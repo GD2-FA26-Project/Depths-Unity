@@ -8,6 +8,8 @@ namespace Depths.Player
     // Horizontal (propeller) and vertical (ballast) are tuned separately, in the Inspector.
     // The keys come from GetSteering() (Submarine.cs): the player's WASD, or the auto steering.
     // Dodge: Space adds a burst of speed in the held direction, on a cooldown.
+    // While a claw shot is committed (aimed, or flying and not latched yet: IsClawShotCommitted in
+    // Submarine.Weapons.cs), the sub only reaches aimingSpeedFactor of its top speed, and can't dodge.
     public partial class Submarine
     {
         /// <summary>
@@ -103,10 +105,17 @@ namespace Depths.Player
             Vector2 moveInput = GetSteering();
             Vector2 velocity = body.linearVelocity;
 
+            // Every shot of the claw carries risk: the sub is slow while it is aimed and flying.
+            float speedFactor = 1f;
+            if (IsClawShotCommitted())
+            {
+                speedFactor = aimingSpeedFactor;
+            }
+
             velocity.x = MoveAxis(velocity.x, moveInput.x,
-                horizontalMaxSpeed, horizontalAcceleration * accelerationBoost, horizontalDeceleration);
+                horizontalMaxSpeed * speedFactor, horizontalAcceleration * accelerationBoost, horizontalDeceleration);
             velocity.y = MoveAxis(velocity.y, moveInput.y,
-                verticalMaxSpeed, verticalAcceleration * accelerationBoost, verticalDeceleration);
+                verticalMaxSpeed * speedFactor, verticalAcceleration * accelerationBoost, verticalDeceleration);
 
             body.linearVelocity = velocity;
             accelerationBoost = 1f; // Used up: a boost only lasts one physics step.
@@ -139,6 +148,10 @@ namespace Depths.Player
             if (!input.DodgePressedThisFrame() || Time.time < nextDodgeTime)
             {
                 return;
+            }
+            if (IsClawShotCommitted())
+            {
+                return; // No dodging out of a claw shot. (Not while latched: the tug of war needs the dodge.)
             }
 
             nextDodgeTime = Time.time + dodgeCooldown;

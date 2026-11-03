@@ -104,11 +104,22 @@
     opacity: 0.5;
 }
 
-/* The selected slot: fully visible, with a colored edge. Hud.cs adds/removes this class. */
-.slot--selected {
+/* The active slot (keys 1/2): fully visible, with a colored edge. Hud.cs adds/removes this class. */
+.slot--active {
     opacity: 1;
     border-left-width: 4px;
     border-color: rgb(255, 200, 60);
+}
+
+/* One weapon in a slot, with its key (Q or E) in front. Faded unless it is the slot's selected one. */
+.slot-weapon {
+    opacity: 0.5;
+}
+
+/* The selected weapon of a slot. Hud.cs adds/removes this class. */
+.slot-weapon--selected {
+    opacity: 1;
+    -unity-font-style: bold;
 }
 
 /* ---------- Oxygen (vertical bar) ---------- */

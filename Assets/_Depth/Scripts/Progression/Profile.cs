@@ -48,7 +48,7 @@ namespace Depths.Progression
         {
             public int version = CurrentVersion;
             public int bankedSalvage;
-            public List<string> loadout = new List<string>();   // one WeaponData.id per slot; "" = nothing saved
+            public List<string> loadout = new List<string>();   // one WeaponData.id per weapon on the sub; "" = nothing saved
         }
 
         private SaveData data = new SaveData();
@@ -77,14 +77,14 @@ namespace Depths.Progression
         }
 
         /// <summary>
-        /// The weapon the player had in a slot last time, as its WeaponData.id.
+        /// One weapon the player had on the sub last time, as its WeaponData.id.
         /// The BaseScreen uses it to put the same weapons back on the sub.
         /// Only correct after Load() (GameFlow does that in Awake, so it is ready in every Start).
         ///
         /// Example:  string weaponId = profile.GetLoadoutWeaponId(0);   // e.g. "torpedo"
         /// </summary>
-        /// <param name="slot">0 = first slot, 1 = second slot.</param>
-        /// <returns>The weapon's id, or "" if nothing is saved for that slot (e.g. a new player).</returns>
+        /// <param name="slot">Its place in the saved list, from 0. GameFlow saves the stun weapons first, then the extraction weapons.</param>
+        /// <returns>The weapon's id, or "" if nothing is saved there (e.g. a new player).</returns>
         public string GetLoadoutWeaponId(int slot)
         {
             if (slot < 0 || slot >= data.loadout.Count || data.loadout[slot] == null)
@@ -95,12 +95,12 @@ namespace Depths.Progression
         }
 
         /// <summary>
-        /// Remembers the weapon in a slot, by its WeaponData.id. Doesn't save by itself: call Save() afterwards.
-        /// GameFlow calls it for every slot when a dive starts.
+        /// Remembers one weapon on the sub, by its WeaponData.id. Doesn't save by itself: call Save() afterwards.
+        /// GameFlow calls it for every weapon of both slots when a dive starts.
         ///
         /// Example:  profile.SetLoadoutWeaponId(0, weapon.id);  profile.Save();
         /// </summary>
-        /// <param name="slot">0 = first slot, 1 = second slot. Ignored if negative.</param>
+        /// <param name="slot">Its place in the saved list, from 0. Ignored if negative.</param>
         /// <param name="weaponId">The weapon's id, or "" for an empty slot.</param>
         public void SetLoadoutWeaponId(int slot, string weaponId)
         {
