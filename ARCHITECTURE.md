@@ -95,7 +95,7 @@ Scripts/
 ├── Enemies/
 │   ├── Enemy.cs              base enemy: AI (Idle/Chase/Stunned/Tugged), stun meter, contact damage, extraction + fleeing
 │   ├── EnemyData.cs          [data] one species: speed, senses, stun threshold/duration, salvage, tug profile
-│   └── Worm.cs               subclass: random maneuvers, train-like body (segments follow the head's exact path)
+│   └── Worm.cs               subclass: random maneuvers, train-like body (segments follow the head's exact path), swings on the rope
 │                             (more subclasses ONLY when a species moves in a truly different way)
 │
 ├── World/                    THE LEVEL (rooms and zones: section 9)
@@ -358,8 +358,9 @@ If you give the DiveCamera a priority, raise those two.
 3. **How fast letting go loses:** raise Let Go Speed together with Distance To Win (Crab 8 and 0, Worm 15 and 2 give about 3 s).
 4. **Personality:** Tug Size, Tug Time, Creature Acceleration, and the Tugs Before Surge range
    (equal numbers = a rhythm to learn, far apart = hard to predict).
-5. **Looks:** the Looks numbers in the `TugProfile`. They only move the art, never the fight. Keep them at 0 for a
-   creature made of several moving parts, like the worm: one shake doesn't fit parts that each rotate.
+5. **Looks:** the Looks numbers in the `TugProfile`. They only move the art, never the fight. A body that needs its own
+   moves overrides `PoseTugArt` in its species script, like the worm's swing (its numbers are on the Worm prefab,
+   under **Worm on the rope**); its Looks numbers then do nothing.
 
 ### Change a room's spawn spots
 A room's enemy combinations refer to its spawn spots **by number**: entry 0 of every combination spawns at spot 0.
@@ -545,7 +546,8 @@ back toward the target.
 
 ### Enemy species extend `Enemy` by overriding movement only
 - `Enemy` holds everything shared: AI states, stun meter, attacking, colors. Species override
-  `IdleMovement`, `ChaseMovement`, `RecoilAfterAttack` (and may extend `Awake`/`FixedUpdate`).
+  `IdleMovement`, `ChaseMovement`, `TugMovement`, `FleeMovement`, `RecoilAfterAttack` (and may extend
+  `Awake`/`FixedUpdate`), and `PoseTugArt` for their own looks on the rope. The defaults are what the crab uses.
 - `Enemy` finds its moving body with `GetComponentInChildren<Rigidbody2D>()` (itself for the crab,
   the first child for the worm) and colors all child SpriteRenderers, so multi-part enemies work.
 - **Worm** (team design): it does not chase. Once it notices the sub it runs random maneuvers with
@@ -556,6 +558,11 @@ back toward the target.
   Kinematic and are placed along the recorded path of the head (`trail`), `segmentSpacing` apart,
   like train cars. Any part's collider routes hits to the `Worm` through `GetComponentInParent`.
   Parts only rotate to face along the path; they are never flipped (team decision).
+- Worm on the rope: the trail is not used. The duel moves back and forth along one line, so the trail would fold back
+  on itself and the core would move against the duel. Instead the hooked part moves exactly as the duel wants, and
+  the other parts line up behind it with the head away from the sub. Its art swims like a snake (`PoseTugArt`), and
+  the rope's end swings along (`GetHookArtOffset`, drawn by the Claw through `Enemy.GetHookPosition`); the duel
+  still uses the real core. The trail restarts from where the parts are when the duel ends.
 - Worm drawing order is set in code: the head keeps its Order in Layer, each following part is one
   lower. A Sorting Group on the root keeps all parts together relative to other objects.
 

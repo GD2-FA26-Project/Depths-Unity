@@ -98,7 +98,6 @@ namespace Depths.Combat
         private State state = State.Flying;
         private Vector2 launchPosition;
         private Enemy latchedEnemy;
-        private Transform latchedCore;
         private TugDuel duel;            // the tug of war while latched, otherwise null
         private bool hasLatched;         // true from the moment it latched, also while it reels back afterwards
         private int carriedSalvage;
@@ -181,11 +180,13 @@ namespace Depths.Combat
         }
 
         // After everything has moved this frame: keep the claw hooked on the core, and draw the rope.
+        // The creature says where: a species whose art swings takes the rope's end along. Only looks: the duel
+        // uses the real core.
         private void LateUpdate()
         {
-            if (state == State.Latched && latchedCore != null)
+            if (state == State.Latched && latchedEnemy != null)
             {
-                transform.position = latchedCore.position;
+                transform.position = latchedEnemy.GetHookPosition();
             }
 
             DrawRope();                        // Claw.Rope.cs
@@ -242,10 +243,9 @@ namespace Depths.Combat
             state = State.Latched;
             hasLatched = true;
             latchedEnemy = enemy;
-            latchedCore = core;
             duel = new TugDuel(sub, enemy, core, weapon);
 
-            enemy.BeginTug();
+            enemy.BeginTug(core);
             PlayMoment(TugMoment.Latched);     // Claw.Effects.cs
 
             body.simulated = false; // From now on the claw is moved by this script, not by physics.
@@ -292,7 +292,6 @@ namespace Depths.Combat
         {
             state = State.Reeling;
             latchedEnemy = null;
-            latchedCore = null;
             duel = null;
             body.simulated = false; // No more collisions on the way back.
         }

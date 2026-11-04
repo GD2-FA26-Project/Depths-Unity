@@ -20,7 +20,8 @@ namespace Depths.Enemies
     /// All numbers come from its EnemyData asset, the looks on the rope from its TugProfile.
     ///
     /// Species that MOVE differently (e.g. Worm) extend this class and override the movement hooks:
-    /// IdleMovement, ChaseMovement, TugMovement, FleeMovement, RecoilAfterAttack. Everything else is shared.
+    /// IdleMovement, ChaseMovement, TugMovement, FleeMovement, RecoilAfterAttack. Species that need their own
+    /// moves on the rope also override PoseTugArt. Everything else is shared.
     ///
     /// Prefab setup: Layer = Enemy. This component with its Data assigned. A Rigidbody2D
     /// (Gravity Scale 0, Freeze Rotation Z, Interpolate) and a collider (not a trigger), either on
@@ -54,8 +55,11 @@ namespace Depths.Enemies
         // How quickly the creature goes tired and recovers, per second. 6 = in about 0.15 seconds.
         private const float TiredFadeSpeed = 6f;
 
-        // How quickly the rattle of a kick settles, per second. Higher = snappier.
+        // How quickly a kick settles, per second. Higher = snappier.
         private const float KickFadeSpeed = 10f;
+
+        // Below this a fading kick counts as over (1 = the biggest kick).
+        private const float KickOver = 0.02f;
 
         // How quickly a flash fades, per second. 4 = in a quarter of a second.
         private const float FlashFadeSpeed = 4f;
@@ -86,7 +90,8 @@ namespace Depths.Enemies
         private float tugStrain;      // 0 = slack rope, 1 = full load
         private bool tugResting;      // the creature is tired right now
         private float tugTiredness;   // eases toward tugResting: 0 = fighting, 1 = tired
-        private float kickRattle;     // how far a kick is rattling the art right now, in units
+        private Transform tugCore;    // the core the claw holds
+        private float kickAmount;     // the last kick, fading: 1 = the biggest kick just happened, 0 = none
         private float flashAmount;    // 0 = no flash, 1 = a flash just started
         private Color flashColor;
         private bool tugLooksShown;   // the art has been moved and must be put back after the duel
@@ -219,11 +224,13 @@ namespace Depths.Enemies
         /// Its stun no longer counts: from now on only the tug of war decides what happens.
         /// Called by the claw when it latches on.
         ///
-        /// Example (in Claw):  enemy.BeginTug();
+        /// Example (in Claw):  enemy.BeginTug(core);
         /// </summary>
-        public void BeginTug()
+        /// <param name="core">The core the claw latched onto. A creature can have several.</param>
+        public void BeginTug(Transform core)
         {
             state = State.Tugged;
+            tugCore = core;
             tugTiredness = 0f;
         }
 
@@ -263,7 +270,7 @@ namespace Depths.Enemies
         /// <param name="kick">How big the moment is: 1 = the biggest kick.</param>
         public void PlayTugKick(float kick)
         {
-            kickRattle = kick * data.tugProfile.kickShake;
+            kickAmount = kick;
         }
 
         /// <summary>
@@ -277,6 +284,18 @@ namespace Depths.Enemies
         {
             flashColor = color;
             flashAmount = 1f;
+        }
+
+        /// <summary>
+        /// Where the rope's end is drawn during a tug of war: on the core, moved along with the art for a species
+        /// whose art swings (e.g. Worm). Only looks: the duel always uses the real core.
+        ///
+        /// Example (in Claw):  transform.position = latchedEnemy.GetHookPosition();
+        /// </summary>
+        /// <returns>The point in world space. Only valid between BeginTug and the end of the tug of war.</returns>
+        public Vector3 GetHookPosition()
+        {
+            return tugCore.position + GetHookArtOffset();
         }
 
         /// <summary>
@@ -413,6 +432,67 @@ namespace Depths.Enemies
         }
 
         /// <summary>
+        /// How the art moves on the rope. Only looks: move the art (the Visuals objects), never the body, the core
+        /// or the rope, or the fight changes. Called every frame while tugged or while a kick fades, then once more
+        /// with tugged false and kick 0, to put the art back.
+        /// Default: the art shakes under strain and before a move, swells before a move, sags when tired and rattles
+        /// at a kick, all by the Looks numbers in the TugProfile. Override it for a body that needs its own moves.
+        ///
+        /// Example (in Worm):  protected override void PoseTugArt(...) { ...swing the body... }
+        /// </summary>
+        /// <param name="tugged">True during the tug of war. False = it ended: put the art back once the kick is over.</param>
+        /// <param name="warning">0 = no move coming, 1 = a move is about to hit.</param>
+        /// <param name="strain">How hard the rope pulls: 0 = slack, 1 = full load.</param>
+        /// <param name="tiredness">0 = fighting, 1 = tired. It eases in and out.</param>
+        /// <param name="kick">The last big moment, fading: 1 = the biggest kick just happened, 0 = none.</param>
+        protected virtual void PoseTugArt(bool tugged, float warning, float strain, float tiredness, float kick)
+        {
+            TugProfile looks = data.tugProfile;
+            float shake = kick * looks.kickShake;
+            float size = 1f;
+            if (tugged)
+            {
+                shake += looks.strainShake * strain * (1f - tiredness) + looks.warningShake * warning;
+                size = (1f + looks.warningSwell * warning) * (1f - looks.tiredSag * tiredness);
+            }
+
+            Vector3 offset = GetShakeOffset(shake);
+            for (int i = 0; i < visuals.Length; i++)
+            {
+                visuals[i].localPosition = visualPositions[i] + offset;
+                visuals[i].localScale = visualScales[i] * size;
+            }
+        }
+
+        /// <summary>
+        /// How far the art has moved the rope's end away from the core, for a species whose art swings (e.g. Worm).
+        /// Default: not at all, so the rope stays on the core while the art shakes.
+        /// </summary>
+        /// <returns>The offset in world space, in units.</returns>
+        protected virtual Vector3 GetHookArtOffset()
+        {
+            return Vector3.zero;
+        }
+
+        /// <summary>Is this enemy in a tug of war right now? For species that move differently on the rope.</summary>
+        /// <returns>True from BeginTug until Extract or BreakFree.</returns>
+        protected bool IsTugged()
+        {
+            return state == State.Tugged;
+        }
+
+        /// <summary>The core the claw holds, for species whose art moves around it (e.g. Worm).</summary>
+        /// <returns>The core, or null when not in a tug of war.</returns>
+        protected Transform GetTugCore()
+        {
+            if (state != State.Tugged)
+            {
+                return null;
+            }
+            return tugCore;
+        }
+
+        /// <summary>
         /// Moves the velocity a small step toward the wanted velocity (same feel as the sub).
         /// Knockback from hits is eased away by this too.
         /// </summary>
@@ -495,42 +575,30 @@ namespace Depths.Enemies
             }
         }
 
-        // On the rope the art shakes and swells around its normal place. After the duel it goes back there.
+        // On the rope the art moves around its normal place (PoseTugArt). After the duel it goes back there.
         private void UpdateTugLooks()
         {
             bool tugged = state == State.Tugged;
-            bool rattling = kickRattle > 0f;
-            if (!tugged && !rattling && !tugLooksShown)
+            bool kicking = kickAmount > 0f;
+            if (!tugged && !kicking && !tugLooksShown)
             {
                 return;
             }
-            tugLooksShown = tugged || rattling;
+            tugLooksShown = tugged || kicking;
 
-            float shake = 0f;
-            float size = 1f;
             if (tugged)
             {
                 float wantedTiredness = tugResting ? 1f : 0f;
                 tugTiredness = Mathf.MoveTowards(tugTiredness, wantedTiredness, TiredFadeSpeed * Time.deltaTime);
-
-                TugProfile looks = data.tugProfile;
-                shake = looks.strainShake * tugStrain * (1f - tugTiredness) + looks.warningShake * tugWarning;
-                size = (1f + looks.warningSwell * tugWarning) * (1f - looks.tiredSag * tugTiredness);
             }
 
-            kickRattle *= Mathf.Exp(-KickFadeSpeed * Time.deltaTime);
-            if (kickRattle < 0.005f)
+            kickAmount *= Mathf.Exp(-KickFadeSpeed * Time.deltaTime);
+            if (kickAmount < KickOver)
             {
-                kickRattle = 0f;
+                kickAmount = 0f;
             }
-            shake += kickRattle;
 
-            Vector3 offset = GetShakeOffset(shake);
-            for (int i = 0; i < visuals.Length; i++)
-            {
-                visuals[i].localPosition = visualPositions[i] + offset;
-                visuals[i].localScale = visualScales[i] * size;
-            }
+            PoseTugArt(tugged, tugWarning, tugStrain, tugTiredness, kickAmount);
         }
 
         // A smooth wobble in both directions, up to the given distance.

@@ -159,8 +159,8 @@ The **Looks** numbers at the bottom of a Tug Profile only move the art. They can
 | **Tired Sag** | How much smaller it gets while tired. |
 | **Kick Shake** | How far it rattles at the biggest moment. |
 
-> Keep these at **0** for a creature made of several moving parts. One shake doesn't fit parts that each rotate,
-> which is why the Worm's are all 0 for now.
+> A creature made of several moving parts doesn't use these. One shake doesn't fit parts that each rotate, so the
+> Worm has its own swing instead, tuned on the Worm prefab under **Worm on the rope**.
 
 ---
 

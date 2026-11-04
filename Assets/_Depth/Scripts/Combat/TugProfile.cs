@@ -37,9 +37,8 @@ namespace Depths.Combat
                  "Raise it with Distance To Win, so that letting go still loses quickly. 0 = no extra speed.")]
         public float letGoSpeed = 0f;
 
-        [Header("Looks (only the art moves, the fight doesn't change)")]
-        [Tooltip("How far the art shakes while the rope is under full load, in units. " +
-                 "0 for creatures made of several moving parts, like the worm.")]
+        [Header("Looks (only the art moves, the fight doesn't change; unused by a species with its own, like the worm)")]
+        [Tooltip("How far the art shakes while the rope is under full load, in units.")]
         public float strainShake = 0.04f;
 
         [Tooltip("How far the art shakes just before a move hits, in units.")]
