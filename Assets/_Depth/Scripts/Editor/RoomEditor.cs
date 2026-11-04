@@ -18,6 +18,9 @@ namespace Depths.EditorTools
     ///     (Shift swaps them). "Clear all" / "Fill all" start the room over, empty or solid.
     ///     The painted cells and the finished wall outlines (white, red if they can't be built) are drawn on top.
     ///   - the "Build cave walls" button: RoomWallBuilder turns the painted cells into SpriteShape walls.
+    ///   - the RoomData Inspector (RoomDataEditor, at the end of this file): lists the prefab's spawn spots by
+    ///     number, shows the RoomData's problems (RoomData.FindProblems), and a "Fit every combination to the
+    ///     spawn spots" button.
     ///   - the menu Depths > Rooms > Create Test Rooms: makes a set of greybox test room prefabs and a door cap
     ///     in _Depth/Prefabs/Rooms/Test, their RoomData assets in _Depth/Data/Rooms/Test, and a test zone
     ///     (_Depth/Data/Zones/Test_Zone) that uses them. Running it again rebuilds them.
@@ -512,6 +515,53 @@ namespace Depths.EditorTools
             string parent = Path.GetDirectoryName(folder).Replace('\\', '/');
             EnsureFolder(parent);
             AssetDatabase.CreateFolder(parent, Path.GetFileName(folder));
+        }
+    }
+
+    /// <summary>
+    /// The RoomData Inspector: the usual fields, then the prefab's spawn spots by number (so you can tell which
+    /// combination entry goes where), the RoomData's problems or "Room data OK", and a button that gives every
+    /// enemy combination one entry per spawn spot.
+    /// </summary>
+    [CustomEditor(typeof(RoomData))]
+    public class RoomDataEditor : Editor
+    {
+        public override void OnInspectorGUI()
+        {
+            DrawDefaultInspector();
+            RoomData data = (RoomData)target;
+            EditorGUILayout.Space();
+
+            if (data.prefab != null)
+            {
+                EditorGUILayout.LabelField("Spawn spots in the prefab", EditorStyles.boldLabel);
+                int spotCount = data.prefab.GetSpawnSpotCount();
+                if (spotCount == 0)
+                {
+                    EditorGUILayout.LabelField("None: add spawn spots to the prefab to give this room enemies.");
+                }
+                for (int i = 0; i < spotCount; i++)
+                {
+                    EditorGUILayout.LabelField("Spot " + i, data.prefab.GetSpawnSpotName(i));
+                }
+                if (GUILayout.Button("Fit every combination to the spawn spots (adds or cuts entries at the end)"))
+                {
+                    Undo.RecordObject(data, "Fit enemy combinations");
+                    data.FitCombinationsToSpawnSpots();
+                    EditorUtility.SetDirty(data);
+                }
+                EditorGUILayout.Space();
+            }
+
+            List<string> problems = data.FindProblems();
+            if (problems.Count == 0)
+            {
+                EditorGUILayout.HelpBox("Room data OK.", MessageType.Info);
+            }
+            else
+            {
+                EditorGUILayout.HelpBox(string.Join("\n", problems), MessageType.Error);
+            }
         }
     }
 }

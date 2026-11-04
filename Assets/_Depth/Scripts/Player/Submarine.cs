@@ -14,7 +14,8 @@ namespace Depths.Player
     ///       it dies lives only here), and writing the dive's numbers into the RunState.
     /// Never does: decide WHEN things happen in the game (base, launch, end of dive): that is GameFlow.
     ///       The sub doesn't know GameFlow exists. GameFlow controls it from outside with
-    ///       SetPlayerControl / SetAutoSteering / StartRun, and watches IsDestroyed() / RanOutOfOxygen().
+    ///       SetPlayerControl / SetAutoSteering / SetAutoPath / StartRun, and watches IsDestroyed() /
+    ///       RanOutOfOxygen() / HasFinishedAutoPath().
     ///
     /// ONE CLASS, SEVERAL FILES: "partial" lets a class be written in more than one file. The compiler joins
     /// the parts into the one Submarine class, so every file can use every field and method of the others,
@@ -22,7 +23,8 @@ namespace Depths.Player
     /// component by it, and the Sub prefab points to this file's .meta.)
     ///   - Submarine.cs           (this file) what the sub IS: every field (Inspector and private), the Unity
     ///                            events (what runs each frame) and Control: either the player steers it, or it
-    ///                            "holds keys" set from outside (the launch). It starts with NO player control.
+    ///                            "holds keys" or glides along a path set from outside (the launch). It starts
+    ///                            with NO player control.
     ///   - Submarine.Movement.cs  WASD with a heavy underwater feel (speeds up gradually, drifts after you
     ///                            let go). Horizontal (propeller) and vertical (ballast) are tuned separately.
     ///                            Also the dodge (Space): a burst of speed on a cooldown.
@@ -191,6 +193,15 @@ namespace Depths.Player
         private bool ranOutOfOxygen;                 // Health; why it was destroyed: true = air, false = hull
         private bool playerControl;                  // this file; starts false: the sub only moves once SetPlayerControl(true) is called
         private Vector2 autoSteering;                // this file; the keys "held" while the player isn't in control
+        private Vector2[] autoPath;                  // this file; Movement; the points the sub glides along by itself, or null
+        private float autoPathSpeed;                 // Movement; the cruising speed along autoPath, in units per second
+        private float autoPathLength;                // this file; Movement; the whole length of autoPath, in units
+        private float autoPathTravelled;             // this file; Movement; how far along autoPath the sub is, in units
+
+        // The sub has finished its auto path once it is this close to the last point, in units.
+        private const float AutoPathEndDistance = 0.3f;
+        // The slowest the sub glides along its auto path (Movement), in units per second.
+        private const float MinAutoPathSpeed = 0.2f;
 
         // ---------------------------------------------------------------- Unity events
 
@@ -319,6 +330,48 @@ namespace Depths.Player
         public void SetAutoSteering(Vector2 keys)
         {
             autoSteering = keys;
+            autoPath = null;
+        }
+
+        /// <summary>
+        /// Makes the sub glide along a path by itself while the player isn't in control: through the points in
+        /// order, speeding up gently at the start and slowing down to stop right on the last point.
+        /// For a smooth curve, give many points close together. Walls still stop the sub.
+        /// Replaces SetAutoSteering until SetAutoSteering is called again. GameFlow uses it for the launch.
+        ///
+        /// Example:  sub.SetAutoPath(new Vector2[] { sub.GetPhysicsPosition(), new Vector2(20f, -22f) }, 5f);
+        /// </summary>
+        /// <param name="points">The path, in world units. The first point should be where the sub is now.
+        /// At least 2 points.</param>
+        /// <param name="speed">The cruising speed along the path, in units per second.</param>
+        public void SetAutoPath(Vector2[] points, float speed)
+        {
+            autoPath = points;
+            autoPathSpeed = speed;
+            autoPathTravelled = 0f;
+            autoPathLength = 0f;
+            for (int i = 1; i < points.Length; i++)
+            {
+                autoPathLength += Vector2.Distance(points[i - 1], points[i]);
+            }
+            autoSteering = Vector2.zero;       // no keys "held" while gliding (GetMoveInput reports none)
+        }
+
+        /// <summary>
+        /// Whether the sub has reached the end of the path given to SetAutoPath (it stops there).
+        ///
+        /// Example:  if (sub.HasFinishedAutoPath()) { /* the launch is over */ }
+        /// </summary>
+        /// <returns>true once it is at the last point; false while on the way, or if no path is set.</returns>
+        public bool HasFinishedAutoPath()
+        {
+            if (autoPath == null)
+            {
+                return false;
+            }
+            Vector2 lastPoint = autoPath[autoPath.Length - 1];
+            return autoPathTravelled >= autoPathLength
+                && Vector2.Distance(body.position, lastPoint) <= AutoPathEndDistance;
         }
 
         // Which keys are "held" this moment: the player's WASD, or the auto steering set from outside.

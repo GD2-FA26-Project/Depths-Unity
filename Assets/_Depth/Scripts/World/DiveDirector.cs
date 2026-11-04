@@ -12,19 +12,25 @@ namespace Depths.World
     ///   - the rules every layout follows: doors pair Left ↔ Right and Bottom ↔ Top; rooms never overlap; no room
     ///     reaches above the entrance; the main path never leaves a room through its top door; every door that
     ///     isn't connected gets the zone's door cap.
+    ///   - each room's enemies: one of the Enemy Combinations in its RoomData, picked by Weight. They come from
+    ///     the same seed, so replaying a seed gives the same enemies too.
     /// Never does: decide anything about a room's inside (Room), know about the phases or the sub (GameFlow).
-    ///   (Planned: each room's enemies, which room the sub is in, the camera bounds.)
+    ///   (Planned: which room the sub is in, the camera bounds.)
     ///
     /// How a level is built (in Start, so it's ready before the sub dives):
     ///   1. PLAN (nothing spawned yet; the shapes are read from the room prefabs):
     ///      the entrance goes where this object is (its top door here), then the main path: from the newest room,
     ///      take a free door, pick a room with a matching door (by Weight), line the two doors up, keep it if it
     ///      fits; and finally the end room. If the plan gets stuck, try again with the next seed.
-    ///   2. SPAWN the planned rooms (as children of this object) and cap their unconnected doors.
+    ///   2. PICK ENEMIES for every planned room (only once a plan worked, so the layout of a seed never changes).
+    ///   3. SPAWN the planned rooms (as children of this object), cap their unconnected doors, and hand each room
+    ///      its enemies (Room.SpawnEnemies). A room's name in the Hierarchy says which combination it got.
     ///
     /// To change...
     ///   - which rooms, how long the path is, the door cap:   the ZoneData asset
+    ///   - which enemies a room can get, and how often:       the room's RoomData (Enemy Combinations)
     ///   - the rules of a layout:                             PlanLayout(), AttachRoom(), Fits()
+    ///   - how enemies are picked:                            PickEnemies()
     ///   - replay a dive's layout:                            copy its seed from the Console into Seed
     ///
     /// Setup: ONE per scene with a dive. Place it where the entrance room's top door should be: just below the sea
@@ -50,6 +56,7 @@ namespace Depths.World
             public RoomData data;
             public Vector2 corner;          // where its bottom-left corner goes, in the world
             public bool[] doorConnected;    // per door: true = leads to another room (or the sea), so no cap
+            public EnemyCombination enemies; // picked after planning (PickEnemies); null = no enemies
         }
 
         // The layout being planned, in the order the rooms were added (the entrance first).
@@ -82,6 +89,7 @@ namespace Depths.World
                 int trySeed = firstSeed + attempt;
                 if (PlanLayout(trySeed))
                 {
+                    PickEnemies();
                     SpawnLayout();
                     Debug.Log($"Dive built from seed {trySeed}: {layout.Count} rooms.", this);
                     return;
@@ -219,15 +227,38 @@ namespace Depths.World
             return true;
         }
 
+        // ---------------------------------------------------------------- Enemies
+
+        // Picks one of its RoomData's enemy combinations for every planned room, by Weight (0 = never).
+        // A room without combinations gets none. Uses the plan's random numbers, after the layout is finished,
+        // so adding combinations never changes which layout a seed builds.
+        private void PickEnemies()
+        {
+            foreach (PlannedRoom planned in layout)
+            {
+                List<EnemyCombination> options = new List<EnemyCombination>();
+                List<float> weights = new List<float>();
+                foreach (EnemyCombination combination in planned.data.enemyCombinations)
+                {
+                    if (combination.weight > 0f)
+                    {
+                        options.Add(combination);
+                        weights.Add(combination.weight);
+                    }
+                }
+                planned.enemies = options.Count > 0 ? options[PickIndexByWeight(weights)] : null;
+            }
+        }
+
         // ---------------------------------------------------------------- Spawn
 
-        // Spawns every planned room and caps its unconnected doors.
+        // Spawns every planned room, caps its unconnected doors, and hands it its enemies.
         private void SpawnLayout()
         {
             foreach (PlannedRoom planned in layout)
             {
                 Room room = Instantiate(planned.data.prefab, planned.corner, Quaternion.identity, transform);
-                room.name = planned.data.name;
+                room.name = planned.enemies != null ? $"{planned.data.name} ({planned.enemies.name})" : planned.data.name;
 
                 for (int door = 0; door < planned.doorConnected.Length; door++)
                 {
@@ -235,6 +266,11 @@ namespace Depths.World
                     {
                         CapDoor(room, door);
                     }
+                }
+
+                if (planned.enemies != null)
+                {
+                    room.SpawnEnemies(planned.enemies);
                 }
             }
         }
@@ -306,7 +342,8 @@ namespace Depths.World
             return ok;
         }
 
-        // Whether a RoomData can be used: it exists, has a prefab, and the prefab has no problems. Logs why not.
+        // Whether a RoomData can be used: it exists and has no problems (it has a prefab, the prefab is fine, the
+        // enemy combinations fit the spawn spots). Logs why not.
         private bool IsRoomUsable(RoomData room, string role)
         {
             if (room == null)
@@ -314,12 +351,7 @@ namespace Depths.World
                 Debug.LogError($"DiveDirector: the zone {zone.name} is missing {role}.", this);
                 return false;
             }
-            if (room.prefab == null)
-            {
-                Debug.LogError($"DiveDirector: the room {room.name} has no prefab.", room);
-                return false;
-            }
-            List<string> problems = room.prefab.FindProblems();
+            List<string> problems = room.FindProblems();
             if (problems.Count > 0)
             {
                 Debug.LogError($"DiveDirector: the room {room.name} is left out: {string.Join(" ", problems)}", room);
@@ -383,22 +415,34 @@ namespace Depths.World
         // Every option must have a Weight above 0.
         private RoomData PickByWeight(List<RoomData> options)
         {
-            float total = 0f;
+            List<float> weights = new List<float>();
             foreach (RoomData option in options)
             {
-                total += option.weight;
+                weights.Add(option.weight);
+            }
+            return options[PickIndexByWeight(weights)];
+        }
+
+        // Picks an index at random: an index with weight 2 is picked twice as often as one with weight 1.
+        // Every weight must be above 0. Used for rooms and for enemy combinations.
+        private int PickIndexByWeight(List<float> weights)
+        {
+            float total = 0f;
+            foreach (float weight in weights)
+            {
+                total += weight;
             }
 
             float roll = (float)random.NextDouble() * total;
-            foreach (RoomData option in options)
+            for (int i = 0; i < weights.Count; i++)
             {
-                roll -= option.weight;
+                roll -= weights[i];
                 if (roll < 0f)
                 {
-                    return option;
+                    return i;
                 }
             }
-            return options[options.Count - 1];
+            return weights.Count - 1;
         }
 
         // Puts the list in a random order (Fisher–Yates shuffle, using the plan's seeded random numbers).

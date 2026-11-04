@@ -7,6 +7,7 @@ namespace Depths.Player
     // Movement: WASD with a heavy underwater feel (speeds up gradually, drifts after you let go).
     // Horizontal (propeller) and vertical (ballast) are tuned separately, in the Inspector.
     // The keys come from GetSteering() (Submarine.cs): the player's WASD, or the auto steering.
+    // Auto path (SetAutoPath, the launch): instead of keys, the sub glides along the path (FollowAutoPath).
     // Dodge: Space adds a burst of speed in the held direction, on a cooldown.
     // While a claw shot is committed (aimed, or flying and not latched yet: IsClawShotCommitted in
     // Submarine.Weapons.cs), the sub only reaches aimingSpeedFactor of its top speed, and can't dodge.
@@ -102,6 +103,12 @@ namespace Depths.Player
         // Horizontal and vertical are handled separately, each with its own speed and feel.
         private void UpdateMovement()
         {
+            if (!playerControl && autoPath != null)
+            {
+                FollowAutoPath();
+                return;
+            }
+
             Vector2 moveInput = GetSteering();
             Vector2 velocity = body.linearVelocity;
 
@@ -139,6 +146,41 @@ namespace Depths.Player
             }
 
             return Mathf.MoveTowards(currentSpeed, targetSpeed, rate * Time.fixedDeltaTime);
+        }
+
+        // One physics step along the auto path (see SetAutoPath). The speed builds up no faster than the sub's
+        // acceleration, holds at autoPathSpeed, and drops in time to stop on the last point (like coasting to a stop).
+        // The velocity is set so the sub reaches its next spot on the path this step, so walls still stop it.
+        private void FollowAutoPath()
+        {
+            float accelerationRate = Mathf.Min(horizontalAcceleration, verticalAcceleration);
+            float decelerationRate = Mathf.Min(horizontalDeceleration, verticalDeceleration);
+            float distanceLeft = autoPathLength - autoPathTravelled;
+
+            float speed = autoPathSpeed;
+            speed = Mathf.Min(speed, body.linearVelocity.magnitude + accelerationRate * Time.fixedDeltaTime);
+            speed = Mathf.Min(speed, Mathf.Sqrt(2f * decelerationRate * distanceLeft));
+            speed = Mathf.Max(speed, MinAutoPathSpeed);   // or the last few centimeters would take forever
+
+            autoPathTravelled = Mathf.Min(autoPathTravelled + speed * Time.fixedDeltaTime, autoPathLength);
+            Vector2 nextSpot = GetAutoPathPoint(autoPathTravelled);
+            Vector2 velocity = (nextSpot - body.position) / Time.fixedDeltaTime;
+            body.linearVelocity = Vector2.ClampMagnitude(velocity, autoPathSpeed * 2f);   // no jump if a wall held it back
+        }
+
+        // The spot on the auto path this many units from its start.
+        private Vector2 GetAutoPathPoint(float distance)
+        {
+            for (int i = 1; i < autoPath.Length; i++)
+            {
+                float segmentLength = Vector2.Distance(autoPath[i - 1], autoPath[i]);
+                if (distance <= segmentLength && segmentLength > 0f)
+                {
+                    return Vector2.Lerp(autoPath[i - 1], autoPath[i], distance / segmentLength);
+                }
+                distance -= segmentLength;
+            }
+            return autoPath[autoPath.Length - 1];
         }
 
         // Runs in Update, because a key press can be missed in FixedUpdate. Only while the player

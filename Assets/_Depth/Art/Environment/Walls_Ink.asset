@@ -17,7 +17,7 @@ MonoBehaviour:
     m_End: 180
     m_Order: 0
     m_Sprites:
-    - {fileID: 21300000, guid: 83b1920706c0c9048b969ea4e0896d94, type: 3}
+    - {fileID: 21300000, guid: 40c9c37fd13a9bf41909ba47eec42652, type: 3}
   m_FillTexture: {fileID: 0}
   m_CornerSprites:
   - m_CornerType: 0

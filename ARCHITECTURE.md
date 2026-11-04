@@ -100,12 +100,14 @@ Scripts/
 │
 ├── World/                    THE LEVEL (rooms and zones: section 9)
 │   ├── DiveExit.cs           the level's entrance: a zone where coming back ends the dive (no physics; GameFlow asks it)
-│   ├── DiveDirector.cs       [scene object] builds the dive from a seed: picks rooms, connects them, caps unused doors
-│   │                         (planned: side branches, each room's enemies, keeping the camera in the sub's room)
-│   ├── Room.cs               one room prefab: size, doors (read from its children), its painted rock cells,
-│   │                         what's wrong with it
-│   │                         (planned: spawn points, spawning its enemies when the sub enters, locking its doors)
-│   ├── RoomData.cs           [data] one room's tuning: prefab, type, weight, max uses (planned: tier, depth window)
+│   ├── DiveDirector.cs       [scene object] builds the dive from a seed: picks rooms, connects them, caps unused doors,
+│   │                         picks each room's enemy combination
+│   │                         (planned: side branches, keeping the camera in the sub's room)
+│   ├── Room.cs               one room prefab: size, doors and enemy spawn spots (read from its children), its painted
+│   │                         rock cells, what's wrong with it; spawns the enemies it's given
+│   │                         (planned: spawning them when the sub enters, locking its doors)
+│   ├── RoomData.cs           [data] one room's tuning: prefab, type, weight, max uses, enemy combinations
+│   │                         (EnemyCombination lives here too) (planned: tier, depth window)
 │   ├── Pickup.cs             (planned) things the sub collects: oxygen, repair (salvage comes back on the claw)
 │   └── ZoneData.cs           [data] one zone: entrance, end room, room pool, path length, door cap
 │                             (planned: enemies, art kit, difficulty curve, pacing rules)
@@ -150,8 +152,9 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 | **Claw** | the claw's journey (flying, latched, reeling), whether it has latched (the sub polls `HasLatched()`), starting and ending the duel, how the rope looks, the kicks | the rules of the duel, slowing the sub |
 | **TugDuel** | how fast the creature moves on the rope, how hard the rope pulls the sub, the tug bar, which phase plays | tuning numbers, knowing what a phase does, deciding what happens when the duel ends (the Claw does), drawing |
 | **TugPhase / DrummerPhase** | how the creature moves while that phase plays, and when the phase ends | the rope, the bar |
-| **DiveDirector** | the dive's layout: which rooms, where, how they connect, capping unused doors; the seed. Planned: each room's enemies (from the zone's difficulty curve); which room the sub is in (camera bounds, telling a room the sub entered) | running a room's fight, knowing about phases or screens |
-| **Room** | its shape facts (size, doors; planned: spawn points), read from its children; what's wrong with it (`FindProblems`); the door width (`Room.DoorWidth`). Planned: its own fight (spawning the enemies it was given when the sub enters, locking its doors until they're beaten) | choosing its enemies or its neighbours |
+| **DiveDirector** | the dive's layout: which rooms, where, how they connect, capping unused doors; the seed; each room's enemies (one of its `RoomData`'s combinations, by weight). Planned: which room the sub is in (camera bounds, telling a room the sub entered) | running a room's fight, knowing about phases or screens |
+| **Room** | its shape facts (size, doors, enemy spawn spots), read from its children; what's wrong with it (`FindProblems`); the door width (`Room.DoorWidth`); spawning the enemies it was given (`SpawnEnemies`). Planned: its own fight (spawning them when the sub enters, locking its doors until they're beaten) | choosing its enemies or its neighbours |
+| **RoomData** | a room's tuning: which prefab, type, weight, max uses, which enemy combinations it can get; what's wrong with it (`FindProblems`, including its prefab's problems) | the room's shape (read from the prefab) |
 | **InputReader** | everything the Input System does | game rules |
 
 ### Direction of knowledge
@@ -165,7 +168,7 @@ Every class header repeats its line here as **Owns / Never does / To change…**
  (decide when)   │  GameFlow  (the phase, the pause; what happens when)  │◄──────────────┘
                  └──┬─────────────────────────────────────────────────┬──┘
                     │ controls: SetPlayerControl,                     │ asks: IsInsideAny(sub position)
-                    │   SetAutoSteering, StartRun                     ▼
+                    │   SetAutoSteering, SetAutoPath, StartRun        ▼
                     │ polls: IsDestroyed(),                         DiveExit (where the level's exit is)
                     │   RanOutOfOxygen()
  GAMEPLAY           ▼
@@ -216,9 +219,10 @@ Scene starts (Game scene: the base on the surface, the dive below it)
      │        camera on ShoreView / LoadoutView
      │  GO DIVING ───BaseScreen asks──► GameFlow.StartDive(): sub.StartRun() (full hull/air, picked weapons);
      │                                    the picked weapons are saved as the loadout
-  Launching   GameFlow "holds keys" (sub.SetAutoSteering) so the Sub drives right + down into the sea;
+  Launching   the Sub glides along GameFlow's launch path (sub.SetAutoPath): a curve down into the zone's
+     │        entrance, then straight down through it to a stop at the landing point;
      │        BaseScreen sees the phase, closes itself and switches its cameras off → blend to DiveCamera (zoom out)
-     │  launch time up ──► sub.SetPlayerControl(true)
+     │  sub landed (or launch took too long) ──► sub.SetPlayerControl(true)
   Diving      the player controls the Sub; Hud shows the RunState; (planned: the DiveDirector's rooms below, section 9)
      │        Escape ⇄ paused: the world freezes, the player loses control, PauseMenu shows; the phase stays Diving
      │          RESUME (or Escape) → back to the dive;  END DIVE → EndDiveEarly() → straight to Results (EndedEarly)
@@ -300,7 +304,7 @@ The UXML `name` and the constant at the top of the screen's script must match (`
 1. The GameFlow prefab (tick **Skip Base** if the scene has no base), the Sub, a DiveCamera, the HUD,
    the ResultScreen prefab (or the dive can end but nothing offers RETURN TO BASE), the PauseMenu prefab
    (or Escape freezes the game with no menu; Escape still resumes).
-2. A **DiveExit** where the sub dives in (optional in test scenes: without one, only losing the sub ends a dive).
+2. A **DiveExit** at the zone's entrance, where the DiveDirector is (optional in test scenes: without one, only losing the sub ends a dive).
 3. Add the scene to **File > Build Profiles > Scene List**: the return-to-base reload uses the build index.
 
 ### Base cameras
@@ -309,8 +313,8 @@ If you give the DiveCamera a priority, raise those two.
 
 ### Aim camera
 1. The Sub's `AimCamera` Priority must stay **above** the DiveCamera's, or aiming never zooms.
-2. The Brain's Custom Blends (`AimBlends`) find the cameras **by their GameObject names** (`DiveCamera`, `AimCamera`).
-   Renaming either one silently falls back to the 2 s Default Blend.
+2. The Brain's Custom Blends (`AimBlends`) find the cameras **by their GameObject names** (`DiveCamera`, `AimCamera`,
+   `LoadoutView`). Renaming any of them silently falls back to the 2 s Default Blend.
 
 ### Change what's saved (the Profile)
 1. A field in `Profile.SaveData` (that is exactly what goes into the save file) and a way to read or change it
@@ -357,6 +361,15 @@ If you give the DiveCamera a priority, raise those two.
 5. **Looks:** the Looks numbers in the `TugProfile`. They only move the art, never the fight. Keep them at 0 for a
    creature made of several moving parts, like the worm: one shake doesn't fit parts that each rotate.
 
+### Change a room's spawn spots
+A room's enemy combinations refer to its spawn spots **by number**: entry 0 of every combination spawns at spot 0.
+The combinations live in the `RoomData` assets, the spots in the prefab, so changing the spots touches both.
+1. The room prefab → **Spawn Spots** list (marked `CHANGE CHECKLIST` in `Room.cs`). Adding a spot at the end is the
+   safe change; removing or reordering spots moves every later entry to a different spot.
+2. **Every** `RoomData` that uses that prefab (an easy and a hard version may share one) → press **Fit every
+   combination to the spawn spots**, then fill in the new entries, or check the entries that moved. Until then the
+   RoomData's Inspector shows the problem and the `DiveDirector` leaves the room out of dives, with an error.
+
 ### Known coupling: the RunState's weapon arrays are the sub's own arrays
 After `Submarine.StartRun()`, `RunState.StunWeapons` and `RunState.ExtractionWeapons` are the same array objects as
 the sub's slots (not copies), so `Submarine.SetWeapon` also changes what the HUD shows. If you make `StartRun` copy
@@ -365,7 +378,7 @@ the arrays, `SetWeapon` must also write them into the RunState.
 ### Where single-place changes go (no checklist needed)
 | To change… | Go to |
 |---|---|
-| launch direction / duration, pause before the results, fade time | GameFlow Inspector |
+| launch entrance / landing point / bend / speed, pause before the results, fade time | GameFlow Inspector |
 | what happens when a phase begins | `GameFlow`, "Phase changes" section |
 | when an existing way of ending a dive counts (e.g. the exit rule) | `GameFlow.UpdateDiving()` |
 | a new way for a dive to end | checklist "Add a way for a dive to end" above |
@@ -381,6 +394,8 @@ the arrays, `SetWeapon` must also write them into the RunState.
 | the save file's name, where it is, how it's read | `Profile` |
 | the pause menu's buttons and text | `PauseMenu` + `Pause.uxml` |
 | how the popups look (both at once) | `Popup.uss` |
+| which enemies a room can get, and how often | that room's `RoomData` → **Enemy Combinations** |
+| how a room's enemy combination is picked | `DiveDirector.PickEnemies()` |
 
 ## 6. Size and organization of large classes
 
@@ -472,7 +487,7 @@ back toward the target.
   target and no Position/Rotation Control, so it simply rides along as the sub's child. It has a smaller Lens and a
   Priority above the DiveCamera, and the sub only switches it on while aiming, shifted `aimCameraLead` toward the aim.
   Cinemachine blends in and out; the blend times are in the Brain's **Custom Blends** asset (`AimBlends`), not the
-  Default Blend (2 s, kept for the launch). The sub never touches the DiveCamera.
+  Default Blend (2 s, kept for switching views at the base). The sub never touches the DiveCamera.
 
 ### Weapons stun, they never kill (team decision)
 - Enemies have a **stun meter**. Each hit fills it by `WeaponData.stun`; when full, the enemy is
@@ -587,8 +602,13 @@ back toward the target.
 - Camera: three `CinemachineCamera`s. `ShoreView` and `LoadoutView` stand still (no target) and are
   children of the `BaseScreen` object; `DiveCamera` follows the Sub. Switching view = raising one camera's
   **Priority**; the `CinemachineBrain` blends position and zoom (Default Blend: Ease In Out). No camera script.
-- Launch: the sub "holds keys" (a fake move input, right + down, for about 2 s) that run through its
-  normal movement code, so its speed carries straight over when the player takes control.
+  The launch's blend (LoadoutView → DiveCamera, 5 s, about as long as the launch) is in the Custom Blends
+  asset (`AimBlends`), so the camera eases onto the sub while it glides down instead of snapping to it.
+- Launch: GameFlow builds a path and the sub glides along it (`SetAutoPath`), speeding up and slowing down
+  no faster than its own acceleration allows. The path is a curve (a Bezier curve, `Launch Bend` sets how round)
+  from the sub's spot at the base to the zone's entrance (`Launch Entrance`, where the DiveDirector is), arriving
+  straight down so the sub passes the door without touching its walls, then straight down to `Launch Landing`.
+  The player takes over once the sub has stopped there. Selecting GameFlow draws the path in the Scene view.
 - Returning to the base (the results popup's button) fades out and reloads the scene. That resets everything
   and starts at the shore view.
 - Chosen over two scenes (Base + Dive): hiding a scene load seamlessly needs the sub and camera matched
@@ -638,9 +658,10 @@ back toward the target.
   (`RunState.DeepestDepth`, written by the sub like the other numbers).
 - **Salvage is kept however the dive ended** (team decision, for now; may become a loss on death later).
   It is banked in the `Profile` when the results open (see the Profile decision below).
-- **The exit (team design):** the level will get an entrance; returning to it ends the dive. For now a
-  `DiveExit` sits at the water surface where the sub dives in. Because the sub may still be inside it when
-  the dive begins, an exit only counts once the sub has been outside every exit.
+- **The exit (team design):** returning to the zone's entrance ends the dive, so a `DiveExit` sits at the
+  entrance (where the DiveDirector is). Exits are only checked while the player has the sub, so the launch drives
+  through it without ending the dive. Because the sub may still be inside it when the dive begins, an exit only
+  counts once the sub has been outside every exit.
 - `DiveExit` is a box (`Size`, drawn as a gizmo), not a trigger collider: a trigger would also be touched by
   projectiles and the claw (their `OnTriggerEnter2D`) and would send trigger messages to the sub. A box that
   GameFlow asks about has no side effects.
@@ -751,17 +772,17 @@ Same split as enemies (`EnemyData` holds the numbers, the prefab holds the shape
   - difficulty tier (1–5): how hard the room's *shape* is (tight spaces, hazards), separate from its enemies
   - depth window: the earliest and latest point of a dive where it may appear (progress 0 → 1)
   - weight: how often it's picked; max uses per dive
-  - optional fixed encounter: a hand-picked enemy list for set pieces
+  - enemy combinations: the groups of enemies the room can get, each with a weight (see "A room's enemies" below)
   - the room prefab
 - **The prefab (placed, never typed):** a `Room` component on the root; its bounds; child markers for doors,
-  enemy spawn points (tagged by what fits there, e.g. small / large) and pickup points. `Room` works out each
-  door's side and position from where its marker sits. These facts are never copied into `RoomData`, so they
-  can't drift apart.
+  enemy spawn spots and (planned) pickup points. `Room` works out each door's side and position from where its
+  marker sits. These facts are never copied into `RoomData`, so they can't drift apart.
 - **The asset points to the prefab** (like `WeaponData` → its projectile prefab). The `DiveDirector` picks a
   `RoomData`, reads the doors and bounds from its prefab **without spawning it**, plans the whole dive, then
-  spawns the rooms and hands each its data and enemies (an owner given at spawn time).
-- **Variants for free:** two `RoomData` assets may point to the same prefab, e.g. `CaveArena_Easy` (tier 1, early)
-  and `CaveArena_Hard` (tier 4, late, fixed encounter).
+  spawns the rooms and hands each its enemies (an owner given at spawn time).
+- **Variants for free:** two `RoomData` assets may point to the same prefab, e.g. `CaveArena_Easy` (tier 1, early,
+  one worm) and `CaveArena_Hard` (tier 4, late, a full set of enemies). This is why the enemy combinations live in
+  `RoomData` and not in the prefab: the same room shape can get different enemies.
 - **Editor checks** on every room catch mistakes while building it, not mid-dive: doors on the boundary and the
   right width, whole-unit sizes, open space just inside each door, every `RoomData` has a prefab.
 - **How the prefab describes itself (built):**
@@ -778,9 +799,34 @@ Same split as enemies (`EnemyData` holds the numbers, the prefab holds the shape
 - **Greybox test rooms:** until the SpriteShape art exists, rooms are tested with greybox walls: grey boxes on the
   `Walls` layer along each edge, 2 units thick, with gaps at the doors (Room Inspector → "Build greybox walls").
   Menu **Depths > Rooms > Create Test Rooms** makes a set of them in `_Depth/Prefabs/Rooms/Test/`.
-- *Proposed:* **enemies come from a budget.** The `DiveDirector` turns the zone's difficulty curve into an enemy
-  budget for each room and fills its spawn points. One room then serves an easy early fight and a hard late one.
-  The fixed encounter is the exception.
+
+### A room's enemies: spawn spots + weighted combinations (decision)
+Enemies are **placed by hand**, room by room: designers decide exactly which enemies can meet the player where.
+Variety comes from each room having several combinations, not from the game filling rooms on its own.
+- **Spawn spots (the prefab):** an empty child per spot, placed in open water and dragged into the room's
+  **Spawn Spots** list, exactly like doors. The Scene view draws them in magenta with their number ("Spot 0", …).
+  `Room.FindProblems` reports a spot that is empty, outside the room, in the locked edge (so never in a doorway)
+  or inside rock.
+- **Enemy combinations (the `RoomData`):** a list of `EnemyCombination`s, each with a name (only for reading the
+  list), a **weight** (2 = twice as often as 1; 0 = never) and **one entry per spawn spot**: entry 0 spawns at
+  spot 0, and so on. An empty entry means no enemy at that spot, so a combination can use only some of the spots.
+  Entries are `Enemy` prefabs (a prefab points to its `EnemyData`, not the other way round). No combinations = no
+  enemies (rest rooms, corridors).
+- **Checks:** `RoomData.FindProblems` reports a combination whose number of entries isn't the prefab's number of
+  spots, and a list where every weight is 0. The RoomData Inspector lists the prefab's spots by number and has a
+  **Fit every combination to the spawn spots** button. Changing spots touches both assets: see the change
+  checklist "Change a room's spawn spots" (section 5).
+- **Picking (the `DiveDirector`):** after a layout plan works, it picks one combination per room by weight, with
+  the plan's seeded random numbers. So a seed replays the same enemies, and picking after the plan means editing
+  combinations never changes which layout a seed builds. The spawned room's name in the Hierarchy says which
+  combination it got (e.g. `CaveArena (two worms)`).
+- **Spawning (the `Room`):** `Room.SpawnEnemies` puts each entry at its spot, as children of the room. For now
+  this happens when the level is built; enemies stay idle until the sub comes within their detection range.
+  Planned: spawning when the sub enters the room.
+- **Why not a budget** (the earlier proposal: the zone's difficulty curve gives each room an enemy budget and the
+  game fills its spots): hand-made combinations are easier to test and tune, and a set piece is just a room with
+  one combination. Difficulty across a dive comes from which `RoomData` versions are picked (tier, depth window),
+  not from the number of enemies.
 
 ### What a room looks like
 - *Proposed (to confirm with a test room):* **walls are SpriteShape** (Unity's spline terrain). The art is
@@ -877,8 +923,10 @@ rest room), then cap every leftover door.
   so each dive gets a new level. The Console logs the seed; typing it into **Seed** replays that layout.
 - **Plan first, spawn after.** The plan works only with the prefabs' shapes (`GetSize`, `GetDoorOffset`), so a
   failed attempt costs nothing. Only a finished plan is spawned (rooms as children of the `DiveDirector`).
+- Between planning and spawning, it picks each room's enemy combination (see "A room's enemies" above); after
+  spawning a room, it hands the combination to `Room.SpawnEnemies`.
 - The plan uses its own `System.Random` made from the seed, not `UnityEngine.Random`, so nothing else in the game
-  can change a layout.
+  can change a layout or its enemies.
 - The entrance's top door goes where the `DiveDirector` object is (drawn as a yellow line in the Scene view).
 - **Door caps** come from `ZoneData.doorCapPrefab`, drawn for a bottom door (pivot at the opening's center, wall
   above it) and turned for the other edges. One cap prefab per zone, part of the zone's art kit.
@@ -888,8 +936,9 @@ rest room), then cap every leftover door.
 
 **The learning curve (tuned in `ZoneData`, in the Inspector):**
 - **Path length:** minimum and maximum rooms on the main path.
-- **Difficulty curve:** an `AnimationCurve` from progress (0 → 1) to an enemy budget. The main knob: designers
-  drag the curve.
+- **Difficulty curve:** an `AnimationCurve` from progress (0 → 1) to how hard the rooms should be. The main knob:
+  designers drag the curve. It steers which `RoomData` versions are picked (see "Room fit"); the enemies in each
+  room come from its hand-made combinations.
 - **Pacing rules:** at most N fights in a row, a rest room at least every M rooms, never two high-tier rooms
   back to back.
 - **Room fit:** a room is only picked where the dive's progress is inside its depth window and its tier is close
@@ -903,7 +952,6 @@ rest room), then cap every leftover door.
 
 ### Open questions
 - Other room sizes besides 2×2 (the table above): yes, or 2×2 only?
-- Enemies from a budget (proposed) or placed by hand in every room?
 - Will the artist paint in greyscale for the gradient map? Must be decided before they start drawing.
 - Does every fight lock the doors until it's beaten, or only some rooms? Affects pacing and whether players
   can sneak past enemies.

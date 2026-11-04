@@ -72,7 +72,10 @@ MonoBehaviour:
   input: {fileID: 11400000, guid: 31c75e838d75b23488979d49be19089b, type: 2}
   run: {fileID: 11400000, guid: 9a04ae5b28ac27042ba5739469c45ffd, type: 2}
   profile: {fileID: 11400000, guid: a0a34f61c9b624b419e5603676a51fcb, type: 2}
-  launchSteering: {x: 1, y: -1}
-  launchSeconds: 2
+  launchEntrance: {x: 30, y: -10}
+  launchLanding: {x: 30, y: -17}
+  launchBend: 0.6
+  launchSpeed: 5
+  launchMaxSeconds: 10
   endDelay: 1
   fadeSeconds: 1
