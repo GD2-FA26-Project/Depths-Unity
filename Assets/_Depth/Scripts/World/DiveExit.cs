@@ -5,8 +5,8 @@ namespace Depths.World
 {
     /// <summary>
     /// A DIVE EXIT: the level's entrance. When the sub comes back to it, the dive ends and the player
-    /// goes back to the base. For now, place one at the water surface where the sub dives in
-    /// (later, the level's entrance room will have one).
+    /// goes back to the base. Place one at the zone's entrance (where the DiveDirector is). The sub drives
+    /// through it during the launch without ending the dive: exits only count once the player has the sub.
     ///
     /// Owns: where the exit is: a box of Size, centered on this object (rotation and scale are ignored).
     ///       The box is drawn in the Scene view in green.

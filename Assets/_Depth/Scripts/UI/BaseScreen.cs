@@ -12,10 +12,12 @@ namespace Depths.UI
     /// <summary>
     /// THE BASE SCREEN: the menus at the surface and the base's two camera views.
     ///   - Shore view:   the banked salvage, UPGRADES and CREATURE LOG (M6, disabled for now) and GO DIVING.
-    ///   - Loadout view: the camera glides to the sub. Pick a weapon per slot; the sub shows it on its
-    ///                   turret right away. START DIVING asks GameFlow to start the dive; BACK returns.
+    ///   - Loadout view: the camera glides to the sub. Two blocks show the weapons of both slots (stun and
+    ///                   extraction), each weapon as its picture and name. Clicking one opens the weapon picker,
+    ///                   which lists only the weapons that fit that slot; the sub shows a pick on its turret
+    ///                   right away. GO DIVING (start-diving-button) asks GameFlow to start the dive; BACK returns.
     ///
-    /// Owns: the base menus, the ShoreView / LoadoutView cameras, and the weapon picks (put on the sub).
+    /// Owns: the base menus, the weapon picker, the ShoreView / LoadoutView cameras, and the weapon picks (put on the sub).
     ///       When the base opens, it puts the saved loadout back on the sub (the weapons of the last dive).
     /// Never does: decide phases or control the sub (that is GameFlow). It only ASKS GameFlow.StartDive().
     ///       It only reads the Profile (GameFlow loads and saves it, and saves the loadout when the dive starts).
@@ -26,6 +28,7 @@ namespace Depths.UI
     /// to the base reloads the scene.
     ///
     /// The layout is in _Depth/UI/Base.uxml and its looks in Base.uss (same pattern as the Hud).
+    /// The weapon pictures are the weapons' Turret Sprites (see WeaponData).
     ///
     /// Setup: a GameObject "BaseScreen" with a UIDocument (Source Asset = Base.uxml, Panel Settings assigned)
     /// and this component. Put the ShoreView and LoadoutView cameras under it as children and assign them,
@@ -43,7 +46,7 @@ namespace Depths.UI
         [SerializeField] private CinemachineCamera loadoutView;
 
         [Header("Loadout")]
-        [Tooltip("The weapons the player can pick, in the order the dropdowns list them. " +
+        [Tooltip("The weapons the player can pick, in the order the weapon picker shows them. " +
                  "Also the list the saved loadout is looked up in: a saved weapon that isn't here is forgotten.")]
         [SerializeField] private WeaponData[] weaponChoices;
 
@@ -61,8 +64,20 @@ namespace Depths.UI
         private const string GoDivingButtonName = "go-diving-button";
         private const string StartDivingButtonName = "start-diving-button";
         private const string BackButtonName = "back-button";
-        private const string SlotDropdownName = "slot-";              // + slot number + suffix
-        private const string SlotDropdownSuffix = "-dropdown";        // "slot-0-dropdown"; one per Submarine.SlotCount
+        private const string StunSlotName = "stun-";               // + index + suffix: "stun-0-slot"
+        private const string ExtractionSlotName = "extraction-";   // + index + suffix: "extraction-0-slot"
+        private const string SlotSuffix = "-slot";                 // one of each per Submarine.WeaponsPerSlot
+        private const string PickerName = "weapon-picker";
+        private const string PickerTitleName = "picker-title";
+        private const string PickerChoicesName = "picker-choices";
+        private const string PickerCloseButtonName = "picker-close-button";
+
+        // Class names in Base.uss, for the parts this script makes or finds by class instead of by name.
+        private const string WeaponPictureClass = "weapon-picture";
+        private const string WeaponNameClass = "weapon-name";
+        private const string PickerChoiceClass = "picker-choice";
+        private const string PickerChoiceEquippedClass = "picker-choice--equipped";
+        private const string PickerEquippedLabelClass = "picker-equipped-label";
 
         // Camera priorities: the higher one is shown. CHANGE CHECKLIST: both must stay ABOVE the DiveCamera's
         // Priority (unchecked = 0), so a base camera is in charge until the base closes and switches them off.
@@ -73,8 +88,21 @@ namespace Depths.UI
         private VisualElement screen;
         private VisualElement menuPanel;
         private VisualElement loadoutPanel;
-        private DropdownField[] slotDropdowns = new DropdownField[Submarine.SlotCount];
-        private int[] chosenIndex = new int[Submarine.SlotCount];   // which weaponChoices entry each slot has; -1 = none
+
+        private VisualElement picker;
+        private Label pickerTitle;
+        private VisualElement pickerChoices;
+        private WeaponSlot pickerSlot;   // the slot the open picker fills; null while the picker is closed
+
+        // One slot button of the loadout: which place on the sub it shows, and the parts that show it.
+        private class WeaponSlot
+        {
+            public WeaponKind kind;
+            public int index;                // which weapon in the slot: 0 to WeaponsPerSlot - 1
+            public Button button;
+            public VisualElement picture;
+            public Label nameLabel;
+        }
 
         // ---------------------------------------------------------------- Unity events
 
@@ -95,25 +123,30 @@ namespace Depths.UI
             screen = root.Q<VisualElement>(ScreenName);
             menuPanel = root.Q<VisualElement>(MenuPanelName);
             loadoutPanel = root.Q<VisualElement>(LoadoutPanelName);
+            picker = root.Q<VisualElement>(PickerName);
+            pickerTitle = root.Q<Label>(PickerTitleName);
+            pickerChoices = root.Q<VisualElement>(PickerChoicesName);
 
             // Read once: the bank only changes at the end of a dive, and every return to the base reloads the scene.
-            root.Q<Label>(BankedSalvageLabelName).text = "SALVAGE: " + profile.BankedSalvage;
+            root.Q<Label>(BankedSalvageLabelName).text = profile.BankedSalvage.ToString();
 
-            // Buttons can't be polled like the dropdowns, so each one gets the method to run when it is
-            // clicked. "+=" adds our method to the button's "clicked" list; the button calls it on a click.
+            // Each button gets the method to run when it is clicked. "+=" adds our method to the button's
+            // "clicked" list; the button calls it on a click.
             root.Q<Button>(GoDivingButtonName).clicked += OpenLoadout;
             root.Q<Button>(BackButtonName).clicked += OpenMenu;
             root.Q<Button>(StartDivingButtonName).clicked += StartDiving;
+            root.Q<Button>(PickerCloseButtonName).clicked += ClosePicker;
 
             // Upgrades and the creature log come in M6.
             root.Q<Button>(UpgradesButtonName).SetEnabled(false);
             root.Q<Button>(CreatureLogButtonName).SetEnabled(false);
 
-            // The saved weapons go on the sub BEFORE the dropdowns are filled: the dropdowns start on
-            // whatever the sub has, so they then show the saved picks.
+            // The saved weapons go on the sub BEFORE the slots are found: each slot shows whatever the sub has,
+            // so they then show the saved picks.
             CheckWeaponIds();
             PutSavedLoadoutOnSub();
-            FillWeaponDropdowns(root);
+            FindWeaponSlots(root);
+            ClosePicker();
             OpenMenu();
         }
 
@@ -123,10 +156,7 @@ namespace Depths.UI
             if (GameFlow.Current.GetPhase() != GamePhase.AtBase)
             {
                 Close();
-                return;
             }
-
-            PutChosenWeaponsOnSub();
         }
 
         // ---------------------------------------------------------------- Views
@@ -140,7 +170,7 @@ namespace Depths.UI
             loadoutView.Priority = HiddenPriority;
         }
 
-        // The camera glides to the sub, and the weapon picks are shown.
+        // The camera glides to the sub, and the weapon slots are shown.
         private void OpenLoadout()
         {
             menuPanel.style.display = DisplayStyle.None;
@@ -149,7 +179,7 @@ namespace Depths.UI
             loadoutView.Priority = ShownPriority;
         }
 
-        // START DIVING: only a request. GameFlow starts the dive and changes the phase,
+        // GO DIVING on the loadout view: only a request. GameFlow starts the dive and changes the phase,
         // and Update then sees the new phase and closes the base.
         private void StartDiving()
         {
@@ -167,21 +197,36 @@ namespace Depths.UI
             enabled = false;   // Closed for good in this scene: stop Update.
         }
 
-        // ---------------------------------------------------------------- Weapon picks
+        // ---------------------------------------------------------------- Saved loadout
 
         // Puts the weapons of the last dive back on the sub. The Profile only has their ids (a save file can't
-        // hold an asset), so each id is looked up in weaponChoices. A slot with nothing saved (a new player),
-        // or with an id that isn't in weaponChoices, keeps the weapon set on the Sub prefab.
+        // hold an asset), so each id is looked up in weaponChoices. Each saved weapon goes into the next place of
+        // the slot that fits its kind, so the order of the save only matters within a slot (and a save from before
+        // the two slots still works). A place with nothing saved (a new player), or with an id that isn't in
+        // weaponChoices, keeps the weapon set on the Sub prefab.
         private void PutSavedLoadoutOnSub()
         {
-            // Last slot first: SetWeapon also selects the slot it changes, so going backwards
-            // leaves the first slot selected, as before (the turret shows the first slot's weapon).
-            for (int i = Submarine.SlotCount - 1; i >= 0; i--)
+            int nextStun = 0;
+            int nextExtraction = 0;
+            int savedCount = 2 * Submarine.WeaponsPerSlot;   // every weapon of both slots
+
+            for (int i = 0; i < savedCount; i++)
             {
                 WeaponData saved = FindWeaponChoice(profile.GetLoadoutWeaponId(i));
-                if (saved != null)
+                if (saved == null)
                 {
-                    sub.SetWeapon(i, saved);
+                    continue;
+                }
+
+                if (saved.kind == WeaponKind.Stun)
+                {
+                    sub.SetWeapon(WeaponKind.Stun, nextStun, saved);
+                    nextStun++;
+                }
+                else
+                {
+                    sub.SetWeapon(WeaponKind.Extraction, nextExtraction, saved);
+                    nextExtraction++;
                 }
             }
         }
@@ -233,43 +278,120 @@ namespace Depths.UI
             }
         }
 
-        // Lists the weapon choices in every slot dropdown, each starting on the weapon the sub already has
-        // in that slot (the saved loadout, or else the one set on the Sub prefab).
-        private void FillWeaponDropdowns(VisualElement root)
+        // ---------------------------------------------------------------- Weapon slots
+
+        // Finds one slot button per weapon of both slots, and shows the weapon the sub has there.
+        private void FindWeaponSlots(VisualElement root)
         {
-            List<string> weaponNames = new List<string>();
-            foreach (WeaponData weapon in weaponChoices)
+            for (int i = 0; i < Submarine.WeaponsPerSlot; i++)
             {
-                weaponNames.Add(weapon.displayName);
-            }
-
-            for (int i = 0; i < Submarine.SlotCount; i++)
-            {
-                slotDropdowns[i] = root.Q<DropdownField>(SlotDropdownName + i + SlotDropdownSuffix);
-                slotDropdowns[i].choices = weaponNames;
-
-                // Where the sub's weapon is in weaponChoices (-1 if it isn't in the list: nothing is shown).
-                chosenIndex[i] = System.Array.IndexOf(weaponChoices, sub.GetWeapon(i));
-                if (chosenIndex[i] >= 0)
-                {
-                    slotDropdowns[i].index = chosenIndex[i];
-                }
+                AddWeaponSlot(root, WeaponKind.Stun, i, StunSlotName);
+                AddWeaponSlot(root, WeaponKind.Extraction, i, ExtractionSlotName);
             }
         }
 
-        // Polls the dropdowns (like the Hud polls the RunState): when the player picks a different weapon,
-        // it goes into the sub's slot, and the sub shows it on the turret at once.
-        private void PutChosenWeaponsOnSub()
+        private void AddWeaponSlot(VisualElement root, WeaponKind kind, int index, string slotName)
         {
-            for (int i = 0; i < Submarine.SlotCount; i++)
+            WeaponSlot slot = new WeaponSlot();
+            slot.kind = kind;
+            slot.index = index;
+            slot.button = root.Q<Button>(slotName + index + SlotSuffix);
+            slot.picture = slot.button.Q<VisualElement>(className: WeaponPictureClass);
+            slot.nameLabel = slot.button.Q<Label>(className: WeaponNameClass);
+
+            // "() => OpenPicker(slot)" is a tiny method made on the spot: a click on this button opens the
+            // picker for THIS slot (each slot button gets its own).
+            slot.button.clicked += () => OpenPicker(slot);
+
+            ShowWeapon(slot.picture, slot.nameLabel, sub.GetWeapon(kind, index));
+        }
+
+        // Puts a weapon's picture and name on a slot button or picker choice. A null weapon shows an empty place.
+        private void ShowWeapon(VisualElement picture, Label nameLabel, WeaponData weapon)
+        {
+            if (weapon == null)
             {
-                int index = slotDropdowns[i].index;
-                if (index >= 0 && index != chosenIndex[i])
+                picture.style.backgroundImage = StyleKeyword.Null;   // back to Base.uss (no picture)
+                nameLabel.text = "Empty";
+                return;
+            }
+
+            picture.style.backgroundImage = new StyleBackground(weapon.turretSprite);
+            nameLabel.text = weapon.displayName;
+        }
+
+        // ---------------------------------------------------------------- Weapon picker
+
+        // Opens the picker for one slot: one choice per weapon in weaponChoices that fits the slot,
+        // with the weapon the sub has there marked as equipped.
+        private void OpenPicker(WeaponSlot slot)
+        {
+            pickerSlot = slot;
+            WeaponData equipped = sub.GetWeapon(slot.kind, slot.index);
+
+            if (slot.kind == WeaponKind.Stun)
+            {
+                pickerTitle.text = "Choose a stun weapon";
+            }
+            else
+            {
+                pickerTitle.text = "Choose an extraction weapon";
+            }
+
+            pickerChoices.Clear();   // the choices of the last slot that was opened
+            foreach (WeaponData weapon in weaponChoices)
+            {
+                if (weapon != null && weapon.kind == slot.kind)
                 {
-                    chosenIndex[i] = index;
-                    sub.SetWeapon(i, weaponChoices[index]);
+                    pickerChoices.Add(MakePickerChoice(weapon, weapon == equipped));
                 }
             }
+
+            picker.style.display = DisplayStyle.Flex;
+        }
+
+        // One button of the picker: the weapon's picture and name (same classes as the slot buttons),
+        // plus "Equipped" if the sub already has it in the open slot.
+        private Button MakePickerChoice(WeaponData weapon, bool isEquipped)
+        {
+            Button choice = new Button();
+            choice.AddToClassList(PickerChoiceClass);
+
+            VisualElement picture = new VisualElement();
+            picture.AddToClassList(WeaponPictureClass);
+            choice.Add(picture);
+
+            Label nameLabel = new Label();
+            nameLabel.AddToClassList(WeaponNameClass);
+            choice.Add(nameLabel);
+
+            ShowWeapon(picture, nameLabel, weapon);
+
+            if (isEquipped)
+            {
+                choice.AddToClassList(PickerChoiceEquippedClass);
+                Label equippedLabel = new Label("Equipped");
+                equippedLabel.AddToClassList(PickerEquippedLabelClass);
+                choice.Add(equippedLabel);
+            }
+
+            choice.clicked += () => PickWeapon(weapon);
+            return choice;
+        }
+
+        // Puts the picked weapon into the open slot: the sub shows it on its turret at once, and the slot
+        // button shows its picture and name.
+        private void PickWeapon(WeaponData weapon)
+        {
+            sub.SetWeapon(pickerSlot.kind, pickerSlot.index, weapon);
+            ShowWeapon(pickerSlot.picture, pickerSlot.nameLabel, weapon);
+            ClosePicker();
+        }
+
+        private void ClosePicker()
+        {
+            picker.style.display = DisplayStyle.None;
+            pickerSlot = null;
         }
     }
 }

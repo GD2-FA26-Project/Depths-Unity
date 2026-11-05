@@ -15,7 +15,7 @@ namespace Depths.Core
     public class InputReader : ScriptableObject
     {
         // The actions defined in DepthsControls.inputactions: the Sub map (Move, Aim, PrimaryFire, SecondaryFire,
-        // slot keys) and the Menu map (Pause). Each map is switched on and off on its own.
+        // Dodge, slot keys, weapon keys) and the Menu map (Pause). Each map is switched on and off on its own.
         private DepthsControls controls;
 
         // Runs automatically when the asset is loaded: creates the controls (once).
@@ -29,7 +29,7 @@ namespace Depths.Core
         }
 
         /// <summary>
-        /// Turns on the sub controls (WASD, mouse aim, fire buttons).
+        /// Turns on the sub controls (WASD, mouse aim, fire buttons, dodge).
         /// Until this is called, every method below reports "nothing pressed".
         ///
         /// Must be called each time Play mode starts, e.g. from OnEnable of a script in the scene.
@@ -124,7 +124,7 @@ namespace Depths.Core
 
         /// <summary>
         /// Was the primary fire button (left mouse) pressed down this frame?
-        /// Fires the weapon in the selected slot.
+        /// Fires the selected weapon of the active slot.
         ///
         /// Call this from Update only. In FixedUpdate a click can be missed or counted twice,
         /// because FixedUpdate does not run exactly once per frame.
@@ -137,6 +137,30 @@ namespace Depths.Core
         public bool PrimaryFirePressedThisFrame()
         {
             return controls.Sub.PrimaryFire.WasPressedThisFrame();
+        }
+
+        /// <summary>
+        /// Is the primary fire button (left mouse) held down right now? Used to aim the claw: hold to aim.
+        ///
+        /// Safe to call from Update or FixedUpdate.
+        /// Example:  if (input.PrimaryFireHeld()) { /* keep aiming */ }
+        /// </summary>
+        /// <returns>True on every frame while the button is down, including the frame it went down.</returns>
+        public bool PrimaryFireHeld()
+        {
+            return controls.Sub.PrimaryFire.IsPressed();
+        }
+
+        /// <summary>
+        /// Was the primary fire button (left mouse) let go this frame? Used to fire the aimed claw.
+        ///
+        /// Call this from Update only (see PrimaryFirePressedThisFrame for why).
+        /// Example:  if (input.PrimaryFireReleasedThisFrame()) { /* fire the claw */ }
+        /// </summary>
+        /// <returns>True only on the single frame the button came up.</returns>
+        public bool PrimaryFireReleasedThisFrame()
+        {
+            return controls.Sub.PrimaryFire.WasReleasedThisFrame();
         }
 
         /// <summary>
@@ -155,13 +179,29 @@ namespace Depths.Core
         }
 
         /// <summary>
-        /// Which weapon slot key (1 or 2) was pressed down this frame?
+        /// Was the dodge key (Space) pressed down this frame?
         ///
         /// Call this from Update only (see PrimaryFirePressedThisFrame for why).
-        /// Example:  int slot = input.GetSlotPressedThisFrame();  if (slot != -1) SelectSlot(slot);
+        /// Example:  if (input.DodgePressedThisFrame()) { /* burst of speed */ }
         /// </summary>
         /// <returns>
-        /// 0 if key 1 was pressed, 1 if key 2 was pressed (slot numbers start at 0, like array indexes).
+        /// True only on the single frame the key went down.
+        /// Holding the key does NOT keep returning true; the player must press again.
+        /// </returns>
+        public bool DodgePressedThisFrame()
+        {
+            return controls.Sub.Dodge.WasPressedThisFrame();
+        }
+
+        /// <summary>
+        /// Which slot key (1 or 2) was pressed down this frame? Key 1 makes the stun slot active, key 2 the
+        /// extraction slot.
+        ///
+        /// Call this from Update only (see PrimaryFirePressedThisFrame for why).
+        /// Example:  int slot = input.GetSlotPressedThisFrame();  if (slot == 1) { /* extraction slot */ }
+        /// </summary>
+        /// <returns>
+        /// 0 if key 1 was pressed, 1 if key 2 was pressed (numbers start at 0, like array indexes).
         /// -1 if no slot key was pressed this frame.
         /// </returns>
         public int GetSlotPressedThisFrame()
@@ -171,6 +211,30 @@ namespace Depths.Core
                 return 0;
             }
             if (controls.Sub.SelectSlot2.WasPressedThisFrame())
+            {
+                return 1;
+            }
+            return -1;
+        }
+
+        /// <summary>
+        /// Which weapon key (Q or E) was pressed down this frame? Q picks the active slot's first weapon,
+        /// E its second.
+        ///
+        /// Call this from Update only (see PrimaryFirePressedThisFrame for why).
+        /// Example:  int weapon = input.GetWeaponPressedThisFrame();  if (weapon != -1) SelectWeapon(weapon);
+        /// </summary>
+        /// <returns>
+        /// 0 if Q was pressed, 1 if E was pressed (numbers start at 0, like array indexes).
+        /// -1 if no weapon key was pressed this frame.
+        /// </returns>
+        public int GetWeaponPressedThisFrame()
+        {
+            if (controls.Sub.SelectWeapon1.WasPressedThisFrame())
+            {
+                return 0;
+            }
+            if (controls.Sub.SelectWeapon2.WasPressedThisFrame())
             {
                 return 1;
             }

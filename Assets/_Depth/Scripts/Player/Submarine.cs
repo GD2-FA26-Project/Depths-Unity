@@ -1,6 +1,7 @@
 using Depths.Combat;
 using Depths.Core;
 using Depths.Progression;
+using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -13,7 +14,8 @@ namespace Depths.Player
     ///       it dies lives only here), and writing the dive's numbers into the RunState.
     /// Never does: decide WHEN things happen in the game (base, launch, end of dive): that is GameFlow.
     ///       The sub doesn't know GameFlow exists. GameFlow controls it from outside with
-    ///       SetPlayerControl / SetAutoSteering / StartRun, and watches IsDestroyed() / RanOutOfOxygen().
+    ///       SetPlayerControl / SetAutoSteering / SetAutoPath / StartRun, and watches IsDestroyed() /
+    ///       RanOutOfOxygen() / HasFinishedAutoPath().
     ///
     /// ONE CLASS, SEVERAL FILES: "partial" lets a class be written in more than one file. The compiler joins
     /// the parts into the one Submarine class, so every file can use every field and method of the others,
@@ -21,11 +23,16 @@ namespace Depths.Player
     /// component by it, and the Sub prefab points to this file's .meta.)
     ///   - Submarine.cs           (this file) what the sub IS: every field (Inspector and private), the Unity
     ///                            events (what runs each frame) and Control: either the player steers it, or it
-    ///                            "holds keys" set from outside (the launch). It starts with NO player control.
+    ///                            "holds keys" or glides along a path set from outside (the launch). It starts
+    ///                            with NO player control.
     ///   - Submarine.Movement.cs  WASD with a heavy underwater feel (speeds up gradually, drifts after you
     ///                            let go). Horizontal (propeller) and vertical (ballast) are tuned separately.
-    ///   - Submarine.Weapons.cs   aiming (the turret points at the mouse), weapon slots (keys 1/2, the loadout)
-    ///                            and firing (a projectile, or the extraction claw: only one claw out at a time).
+    ///                            Also the dodge (Space): a burst of speed on a cooldown.
+    ///   - Submarine.Weapons.cs   aiming (the turret points at the mouse), the two weapon slots (keys 1/2 pick the
+    ///                            active slot, Q/E its weapon) and firing (left click: a projectile from the stun
+    ///                            slot; in the extraction slot, hold to aim the claw inside an arc and let go to
+    ///                            fire it, only one claw out at a time). Movement.cs reads IsClawShotCommitted()
+    ///                            to slow the sub and block the dodge while a claw shot is aimed or flying.
     ///   - Submarine.Health.cs    the hull (hits, invulnerability after a hit) and the oxygen (drains while
     ///                            the player has control): at 0 the sub is destroyed.
     ///   - Submarine.Visuals.cs   the hull faces where it moves and blinks after a hit; HUD-only values (depth).
@@ -37,19 +44,23 @@ namespace Depths.Player
     ///
     /// Setup on the Sub root object, together with a Rigidbody2D (Gravity Scale 0,
     /// Freeze Rotation Z) and a collider. Assign the InputReader and RunState assets, the Turret child,
-    /// the Weapon SpriteRenderer (under Turret), the weapon slots and the hull SpriteRenderer (on Visuals).
+    /// the Weapon SpriteRenderer (under Turret), the weapons of both slots, the Aim Arc Line (a LineRenderer on a
+    /// child of the Sub, not of the Turret, with Use World Space OFF), the Aim Camera (a CinemachineCamera child,
+    /// see its tooltip) and the hull SpriteRenderer (on Visuals).
     /// The scene also needs a GameFlow, or the sub never gets player control.
     /// </summary>
     [RequireComponent(typeof(Rigidbody2D))]
     public partial class Submarine : MonoBehaviour, IHittable
     {
         /// <summary>
-        /// How many weapon slots the sub has. The HUD and the base's loadout screen use it too.
-        /// CHANGE CHECKLIST (see ARCHITECTURE.md, "Change the number of weapon slots"): also change
-        /// the Weapon Slots size on the Sub prefab, the slot-N elements in Hud.uxml, the
-        /// slot-N-dropdown elements in Base.uxml, and the slot keys (DepthsControls + InputReader.GetSlotPressedThisFrame).
+        /// How many weapons each of the two slots (stun, extraction) holds. The HUD, the base's loadout screen
+        /// and the saved loadout use it too.
+        /// CHANGE CHECKLIST (see ARCHITECTURE.md, "Change the number of weapons per slot"): also change
+        /// the Stun Weapons and Extraction Weapons sizes on the Sub prefab, the stun-N / extraction-N elements
+        /// in Hud.uxml, the stun-N-slot / extraction-N-slot buttons in Base.uxml, and the weapon keys
+        /// (DepthsControls + InputReader.GetWeaponPressedThisFrame).
         /// </summary>
-        public const int SlotCount = 2;
+        public const int WeaponsPerSlot = 2;
 
         [SerializeField] private InputReader input;
 
@@ -80,6 +91,13 @@ namespace Depths.Player
         [Tooltip("How quickly up/down speed fades after letting go. Lower = longer drift.")]
         [SerializeField] private float verticalDeceleration = 3f;
 
+        [Header("Dodge (Space)")]
+        [Tooltip("Speed added at once by a dodge, in units per second. The sub's normal movement eases it away again.")]
+        [SerializeField] private float dodgeSpeed = 6f;
+
+        [Tooltip("Seconds before the sub can dodge again.")]
+        [SerializeField] private float dodgeCooldown = 1.2f;
+
         [Header("Aiming")]
         [Tooltip("The object that rotates. Place it at the mount point on the hull.")]
         [SerializeField] private Transform turret;
@@ -89,11 +107,39 @@ namespace Depths.Player
         [SerializeField] private float weaponArtAngle = -90f;
 
         [Header("Weapons")]
-        [Tooltip("The weapon in each slot. Key 1 selects the first slot, key 2 the second. Slots may be empty.")]
-        [SerializeField] private WeaponData[] weaponSlots = new WeaponData[SlotCount];
+        [Tooltip("The stun slot (key 1): weapons of Kind Stun. Q picks the first, E the second. Entries may be empty.")]
+        [SerializeField] private WeaponData[] stunWeapons = new WeaponData[WeaponsPerSlot];
 
-        [Tooltip("The SpriteRenderer on the turret that shows the selected weapon.")]
+        [Tooltip("The extraction slot (key 2): weapons of Kind Extraction. Q picks the first, E the second. Entries may be empty.")]
+        [SerializeField] private WeaponData[] extractionWeapons = new WeaponData[WeaponsPerSlot];
+
+        [Tooltip("The SpriteRenderer on the turret that shows the selected weapon of the active slot.")]
         [SerializeField] private SpriteRenderer weaponRenderer;
+
+        [Header("Claw shot (extraction slot)")]
+        [Tooltip("How long left click must be held before aiming starts, in seconds. A shorter click does nothing, " +
+                 "so a stray click never fires the claw.")]
+        [SerializeField] private float aimHoldTime = 0.5f;
+
+        [Tooltip("While a claw shot is aimed, and until the claw latches (or comes back empty), the sub's top speed " +
+                 "is multiplied by this, and it can't dodge. 1 = no slowdown.")]
+        [SerializeField] private float aimingSpeedFactor = 0.3f;
+
+        [Tooltip("How far from the turret the aiming arc is drawn, in units.")]
+        [SerializeField] private float aimArcRadius = 2.5f;
+
+        [Tooltip("Draws the aiming arc: the curved bracket the claw can be aimed inside. " +
+                 "A LineRenderer on a child of the Sub, with Use World Space OFF.")]
+        [SerializeField] private LineRenderer aimArcLine;
+
+        [Tooltip("The zoomed-in camera, switched on only while aiming: a CinemachineCamera child of the Sub (not of " +
+                 "the Turret) with no Tracking Target, no Position or Rotation Control, Z = -10, a smaller Lens " +
+                 "Orthographic Size than the DiveCamera, and Priority above it. Inactive in the prefab.")]
+        [SerializeField] private CinemachineCamera aimCamera;
+
+        [Tooltip("While aiming, the zoomed view is shifted this far toward where the claw is aimed, in units, " +
+                 "so the target stays in view. 0 = centered on the sub.")]
+        [SerializeField] private float aimCameraLead = 2f;
 
         [Header("Hull")]
         [Tooltip("Hull points when the dive starts. At 0 the sub is destroyed.")]
@@ -126,13 +172,36 @@ namespace Depths.Player
         private Rigidbody2D body;                    // all files
         private Camera mainCamera;                   // Weapons (aiming)
         private Vector2 aimDirection = Vector2.right; // Weapons
-        private float nextFireTime;                  // Weapons
+        private WeaponKind activeSlot;               // Weapons; the slot left click fires (keys 1/2)
+        private int selectedStunWeapon;              // Weapons; index into stunWeapons
+        private int selectedExtractionWeapon;        // Weapons; index into extractionWeapons
+        private float nextStunFireTime;              // Weapons; shared by both stun weapons
+        private float nextExtractionFireTime;        // Weapons
+        private float nextDodgeTime;                 // Movement; Visuals (the HUD's dodge bar)
+        private int dodgeCount;                      // Movement
+        private float accelerationBoost = 1f;        // Movement; used up by the next physics step
         private Claw activeClaw;                     // Weapons; the claw that is out right now, or null
+        private float aimHoldStartTime = -1f;        // Weapons; when left click went down in the extraction slot; -1 = not held
+        private bool isAiming;                       // Weapons; the claw is being aimed inside the arc
+        private Vector2 aimArcCenter;                // Weapons; the middle of the arc (the aim when aiming started)
+        private float aimArcHalfAngle;               // Weapons; how far the aim may turn from the middle, in degrees
         private float invulnerableUntil;             // Health; Visuals (the blink)
+        private Color normalHullColor;               // Visuals; the hull's color without a flash
+        private Color hullFlashColor;                // Visuals
+        private float hullFlashAmount;               // Visuals; 0 = no flash, 1 = a flash just started
         private bool isDestroyed;                    // Health; checked everywhere
         private bool ranOutOfOxygen;                 // Health; why it was destroyed: true = air, false = hull
         private bool playerControl;                  // this file; starts false: the sub only moves once SetPlayerControl(true) is called
         private Vector2 autoSteering;                // this file; the keys "held" while the player isn't in control
+        private Vector2[] autoPath;                  // this file; Movement; the points the sub glides along by itself, or null
+        private float autoPathSpeed;                 // Movement; the cruising speed along autoPath, in units per second
+        private float autoPathLength;                // this file; Movement; the whole length of autoPath, in units
+        private float autoPathTravelled;             // this file; Movement; how far along autoPath the sub is, in units
+
+        // The sub has finished its auto path once it is this close to the last point, in units.
+        private const float AutoPathEndDistance = 0.3f;
+        // The slowest the sub glides along its auto path (Movement), in units per second.
+        private const float MinAutoPathSpeed = 0.2f;
 
         // ---------------------------------------------------------------- Unity events
 
@@ -140,8 +209,11 @@ namespace Depths.Player
         {
             body = GetComponent<Rigidbody2D>();
             mainCamera = Camera.main;
+            normalHullColor = hullRenderer.color;
 
-            SelectSlot(0);   // Show the first weapon on the turret.
+            CheckWeaponSetup();                // Submarine.Weapons.cs
+            ResetWeaponSelection();            // Submarine.Weapons.cs; shows the first stun weapon on the turret
+            StopAiming();                      // Submarine.Weapons.cs; hides the aiming arc
         }
 
         // While the player's sub exists in the scene, it is the one enemies chase.
@@ -178,16 +250,18 @@ namespace Depths.Player
             {
                 return;
             }
-            // Only the player aims and fires (not at the base or during the launch).
+            // Only the player aims, fires and dodges (not at the base or during the launch).
             if (playerControl)
             {
                 UpdateAiming();                // Submarine.Weapons.cs
                 UpdateWeapons();               // Submarine.Weapons.cs; after aiming, so shots use this frame's aim
+                UpdateDodge();                 // Submarine.Movement.cs
             }
 
             UpdateOxygen();                    // Submarine.Health.cs
             UpdateRunDisplayValues();          // Submarine.Visuals.cs
             UpdateFacing();                    // Submarine.Visuals.cs
+            UpdateHullFlash();                 // Submarine.Visuals.cs
             UpdateDamageBlink();               // Submarine.Visuals.cs
         }
 
@@ -207,14 +281,14 @@ namespace Depths.Player
 
         /// <summary>
         /// Starts a new dive in the RunState: full hull and air, no salvage, this sub's weapons,
-        /// first slot selected. GameFlow calls it when the dive begins.
+        /// the stun slot active and the first weapon of each slot selected. GameFlow calls it when the dive begins.
         ///
         /// Example:  sub.StartRun();
         /// </summary>
         public void StartRun()
         {
-            run.StartRun(maxHull, maxOxygen, weaponSlots);
-            SelectSlot(0);
+            run.StartRun(maxHull, maxOxygen, stunWeapons, extractionWeapons);
+            ResetWeaponSelection();
         }
 
         /// <summary>
@@ -234,6 +308,7 @@ namespace Depths.Player
             }
 
             playerControl = on;
+            StopAiming();                      // Submarine.Weapons.cs; a held aim doesn't survive losing control
             if (on)
             {
                 input.EnableGameplayInput();
@@ -255,6 +330,48 @@ namespace Depths.Player
         public void SetAutoSteering(Vector2 keys)
         {
             autoSteering = keys;
+            autoPath = null;
+        }
+
+        /// <summary>
+        /// Makes the sub glide along a path by itself while the player isn't in control: through the points in
+        /// order, speeding up gently at the start and slowing down to stop right on the last point.
+        /// For a smooth curve, give many points close together. Walls still stop the sub.
+        /// Replaces SetAutoSteering until SetAutoSteering is called again. GameFlow uses it for the launch.
+        ///
+        /// Example:  sub.SetAutoPath(new Vector2[] { sub.GetPhysicsPosition(), new Vector2(20f, -22f) }, 5f);
+        /// </summary>
+        /// <param name="points">The path, in world units. The first point should be where the sub is now.
+        /// At least 2 points.</param>
+        /// <param name="speed">The cruising speed along the path, in units per second.</param>
+        public void SetAutoPath(Vector2[] points, float speed)
+        {
+            autoPath = points;
+            autoPathSpeed = speed;
+            autoPathTravelled = 0f;
+            autoPathLength = 0f;
+            for (int i = 1; i < points.Length; i++)
+            {
+                autoPathLength += Vector2.Distance(points[i - 1], points[i]);
+            }
+            autoSteering = Vector2.zero;       // no keys "held" while gliding (GetMoveInput reports none)
+        }
+
+        /// <summary>
+        /// Whether the sub has reached the end of the path given to SetAutoPath (it stops there).
+        ///
+        /// Example:  if (sub.HasFinishedAutoPath()) { /* the launch is over */ }
+        /// </summary>
+        /// <returns>true once it is at the last point; false while on the way, or if no path is set.</returns>
+        public bool HasFinishedAutoPath()
+        {
+            if (autoPath == null)
+            {
+                return false;
+            }
+            Vector2 lastPoint = autoPath[autoPath.Length - 1];
+            return autoPathTravelled >= autoPathLength
+                && Vector2.Distance(body.position, lastPoint) <= AutoPathEndDistance;
         }
 
         // Which keys are "held" this moment: the player's WASD, or the auto steering set from outside.

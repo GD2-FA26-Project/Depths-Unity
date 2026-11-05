@@ -47,6 +47,16 @@
                     "priority": 0
                 },
                 {
+                    "name": "Dodge",
+                    "type": "Button",
+                    "id": "4fbec61c-b383-4b6b-933a-c96d76a39ba7",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false,
+                    "priority": 0
+                },
+                {
                     "name": "SelectSlot1",
                     "type": "Button",
                     "id": "be876686-b974-46c0-8adf-db8e399f101a",
@@ -60,6 +70,26 @@
                     "name": "SelectSlot2",
                     "type": "Button",
                     "id": "f45390e3-aa44-4542-b379-f340fe29073d",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false,
+                    "priority": 0
+                },
+                {
+                    "name": "SelectWeapon1",
+                    "type": "Button",
+                    "id": "0f31d83d-817f-422f-b802-8b15756e6bf2",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false,
+                    "priority": 0
+                },
+                {
+                    "name": "SelectWeapon2",
+                    "type": "Button",
+                    "id": "865aebcf-3488-401a-8d84-9e2d4e3b3f2e",
                     "expectedControlType": "Button",
                     "processors": "",
                     "interactions": "",
@@ -158,6 +188,17 @@
                 },
                 {
                     "name": "",
+                    "id": "fa20eac2-e5aa-4602-beea-2b1c67bab277",
+                    "path": "<Keyboard>/space",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Dodge",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
                     "id": "c0c2cf87-2b49-4904-990c-f9522e4ad766",
                     "path": "<Keyboard>/1",
                     "interactions": "",
@@ -175,6 +216,28 @@
                     "processors": "",
                     "groups": "",
                     "action": "SelectSlot2",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "53de909b-1a04-4635-89b6-c6a181b798f7",
+                    "path": "<Keyboard>/q",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "SelectWeapon1",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "5b8ce4d1-dec7-4752-b83a-3f71edefa362",
+                    "path": "<Keyboard>/e",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "SelectWeapon2",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

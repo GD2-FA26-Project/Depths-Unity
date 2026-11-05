@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Depths.Enemies;
 using UnityEngine;
 
 namespace Depths.World
@@ -23,10 +24,13 @@ namespace Depths.World
     ///   - its doors: each door is an empty child placed at the CENTER of the opening, on one of the room's
     ///     edges. Room works out which edge (GetDoorSide) and where along it (GetDoorOffset).
     ///     Every door is DoorWidth wide, so any two doors fit together.
+    ///   - its enemy spawn spots: each spot is an empty child placed in open water. The order matters: the enemy
+    ///     combinations in the room's RoomData give one enemy per spot, entry 0 for spot 0 and so on.
     ///   - its rock cells: the room is a grid of 1 × 1 unit cells, each rock or water, painted in the Scene view.
     ///     The outer LockedBorder cells are locked (rock, except door openings). RoomWallBuilder turns the cells
     ///     into the SpriteShape walls.
     ///   - what's wrong with the room (FindProblems): shown in the Inspector and drawn red in the Scene view.
+    ///   - spawning the enemies it's given (SpawnEnemies), one per spawn spot, as its children.
     /// Never does: choose its neighbours or its enemies (the DiveDirector does), or build its own walls (the
     /// editor tools do, before the game runs).
     ///
@@ -35,11 +39,14 @@ namespace Depths.World
     ///   - the smallest allowed room:                MinSize below.
     ///   - how deep the locked edge is:              LockedBorder below. Rebuild the walls of every room.
     ///   - what counts as a broken room:             FindProblems().
+    ///   - what counts as a bad spawn spot:          FindSpawnSpotProblem().
+    ///   - which enemies spawn on the spots:         the room's RoomData (Enemy Combinations), not here.
     ///
     /// Setup: the root of a room prefab (position (0, 0), no rotation, scale 1). Set Size, add an empty child per
-    /// door at the center of its opening, and drag the door children into Doors. Then paint the rock in the Scene
-    /// view and press "Build cave walls" (or "Build greybox walls" for a quick test). The bounds are drawn in
-    /// cyan in the Scene view, doors in yellow, problems in red.
+    /// door at the center of its opening, and drag the door children into Doors. Add an empty child per enemy
+    /// spawn spot and drag them into Spawn Spots. Then paint the rock in the Scene view and press "Build cave
+    /// walls" (or "Build greybox walls" for a quick test). The bounds are drawn in cyan in the Scene view, doors
+    /// in yellow, spawn spots in magenta with their number, problems in red.
     /// </summary>
     public class Room : MonoBehaviour
     {
@@ -63,12 +70,21 @@ namespace Depths.World
         // How far a door may be from an edge, or from a whole unit, and still count as on it (floating-point slack).
         private const float Tolerance = 0.01f;
 
+        // How big a spawn spot's circle is in the Scene view, in units.
+        private const float SpawnSpotGizmoRadius = 1f;
+
         [Tooltip("Width and height of the room in whole units (meters). The standard room is 2 × 2 screens = 64 × 36. " +
                  "The room's bottom-left corner is this object's position.")]
         [SerializeField] private Vector2Int size = new Vector2Int(64, 36);
 
         [Tooltip("One empty child per door, placed at the CENTER of the opening, exactly on one of the room's edges.")]
         [SerializeField] private Transform[] doors = new Transform[0];
+
+        // CHANGE CHECKLIST (see ARCHITECTURE.md, "Change a room's spawn spots"): the enemy combinations in every
+        // RoomData using this prefab refer to these spots by number. After changing them, fit those combinations.
+        [Tooltip("One empty child per enemy spawn spot, placed in open water inside the room. The order matters: " +
+                 "every enemy combination in this room's RoomData has one entry per spot, entry 0 for spot 0 and so on.")]
+        [SerializeField] private Transform[] spawnSpots = new Transform[0];
 
         [Header("Cave walls (press \"Build cave walls\" again after changing these)")]
         [Tooltip("Changes the pattern of bumps on the cave walls. The same seed always gives the same walls.")]
@@ -114,6 +130,20 @@ namespace Depths.World
                 Vector3 halfOpening = along * (DoorWidth / 2f);
                 Gizmos.DrawLine(center - halfOpening, center + halfOpening);
                 Gizmos.DrawLine(center, center + (Vector3)OutwardDirection(side) * 2f); // points out of the room
+            }
+
+            // Spawn spots: a circle and the spot's number, which the RoomData's enemy combinations refer to.
+            for (int i = 0; i < spawnSpots.Length; i++)
+            {
+                if (spawnSpots[i] == null)
+                {
+                    continue;
+                }
+                Gizmos.color = (broken || FindSpawnSpotProblem(i) != null) ? Color.red : Color.magenta;
+                Gizmos.DrawWireSphere(spawnSpots[i].position, SpawnSpotGizmoRadius);
+#if UNITY_EDITOR
+                UnityEditor.Handles.Label(spawnSpots[i].position + Vector3.up * SpawnSpotGizmoRadius, "Spot " + i);
+#endif
             }
         }
 
@@ -181,6 +211,77 @@ namespace Depths.World
         public Vector2 GetDoorOffset(int door)
         {
             return (Vector2)(doors[door].position - transform.position);
+        }
+
+        /// <summary>
+        /// How many enemy spawn spots the room has (including broken ones: check FindProblems() first). Every
+        /// enemy combination in the room's RoomData must have exactly this many entries.
+        ///
+        /// Example:  for (int i = 0; i < room.GetSpawnSpotCount(); i++) { Vector2 at = room.GetSpawnSpotOffset(i); }
+        /// </summary>
+        /// <returns>The number of entries in the Spawn Spots list.</returns>
+        public int GetSpawnSpotCount()
+        {
+            return spawnSpots.Length;
+        }
+
+        /// <summary>
+        /// Where a spawn spot is, measured from the room's bottom-left corner. Works on a prefab too, so the
+        /// DiveDirector can read it without spawning the room.
+        ///
+        /// Example:  Vector2 worldPosition = roomCorner + roomData.prefab.GetSpawnSpotOffset(0);
+        /// </summary>
+        /// <param name="spot">The spot's index, 0 to GetSpawnSpotCount() - 1.</param>
+        /// <returns>The offset in units, e.g. (20, 12). For an empty entry, logs an error and returns (0, 0).</returns>
+        public Vector2 GetSpawnSpotOffset(int spot)
+        {
+            if (spawnSpots[spot] == null)
+            {
+                Debug.LogError($"Room {name}: spawn spot {spot} is empty.", this);
+                return Vector2.zero;
+            }
+            return (Vector2)(spawnSpots[spot].position - transform.position);
+        }
+
+        /// <summary>
+        /// The name of a spawn spot's child object, for showing in the Inspector (e.g. next to a combination's entries).
+        ///
+        /// Example:  EditorGUILayout.LabelField("Spot 0", room.GetSpawnSpotName(0));
+        /// </summary>
+        /// <param name="spot">The spot's index, 0 to GetSpawnSpotCount() - 1.</param>
+        /// <returns>The child's name, or "(empty)" for an empty entry.</returns>
+        public string GetSpawnSpotName(int spot)
+        {
+            return spawnSpots[spot] != null ? spawnSpots[spot].name : "(empty)";
+        }
+
+        /// <summary>
+        /// Spawns an enemy combination: entry 0 at spawn spot 0, entry 1 at spot 1, and so on; empty entries spawn
+        /// nothing. The enemies become children of the room. Call it on a spawned room, not on the prefab.
+        /// The DiveDirector calls this right after spawning the room.
+        ///
+        /// Example:  room.SpawnEnemies(roomData.enemyCombinations[0]);
+        /// </summary>
+        /// <param name="combination">The enemies to spawn. Must have one entry per spawn spot
+        /// (RoomData.FindProblems checks this); extra entries are ignored, with an error.</param>
+        public void SpawnEnemies(EnemyCombination combination)
+        {
+            if (combination.enemies.Length != spawnSpots.Length)
+            {
+                Debug.LogError($"Room {name}: enemy combination {combination.name} has {combination.enemies.Length} " +
+                               $"entries for {spawnSpots.Length} spawn spots.", this);
+            }
+
+            int count = Mathf.Min(combination.enemies.Length, spawnSpots.Length);
+            for (int i = 0; i < count; i++)
+            {
+                Enemy enemy = combination.enemies[i];
+                if (enemy == null || spawnSpots[i] == null)
+                {
+                    continue;
+                }
+                Instantiate(enemy, spawnSpots[i].position, Quaternion.identity, transform);
+            }
         }
 
         /// <summary>
@@ -391,10 +492,47 @@ namespace Depths.World
                     }
                 }
             }
+
+            for (int i = 0; i < spawnSpots.Length; i++)
+            {
+                string problem = FindSpawnSpotProblem(i);
+                if (problem != null)
+                {
+                    problems.Add(problem);
+                }
+            }
             return problems;
         }
 
         // ---------------------------------------------------------------- Helpers
+
+        // What's wrong with one spawn spot, in plain words, or null if it's fine. A spot must be inside the room,
+        // away from the locked edge (and so out of the door openings), and in water, not rock.
+        private string FindSpawnSpotProblem(int spot)
+        {
+            if (spawnSpots[spot] == null)
+            {
+                return $"Spawn spot {spot} is empty: drag a spawn spot child into it, or remove the entry.";
+            }
+
+            string label = $"Spawn spot {spot} ({spawnSpots[spot].name})";
+            Vector2 local = spawnSpots[spot].position - transform.position;
+            int x = Mathf.FloorToInt(local.x);
+            int y = Mathf.FloorToInt(local.y);
+            if (x < 0 || y < 0 || x >= size.x || y >= size.y)
+            {
+                return $"{label} is outside the room.";
+            }
+            if (IsLocked(x, y))
+            {
+                return $"{label} is in the locked edge of the room: move it further in.";
+            }
+            if (IsRock(x, y))
+            {
+                return $"{label} is inside rock: move it into open water.";
+            }
+            return null;
+        }
 
         // Finds which edge of the room a world point is on. Returns false (and Left) if it's on none of them.
         // A point on a corner counts as on the left/right edge; FindProblems then reports it as too close to a corner.

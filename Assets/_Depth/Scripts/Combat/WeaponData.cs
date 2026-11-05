@@ -2,11 +2,15 @@ using UnityEngine;
 
 namespace Depths.Combat
 {
-    /// <summary>What a weapon does when fired.</summary>
+    /// <summary>
+    /// What a weapon does when fired, and so which of the sub's two slots it goes in.
+    /// The sub has one slot of each kind, with Submarine.WeaponsPerSlot weapons in each.
+    /// </summary>
     public enum WeaponKind
     {
-        Projectile,  // fires a Projectile (torpedo, gun): stuns what it hits
-        Claw,        // launches the Claw on a line: latches onto a stunned enemy's core and extracts salvage
+        Stun,        // stun slot (key 1): fires a Projectile (torpedo, gun) that stuns what it hits
+        Extraction,  // extraction slot (key 2): launches the Claw on a line, which latches onto a
+                     // stunned enemy's core and extracts salvage
     }
 
     /// <summary>
@@ -14,8 +18,8 @@ namespace Depths.Combat
     /// Each weapon is one asset (e.g. Torpedo.asset, Harpoon.asset) in _Depth/Data/Weapons.
     ///
     /// Create one: right-click in the Project window > Create > Depths > Weapon, and give it its own Id.
-    /// Use it: drag the asset into one of the Submarine's weapon slots, and into the BaseScreen's Weapon Choices
-    /// so the player can pick it (see "Add a weapon" in ARCHITECTURE.md).
+    /// Use it: drag the asset into the Submarine's Stun Weapons or Extraction Weapons (whichever fits its Kind),
+    /// and into the BaseScreen's Weapon Choices so the player can pick it (see "Add a weapon" in ARCHITECTURE.md).
     /// </summary>
     [CreateAssetMenu(fileName = "NewWeapon", menuName = "Depths/Weapon")]
     public class WeaponData : ScriptableObject
@@ -34,13 +38,14 @@ namespace Depths.Combat
         public Sprite turretSprite;
 
         [Header("Firing")]
-        [Tooltip("Projectile: fires a projectile that stuns. Claw: launches the extraction claw.")]
-        public WeaponKind kind = WeaponKind.Projectile;
+        [Tooltip("Stun: fires a projectile that stuns (stun slot, key 1). " +
+                 "Extraction: launches the extraction claw (extraction slot, key 2).")]
+        public WeaponKind kind = WeaponKind.Stun;
 
-        [Tooltip("What this weapon fires when Kind = Projectile. A prefab with a Projectile component.")]
+        [Tooltip("What this weapon fires when Kind = Stun. A prefab with a Projectile component.")]
         public Projectile projectilePrefab;
 
-        [Tooltip("What this weapon launches when Kind = Claw. A prefab with a Claw component.")]
+        [Tooltip("What this weapon launches when Kind = Extraction. A prefab with a Claw component.")]
         public Claw clawPrefab;
 
         [Tooltip("Seconds between shots.")]
@@ -67,11 +72,30 @@ namespace Depths.Combat
         [Tooltip("How far the claw flies before it gives up and reels back, in units.")]
         public float clawRange = 9f;
 
-        [Tooltip("Seconds of pulling away needed to tear the core out.")]
-        public float extractTime = 1.5f;
+        [Tooltip("How wide the aiming arc is, in degrees. When aiming starts, the arc is centered on the mouse; " +
+                 "the claw can then only be aimed inside it.")]
+        public float aimArc = 45f;
 
-        [Tooltip("How hard the latched creature pulls the sub toward itself, in units per second, per second. " +
-                 "Keep it BELOW the sub's slowest acceleration (vertical, 6), or the player can never pull away.")]
-        public float tugStrength = 4f;
+        [Tooltip("The speed the player pulls the creature with while steering straight away from it, in units per " +
+                 "second. The creature's offset is added to it, so it must be stronger than that offset.")]
+        public float pullSpeed = 3f;
+
+        [Tooltip("While the player pulls away, the sub's acceleration is multiplied by this. " +
+                 "Higher = it recovers faster after being yanked. 1 = no boost.")]
+        public float recoveryBoost = 3f;
+
+        [Header("Rope (Claw only)")]
+        [Tooltip("The shortest the rope can be, in units. A claw that latches closer than this starts with a slack rope.")]
+        public float minRopeLength = 4f;
+
+        [Tooltip("How hard a stretched rope pulls the sub back. Per fraction of the rope's length, " +
+                 "so short and long ropes feel the same.")]
+        public float ropeStiffness = 200f;
+
+        [Tooltip("Extra pull while the sub is moving away faster than the creature. Calms the sub's bouncing on the rope.")]
+        public float ropeDamping = 10f;
+
+        [Tooltip("How far the rope can stretch, as a fraction of its length. 0.08 = 8% longer.")]
+        public float maxStretch = 0.08f;
     }
 }

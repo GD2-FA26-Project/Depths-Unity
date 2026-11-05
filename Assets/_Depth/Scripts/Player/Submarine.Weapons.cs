@@ -6,11 +6,25 @@ namespace Depths.Player
     // PART OF THE SUBMARINE CLASS (start reading in Submarine.cs: the overview and every field are there).
     //
     // Aiming:  the turret rotates to point at the mouse cursor.
-    // Weapons: keys 1/2 select a weapon slot, left click fires the selected weapon
-    //          (a projectile, or the extraction claw: only one claw out at a time).
+    // Weapons: two slots, stun and extraction, each holding WeaponsPerSlot weapons.
+    //          Which slot a weapon belongs in is its WeaponKind.
+    //            - keys 1/2 pick the active slot (1 = stun, 2 = extraction)
+    //            - Q/E pick the active slot's first/second weapon (each slot remembers its own pick)
+    //            - left click fires the active slot's selected weapon:
+    //                stun slot:       a click fires a projectile.
+    //                extraction slot: hold left click for aimHoldTime to start aiming. The camera zooms in and
+    //                                 an arc (a curved bracket) appears around the aim; the claw can only be
+    //                                 aimed inside it. Let go to fire. A shorter click does nothing.
+    //                                 Only one claw out at a time.
+    //          The turret shows the weapon left click would fire.
+    // Claw shot: from the start of aiming until the claw latches (or comes back empty), the shot is
+    //          "committed": Movement.cs then slows the sub and blocks the dodge (IsClawShotCommitted).
     // Both only run while the player controls the sub (see Update in Submarine.cs).
     public partial class Submarine
     {
+        // How many straight pieces the aiming arc is drawn with. More = smoother.
+        private const int AimArcSegments = 16;
+
         // ---------------------------------------------------------------- Public API
 
         /// <summary>
@@ -29,39 +43,48 @@ namespace Depths.Player
         }
 
         /// <summary>
-        /// The weapon in one of the sub's slots. The base's loadout screen uses it to show the current pick.
+        /// One weapon in one of the sub's two slots. The base's loadout screen uses it to show the current picks,
+        /// and GameFlow to save the loadout.
         ///
-        /// Example:  WeaponData first = sub.GetWeapon(0);
+        /// Example:  WeaponData claw = sub.GetWeapon(WeaponKind.Extraction, 0);
         /// </summary>
-        /// <param name="slot">0 = first slot (key 1), 1 = second slot (key 2).</param>
-        /// <returns>The weapon asset, or null if the slot is empty or doesn't exist.</returns>
-        public WeaponData GetWeapon(int slot)
+        /// <param name="slot">Which slot: WeaponKind.Stun or WeaponKind.Extraction.</param>
+        /// <param name="index">Which weapon in the slot: 0 to WeaponsPerSlot - 1.</param>
+        /// <returns>The weapon asset, or null if that place is empty or doesn't exist.</returns>
+        public WeaponData GetWeapon(WeaponKind slot, int index)
         {
-            if (slot < 0 || slot >= weaponSlots.Length)
+            WeaponData[] weapons = GetSlot(slot);
+            if (index < 0 || index >= weapons.Length)
             {
                 return null;
             }
-            return weaponSlots[slot];
+            return weapons[index];
         }
 
         /// <summary>
-        /// Puts a weapon in one of the sub's slots and selects that slot, so the turret shows it at once.
-        /// The base's loadout screen calls it when the player picks a weapon.
-        /// Note: after StartRun, RunState.Weapons IS this sub's slot array (the same object, not a copy),
-        /// so a change here also shows on the HUD.
+        /// Puts a weapon in one of the sub's slots and selects it (that slot becomes the active one),
+        /// so the turret shows it at once. The base's loadout screen calls it when the player picks a weapon.
+        /// Note: after StartRun, the RunState's weapon arrays ARE this sub's slot arrays (the same objects,
+        /// not copies), so a change here also shows on the HUD.
         ///
-        /// Example:  sub.SetWeapon(1, torpedo);   // torpedo in the second slot
+        /// Example:  sub.SetWeapon(WeaponKind.Stun, 1, torpedo);   // torpedo as the second stun weapon
         /// </summary>
-        /// <param name="slot">0 = first slot (key 1), 1 = second slot (key 2). Ignored if the slot doesn't exist.</param>
-        /// <param name="weapon">The weapon asset, or null to empty the slot.</param>
-        public void SetWeapon(int slot, WeaponData weapon)
+        /// <param name="slot">Which slot: WeaponKind.Stun or WeaponKind.Extraction. Use the weapon's own kind:
+        /// a weapon in the wrong slot can't fire.</param>
+        /// <param name="index">Which weapon in the slot: 0 to WeaponsPerSlot - 1. Ignored if it doesn't exist.</param>
+        /// <param name="weapon">The weapon asset, or null to empty that place.</param>
+        public void SetWeapon(WeaponKind slot, int index, WeaponData weapon)
         {
-            if (slot < 0 || slot >= weaponSlots.Length)
+            WeaponData[] weapons = GetSlot(slot);
+            if (index < 0 || index >= weapons.Length)
             {
                 return;
             }
-            weaponSlots[slot] = weapon;
-            SelectSlot(slot);
+            weapons[index] = weapon;
+
+            activeSlot = slot;
+            SetSelectedIndex(slot, index);
+            ShowSelection();
         }
 
         /// <summary>
@@ -71,6 +94,24 @@ namespace Depths.Player
         public void AddSalvage(int amount)
         {
             run.Salvage += amount;
+        }
+
+        /// <summary>
+        /// Is a claw shot holding the sub back right now? True while the claw is being aimed, and while a fired
+        /// claw is out and hasn't latched yet (flying out, or reeling back after a miss). Once it latches, the
+        /// tug of war needs the sub's full controls, so it is false again.
+        /// Movement uses it to slow the sub (aimingSpeedFactor) and to block the dodge.
+        ///
+        /// Example:  if (IsClawShotCommitted()) maxSpeed *= aimingSpeedFactor;
+        /// </summary>
+        /// <returns>True while aiming, or while the fired claw is out and hasn't latched.</returns>
+        public bool IsClawShotCommitted()
+        {
+            if (isAiming)
+            {
+                return true;
+            }
+            return activeClaw != null && !activeClaw.HasLatched();
         }
 
         // ---------------------------------------------------------------- Aiming
@@ -88,6 +129,12 @@ namespace Depths.Player
             }
             aimDirection = toMouse.normalized;
 
+            // While the claw is being aimed, it can only point inside the arc.
+            if (isAiming)
+            {
+                aimDirection = ClampToAimArc(aimDirection);
+            }
+
             // 3. Rotate the turret. Subtract weaponArtAngle so art drawn pointing down
             //    ends up pointing at the mouse.
             turret.rotation = Quaternion.Euler(0f, 0f, GetAimAngle() - weaponArtAngle);
@@ -104,72 +151,313 @@ namespace Depths.Player
         private void UpdateWeapons()
         {
             int pressedSlot = input.GetSlotPressedThisFrame();
-            if (pressedSlot != -1)
+            if (pressedSlot == 0)
             {
-                SelectSlot(pressedSlot);
+                SelectSlot(WeaponKind.Stun);
+            }
+            else if (pressedSlot == 1)
+            {
+                SelectSlot(WeaponKind.Extraction);
             }
 
-            if (input.PrimaryFirePressedThisFrame())
+            int pressedWeapon = input.GetWeaponPressedThisFrame();
+            if (pressedWeapon != -1)
             {
-                TryFire();
+                SelectWeapon(pressedWeapon);
+            }
+
+            if (activeSlot == WeaponKind.Stun)
+            {
+                if (input.PrimaryFirePressedThisFrame())
+                {
+                    TryFireStun();
+                }
+            }
+            else
+            {
+                UpdateClawShot();
             }
         }
 
-        // Makes a slot the active one and shows its weapon on the turret.
-        private void SelectSlot(int slot)
+        // The array that holds a slot's weapons.
+        private WeaponData[] GetSlot(WeaponKind slot)
         {
-            if (slot >= weaponSlots.Length)
+            if (slot == WeaponKind.Stun)
             {
-                return; // No such slot (e.g. key 2 pressed while only one slot exists).
+                return stunWeapons;
             }
-            run.SelectedSlot = slot;
+            return extractionWeapons;
+        }
 
-            WeaponData weapon = weaponSlots[slot];
+        // Which weapon of a slot is selected: an index into GetSlot(slot).
+        private int GetSelectedIndex(WeaponKind slot)
+        {
+            if (slot == WeaponKind.Stun)
+            {
+                return selectedStunWeapon;
+            }
+            return selectedExtractionWeapon;
+        }
+
+        private void SetSelectedIndex(WeaponKind slot, int index)
+        {
+            if (slot == WeaponKind.Stun)
+            {
+                selectedStunWeapon = index;
+            }
+            else
+            {
+                selectedExtractionWeapon = index;
+            }
+        }
+
+        // The weapon left click fires: the selected weapon of the active slot, or null if that place is empty.
+        private WeaponData GetActiveWeapon()
+        {
+            return GetWeapon(activeSlot, GetSelectedIndex(activeSlot));
+        }
+
+        // Keys 1/2: makes a slot the active one. It keeps the weapon that was last picked in it.
+        private void SelectSlot(WeaponKind slot)
+        {
+            if (slot != activeSlot)
+            {
+                StopAiming(); // Leaving the extraction slot drops a held aim.
+            }
+            activeSlot = slot;
+            ShowSelection();
+        }
+
+        // Q/E: picks a weapon of the active slot. Ignored if that place is empty, and in the extraction slot
+        // while aiming or while its claw is out (the claw belongs to the selected extraction weapon).
+        private void SelectWeapon(int index)
+        {
+            if (GetWeapon(activeSlot, index) == null)
+            {
+                return;
+            }
+            if (activeSlot == WeaponKind.Extraction && (isAiming || activeClaw != null))
+            {
+                return;
+            }
+
+            SetSelectedIndex(activeSlot, index);
+            ShowSelection();
+        }
+
+        // The first weapon of each slot, with the stun slot active. When the sub is created and when a dive starts.
+        private void ResetWeaponSelection()
+        {
+            activeSlot = WeaponKind.Stun;
+            selectedStunWeapon = 0;
+            selectedExtractionWeapon = 0;
+            ShowSelection();
+        }
+
+        // Writes the selection into the RunState (for the HUD) and shows the active weapon on the turret.
+        // Called after every change to the selection.
+        private void ShowSelection()
+        {
+            run.ActiveSlot = activeSlot;
+            run.SelectedStunWeapon = selectedStunWeapon;
+            run.SelectedExtractionWeapon = selectedExtractionWeapon;
+
+            WeaponData weapon = GetActiveWeapon();
             if (weapon != null)
             {
                 weaponRenderer.sprite = weapon.turretSprite;
             }
             else
             {
-                weaponRenderer.sprite = null; // Empty slot: nothing on the turret.
+                weaponRenderer.sprite = null; // Empty: nothing on the turret.
             }
         }
 
-        // Fires the selected weapon from the end of the barrel, if it is ready.
-        private void TryFire()
+        // Fires the selected stun weapon's projectile from the end of the barrel, if it is ready.
+        private void TryFireStun()
         {
-            WeaponData weapon = weaponSlots[run.SelectedSlot];
+            WeaponData weapon = GetActiveWeapon();
             if (weapon == null)
             {
-                return; // Empty slot.
+                return; // Empty.
             }
 
-            // Only one claw can be out at a time: wait until it has reeled back in.
-            if (weapon.kind == WeaponKind.Claw && activeClaw != null)
+            // One cooldown shared by both stun weapons, so switching can't be used to fire faster.
+            if (Time.time < nextStunFireTime)
             {
                 return;
             }
+            nextStunFireTime = Time.time + weapon.fireCooldown;
 
-            // One shared cooldown for all slots, so switching weapons can't be used to fire faster.
-            if (Time.time < nextFireTime)
-            {
-                return;
-            }
-            nextFireTime = Time.time + weapon.fireCooldown;
-
-            // Spawn at the barrel's end, rotated to fly along the aim direction (art points right).
-            Vector2 muzzlePosition = (Vector2)turret.position + aimDirection * weapon.muzzleDistance;
-            Quaternion rotation = Quaternion.Euler(0f, 0f, GetAimAngle());
-
-            if (weapon.kind == WeaponKind.Claw)
-            {
-                activeClaw = Instantiate(weapon.clawPrefab, muzzlePosition, rotation);
-                activeClaw.Launch(this, aimDirection, weapon);
-                return;
-            }
-
-            Projectile projectile = Instantiate(weapon.projectilePrefab, muzzlePosition, rotation);
+            Projectile projectile = Instantiate(weapon.projectilePrefab, GetMuzzlePosition(weapon), GetMuzzleRotation());
             projectile.Launch(aimDirection, weapon);
+        }
+
+        // ---------------------------------------------------------------- Claw shot (extraction slot)
+
+        // Hold left click to aim, let go to fire. Runs every frame while the extraction slot is active.
+        private void UpdateClawShot()
+        {
+            if (input.PrimaryFirePressedThisFrame())
+            {
+                aimHoldStartTime = Time.time;
+            }
+            if (aimHoldStartTime < 0f)
+            {
+                return; // Left click isn't held (or was pressed in the other slot).
+            }
+
+            if (input.PrimaryFireReleasedThisFrame() || !input.PrimaryFireHeld())
+            {
+                if (isAiming)
+                {
+                    FireClaw();
+                }
+                StopAiming(); // A click shorter than aimHoldTime ends here without firing.
+                return;
+            }
+
+            // Held long enough: start aiming. If the claw isn't ready yet (still out, or cooling down),
+            // aiming starts as soon as it is, as long as the button stays held.
+            if (!isAiming && Time.time - aimHoldStartTime >= aimHoldTime && IsClawReady())
+            {
+                StartAiming();
+            }
+        }
+
+        // Can a claw be launched now? There must be a weapon, no claw out (only one at a time), and its cooldown done.
+        private bool IsClawReady()
+        {
+            if (GetActiveWeapon() == null || activeClaw != null)
+            {
+                return false;
+            }
+            return Time.time >= nextExtractionFireTime;
+        }
+
+        // The arc is centered on where the turret points now, and is as wide as the weapon's aimArc.
+        private void StartAiming()
+        {
+            isAiming = true;
+            aimArcCenter = aimDirection;
+            aimArcHalfAngle = GetActiveWeapon().aimArc / 2f;
+
+            DrawAimArc();
+            aimArcLine.enabled = true;
+            ZoomIn();
+        }
+
+        // Ends a held aim (fired, cancelled, or control lost), hides the arc and zooms back out.
+        // Safe to call at any time.
+        private void StopAiming()
+        {
+            isAiming = false;
+            aimHoldStartTime = -1f;
+            aimArcLine.enabled = false;
+            aimCamera.gameObject.SetActive(false);
+        }
+
+        // Switches the aim camera on. It has a higher Priority than the DiveCamera, so Cinemachine blends to it
+        // (the blend time is in the CinemachineBrain's Custom Blends); switching it off blends back.
+        // It is a child of the sub, so it follows the sub by itself, shifted toward the aim.
+        private void ZoomIn()
+        {
+            Vector3 position = aimCamera.transform.localPosition;
+            position.x = aimArcCenter.x * aimCameraLead;
+            position.y = aimArcCenter.y * aimCameraLead;
+            aimCamera.transform.localPosition = position;   // z (the distance in front of the scene) stays as set
+
+            aimCamera.gameObject.SetActive(true);
+        }
+
+        // Turns a direction back inside the arc: a direction outside it becomes the arc's nearest edge.
+        private Vector2 ClampToAimArc(Vector2 direction)
+        {
+            float angle = Vector2.SignedAngle(aimArcCenter, direction);
+            angle = Mathf.Clamp(angle, -aimArcHalfAngle, aimArcHalfAngle);
+            return RotateAimArcCenter(angle);
+        }
+
+        // The arc's middle direction, turned by an angle in degrees (positive = counterclockwise).
+        private Vector2 RotateAimArcCenter(float angle)
+        {
+            return Quaternion.Euler(0f, 0f, angle) * aimArcCenter;
+        }
+
+        // Draws the arc: a curved bracket aimArcRadius from the turret, from one edge of the allowed aim to the
+        // other. Drawn once when aiming starts. Its points are in the line's local space (Use World Space off),
+        // so it moves with the sub without being redrawn.
+        private void DrawAimArc()
+        {
+            Vector2 origin = aimArcLine.transform.InverseTransformPoint(turret.position);
+
+            aimArcLine.positionCount = AimArcSegments + 1;
+            for (int i = 0; i <= AimArcSegments; i++)
+            {
+                float angle = Mathf.Lerp(-aimArcHalfAngle, aimArcHalfAngle, (float)i / AimArcSegments);
+                aimArcLine.SetPosition(i, origin + RotateAimArcCenter(angle) * aimArcRadius);
+            }
+        }
+
+
+        // Launches the selected extraction weapon's claw from the end of the barrel, along the aim (inside the arc).
+        private void FireClaw()
+        {
+            if (!IsClawReady())
+            {
+                return;
+            }
+
+            WeaponData weapon = GetActiveWeapon();
+            nextExtractionFireTime = Time.time + weapon.fireCooldown;
+
+            activeClaw = Instantiate(weapon.clawPrefab, GetMuzzlePosition(weapon), GetMuzzleRotation());
+            activeClaw.Launch(this, aimDirection, weapon);
+        }
+
+        // Shots spawn at the barrel's end...
+        private Vector2 GetMuzzlePosition(WeaponData weapon)
+        {
+            return (Vector2)turret.position + aimDirection * weapon.muzzleDistance;
+        }
+
+        // ...rotated to fly along the aim direction (their art points right).
+        private Quaternion GetMuzzleRotation()
+        {
+            return Quaternion.Euler(0f, 0f, GetAimAngle());
+        }
+
+        // Says in the Console what is set up wrong on the Sub prefab, once when the sub is created.
+        // A weapon in the wrong slot has nothing to fire there (a harpoon has no projectile).
+        private void CheckWeaponSetup()
+        {
+            if (aimArcLine == null || aimCamera == null)
+            {
+                Debug.LogError("Submarine: assign the Aim Arc Line (a LineRenderer on a child of the Sub, Use World " +
+                               "Space off) and the Aim Camera (a CinemachineCamera child of the Sub) in the Sub's Inspector.");
+            }
+
+            CheckSlot(WeaponKind.Stun, "Stun Weapons");
+            CheckSlot(WeaponKind.Extraction, "Extraction Weapons");
+        }
+
+        private void CheckSlot(WeaponKind slot, string fieldName)
+        {
+            WeaponData[] weapons = GetSlot(slot);
+            if (weapons.Length != WeaponsPerSlot)
+            {
+                Debug.LogError("Submarine: " + fieldName + " should hold " + WeaponsPerSlot + " weapons, not " +
+                               weapons.Length + ". Change its size in the Sub's Inspector.");
+            }
+
+            foreach (WeaponData weapon in weapons)
+            {
+                if (weapon != null && weapon.kind != slot)
+                {
+                    Debug.LogError("Submarine: " + weapon.name + " is a " + weapon.kind + " weapon, but it is in " +
+                                   fieldName + ". Move it to the other slot in the Sub's Inspector.");
+                }
+            }
         }
     }
 }

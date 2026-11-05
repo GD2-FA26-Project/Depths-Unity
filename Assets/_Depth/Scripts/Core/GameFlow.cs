@@ -63,11 +63,11 @@ namespace Depths.Core
     ///   - ResultsScreen: shown during Results and ReturningToBase. Its RETURN TO BASE button asks for ReturnToBase().
     ///   - PauseMenu:     shown while IsPaused(). Its RESUME button asks for Resume(), END DIVE for EndDiveEarly().
     ///   - Submarine:     doesn't know GameFlow exists. GameFlow controls it with SetPlayerControl /
-    ///                    SetAutoSteering / StartRun and checks IsDestroyed() every frame.
+    ///                    SetAutoSteering / SetAutoPath / StartRun and checks IsDestroyed() every frame.
     ///   - DiveExit:      doesn't know GameFlow exists. GameFlow asks it whether the sub is at an exit.
     ///
     /// To change...
-    ///   - the launch (direction, duration), the pause before the results, the fade time:  the Inspector fields
+    ///   - the launch (entrance, landing point, bend, speed), the pause before the results, the fade time:  the Inspector fields
     ///   - what happens when a phase begins:                                               the "Phase changes" section
     ///   - what ends a dive:  UpdateDiving(). A new reason: see "Add a way for a dive to end" in ARCHITECTURE.md.
     ///   - when the game can be paused:   Pause().   When the world is frozen:   FreezeWorldWhenNeeded().
@@ -77,7 +77,8 @@ namespace Depths.Core
     /// Setup: exactly ONE per scene that has a sub (there is a GameFlow prefab). A GameObject with a UIDocument
     /// (Source Asset = Fade.uxml, Panel Settings assigned, Sort Order higher than the other screens so the fade
     /// covers them) and this component, with the InputReader, RunState and Profile assets assigned. In a test scene without a base,
-    /// tick Skip Base. The scene also needs a DiveExit where the sub dives in, or a dive can only end by losing the sub.
+    /// tick Skip Base. The scene also needs a DiveExit at the zone's entrance, or a dive can only end by losing the sub.
+    /// Launch Entrance must match where the DiveDirector is.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     public class GameFlow : MonoBehaviour
@@ -97,13 +98,26 @@ namespace Depths.Core
         [Tooltip("The Profile asset: the saved progress (banked salvage, loadout). GameFlow loads it and decides when to save it.")]
         [SerializeField] private Profile profile;
 
-        [Header("Launch (from the base into the sea)")]
-        [Tooltip("The keys the sub holds during the launch, like WASD: (1, -1) = right + down. " +
-                 "Depends on where the sea is from the base.")]
-        [SerializeField] private Vector2 launchSteering = new Vector2(1f, -1f);
+        [Header("Launch (from the base into the zone)")]
+        [Tooltip("The zone's entrance, in world units: put it where the DiveDirector is (the entrance room's top door). " +
+                 "The sub curves down into it and passes straight down through it. A DiveExit here is fine: exits " +
+                 "only count once the player has the sub.")]
+        [SerializeField] private Vector2 launchEntrance = new Vector2(30f, -10f);
 
-        [Tooltip("Seconds the sub drives itself before the player takes over.")]
-        [SerializeField] private float launchSeconds = 2f;
+        [Tooltip("Where the sub stops after passing the entrance, in world units; the player takes over there. " +
+                 "Keep it straight below the entrance (same X) and outside the DiveExit's box.")]
+        [SerializeField] private Vector2 launchLanding = new Vector2(30f, -17f);
+
+        [Tooltip("How round the curve from the base to the entrance is. 0 = a straight line; 1 = sideways first, " +
+                 "then a tight turn straight down. Select GameFlow to see the path (cyan) in the Scene view.")]
+        [Range(0f, 1f)]
+        [SerializeField] private float launchBend = 0.6f;
+
+        [Tooltip("The sub's cruising speed along the launch path, in units per second.")]
+        [SerializeField] private float launchSpeed = 5f;
+
+        [Tooltip("Seconds after which the player takes over anyway, if the sub got stuck on the way.")]
+        [SerializeField] private float launchMaxSeconds = 10f;
 
         [Header("End of dive and fade")]
         [Tooltip("Seconds between the dive ending and the results popup opening (time to see what happened).")]
@@ -115,6 +129,9 @@ namespace Depths.Core
 
         // Element name in Fade.uxml. If you rename it there, change it here too.
         private const string FadeName = "fade";
+
+        // Launch: how many points the curve to the entrance is made of. More = smoother.
+        private const int LaunchCurvePoints = 32;
 
         /// <summary>
         /// The scene's GameFlow, or null if the scene has none.
@@ -132,7 +149,7 @@ namespace Depths.Core
         private DiveEndReason diveEndReason = DiveEndReason.None;
         private Submarine sub;
         private VisualElement fade;
-        private float launchEndTime;      // Launching: when the player takes over (a Time.time value)
+        private float launchGiveUpTime;   // Launching: when the player takes over even if the sub hasn't landed (a Time.time value)
         private bool subHasLeftExit;      // Diving: the sub has been outside every exit since the dive began
         private float resultsTime;        // DiveEnding: when the results popup opens (a Time.time value)
         private float fadeInStartTime;    // when this scene started (a Time.unscaledTime value): the screen fades in from black
@@ -261,7 +278,8 @@ namespace Depths.Core
 
         /// <summary>
         /// Asks to leave the base and start a dive: the run starts (full hull and air, with the weapons
-        /// picked at the base), then the sub drives itself into the sea and the player takes over.
+        /// picked at the base), then the sub drives itself through the zone's entrance to the landing point
+        /// and the player takes over.
         /// The BaseScreen calls it when START DIVING is clicked; the BaseScreen then sees the new phase and closes.
         /// Ignored unless the game is at the base.
         ///
@@ -275,9 +293,9 @@ namespace Depths.Core
             }
 
             phase = GamePhase.Launching;
-            launchEndTime = Time.time + launchSeconds;
+            launchGiveUpTime = Time.time + launchMaxSeconds;
             sub.StartRun();
-            sub.SetAutoSteering(launchSteering);
+            sub.SetAutoPath(BuildLaunchPath(sub.GetPhysicsPosition()), launchSpeed);
             SaveLoadout();
         }
 
@@ -382,7 +400,8 @@ namespace Depths.Core
             // (StartDive, ReturnToBase).
         }
 
-        // The launch is over when its time is up (or if the sub is destroyed on the way).
+        // The sub glides along the launch path (BuildLaunchPath). Once it has stopped at the landing, the player
+        // takes over. The launch also ends if it takes too long (the sub got stuck), or if the sub is destroyed on the way.
         private void UpdateLaunching()
         {
             if (sub.IsDestroyed())
@@ -391,9 +410,56 @@ namespace Depths.Core
                 return;
             }
 
-            if (Time.time >= launchEndTime)
+            if (sub.HasFinishedAutoPath() || Time.time >= launchGiveUpTime)
             {
                 BeginDiving();
+            }
+        }
+
+        // ---------------------------------------------------------------- Launch path
+
+        // The launch path, as many points close together: a curve from the sub's spot at the base to the entrance,
+        // then straight down to the landing. The curve leaves the base sideways and arrives at the entrance heading
+        // straight down, so the sub passes through the door without touching its walls.
+        // How it is drawn: a Bezier curve, which starts at 'start' heading toward handle1 and arrives at the entrance
+        // coming from handle2. launchBend moves both handles toward the corner (entrance X, start Y).
+        private Vector2[] BuildLaunchPath(Vector2 start)
+        {
+            Vector2 handle1 = new Vector2(Mathf.Lerp(start.x, launchEntrance.x, launchBend), start.y);
+            Vector2 handle2 = new Vector2(launchEntrance.x, Mathf.Lerp(launchEntrance.y, start.y, launchBend));
+
+            Vector2[] path = new Vector2[LaunchCurvePoints + 2];
+            for (int i = 0; i <= LaunchCurvePoints; i++)
+            {
+                float t = i / (float)LaunchCurvePoints;
+                path[i] = GetBezierPoint(start, handle1, handle2, launchEntrance, t);
+            }
+            path[LaunchCurvePoints + 1] = launchLanding;
+            return path;
+        }
+
+        // A point on a (cubic) Bezier curve from a to d, bent toward the handles b and c. t = 0 is a, t = 1 is d.
+        private static Vector2 GetBezierPoint(Vector2 a, Vector2 b, Vector2 c, Vector2 d, float t)
+        {
+            float u = 1f - t;
+            return u * u * u * a + 3f * u * u * t * b + 3f * u * t * t * c + t * t * t * d;
+        }
+
+        // Draws the launch path from where the sub is now (cyan), in the Scene view only, while GameFlow is selected.
+        // Use it before pressing Play: during a launch the sub has already moved.
+        private void OnDrawGizmosSelected()
+        {
+            Submarine sceneSub = FindAnyObjectByType<Submarine>();
+            if (sceneSub == null)
+            {
+                return;
+            }
+
+            Vector2[] path = BuildLaunchPath(sceneSub.transform.position);
+            Gizmos.color = Color.cyan;
+            for (int i = 1; i < path.Length; i++)
+            {
+                Gizmos.DrawLine(path[i - 1], path[i]);
             }
         }
 
@@ -504,17 +570,24 @@ namespace Depths.Core
         // is the moment the player has settled on a loadout (and quitting mid-dive keeps it).
         private void SaveLoadout()
         {
-            for (int slot = 0; slot < Submarine.SlotCount; slot++)
+            // The stun weapons first, then the extraction weapons. (The BaseScreen sorts them back into their
+            // slots by their kind, so only the order within a slot matters.)
+            for (int i = 0; i < Submarine.WeaponsPerSlot; i++)
             {
-                WeaponData weapon = sub.GetWeapon(slot);
-                string weaponId = "";   // an empty slot
-                if (weapon != null)
-                {
-                    weaponId = weapon.id;
-                }
-                profile.SetLoadoutWeaponId(slot, weaponId);
+                profile.SetLoadoutWeaponId(i, GetWeaponId(sub.GetWeapon(WeaponKind.Stun, i)));
+                profile.SetLoadoutWeaponId(Submarine.WeaponsPerSlot + i, GetWeaponId(sub.GetWeapon(WeaponKind.Extraction, i)));
             }
             profile.Save();
+        }
+
+        // What the save file remembers a weapon by: its id, or "" for an empty place.
+        private string GetWeaponId(WeaponData weapon)
+        {
+            if (weapon == null)
+            {
+                return "";
+            }
+            return weapon.id;
         }
 
         // Called when the results open (ShowResults), not when the dive ended: during DiveEnding the world
