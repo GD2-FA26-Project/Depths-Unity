@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ae5d3e3b0e53f6c44a906ae274b88a3f, type: 3}
   m_Name: CrabV2
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Enemies.EnemyData
-  displayName: New Enemy
-  moveSpeed: 2.5
+  displayName: CrabV2
+  moveSpeed: 40
   acceleration: 6
   detectionRange: 8
   loseInterestRange: 12

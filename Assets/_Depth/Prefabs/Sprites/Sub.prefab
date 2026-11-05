@@ -336,6 +336,8 @@ MonoBehaviour:
   verticalMaxSpeed: 3.5
   verticalAcceleration: 6
   verticalDeceleration: 3
+  dodgeSpeed: 6
+  dodgeCooldown: 1.2
   turret: {fileID: 2719320480060900810}
   weaponArtAngle: -90
   stunWeapons:
@@ -345,6 +347,12 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 2c1429ec026209348933b481993993c0, type: 2}
   - {fileID: 0}
   weaponRenderer: {fileID: 2390048213253512519}
+  aimHoldTime: 0.5
+  aimingSpeedFactor: 0.3
+  aimArcRadius: 2.5
+  aimArcLine: {fileID: 0}
+  aimCamera: {fileID: 0}
+  aimCameraLead: 2
   maxHull: 100
   invulnerableTime: 0.8
   maxOxygen: 120
