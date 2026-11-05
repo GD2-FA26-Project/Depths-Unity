@@ -118,9 +118,13 @@ namespace Depths.Enemies
                 return; // Already helpless, or already extracted: no more stun.
             }
 
+            Debug.Log(
+    $"Hit! stunMeter={stunMeter} threshold={data.stunThreshold}"
+);
             stunMeter += hit.Stun;
             if (stunMeter >= data.stunThreshold)
             {
+                Debug.Log("THRESHOLD REACHED");
                 BecomeStunned();
             }
             else if (state == State.Idle)
@@ -191,6 +195,9 @@ namespace Depths.Enemies
         public bool IsStunned()
         {
             Debug.Log(gameObject.name + " State: " + state);
+            Debug.Log(
+$"[{name}] InstanceID={GetEntityId()} State={state}"
+ );
             return state == State.Stunned;
         }
 
@@ -241,12 +248,11 @@ namespace Depths.Enemies
 
         private void UpdateStunned()
         {
-            Debug.Log("UPDATE STUNNED RUNNING");
 
+            Debug.Log("UPDATE STUNNED RUNNING");
             Debug.Log(
-               "Enemy Object: " + gameObject.GetEntityId() +
-               " | Currently stunned"
-           );
+            $"[{name}] InstanceID={GetEntityId()} State={state}"
+             );
 
             // Helpless and limp: drifts slowly to a stop (not with its own acceleration).
             body.linearVelocity = Vector2.MoveTowards(body.linearVelocity, Vector2.zero,
@@ -255,7 +261,7 @@ namespace Depths.Enemies
             stunTimer -= Time.fixedDeltaTime;
             if (stunTimer <= 0f)
             {
-                Debug.Log("STUN TIMER EXPIRED");
+               // Debug.Log("STUN TIMER EXPIRED");
                 state = State.Chase; // Wakes up angry. Goes back to Idle if the sub is far away.
             }
         }
@@ -328,12 +334,16 @@ namespace Depths.Enemies
 
         private void BecomeStunned()
         {
+            Debug.Log($"BECOME STUNNED CALLED ON {name}");
+            Debug.Log(
+$"[{name}] InstanceID={GetEntityId()} State={state}"
+ );
+
             state = State.Stunned;
             stunTimer = data.stunDuration;
             stunMeter = 0f;
 
-            Debug.Log("BECAME STUNNED: " + gameObject.name);
-            Debug.Log("State immediately after: " + state);
+            Debug.Log($"NEW STATE = {state}");
         }
 
         // The meter slowly drains when the enemy isn't being hit, so stray shots don't add up forever.

@@ -170,7 +170,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9f683c4428080b2478bb5c803f330c71, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Enemies.HomingEnemyBullet
-  speed: 5
+  speed: 3
   lifetime: 5
   damage: 10
   pushForce: 2

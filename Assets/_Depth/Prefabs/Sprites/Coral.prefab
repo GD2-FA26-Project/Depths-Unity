@@ -103,7 +103,6 @@ GameObject:
   - component: {fileID: 2866359410290751031}
   - component: {fileID: 816250160053818894}
   - component: {fileID: 5891503064431675213}
-  - component: {fileID: 7637349076373363852}
   - component: {fileID: 7847340239868251135}
   m_Layer: 8
   m_Name: Coral
@@ -202,19 +201,6 @@ BoxCollider2D:
   m_AutoTiling: 0
   m_Size: {x: 1, y: 1}
   m_EdgeRadius: 0
---- !u!114 &7637349076373363852
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7282009063944580365}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e07317b3b6720b4488867797c10aec16, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Depths.Enemies.Enemy
-  data: {fileID: 11400000, guid: 5a571136ac05e4e4788d9d713eb9a3b1, type: 2}
 --- !u!114 &7847340239868251135
 MonoBehaviour:
   m_ObjectHideFlags: 0

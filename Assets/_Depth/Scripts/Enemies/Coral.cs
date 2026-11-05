@@ -21,20 +21,25 @@ namespace Depths.Enemies
         {
             base.Update();
 
-            // Never shoot while stunned
-            if (IsStunned())
-            {
+            bool stunned = IsStunned();
+
+            Debug.Log($"Coral Update stunned={stunned}");
+
+            if (stunned)
                 return;
-            }
+
             Shoot();
         }
 
         private void Shoot()
         {
+            Debug.LogError("SHOOT CALLED");
             Debug.Log(
                "Coral Object: " + gameObject.GetEntityId() +
                " | Stunned: " + IsStunned()
            );
+
+            //Debug.Log("SHOOT CALLED");
 
             // Only shoot during an active dive
             if (GameFlow.Current == null ||
@@ -109,6 +114,7 @@ namespace Depths.Enemies
                 if (projectile != null)
                 {
                     projectile.Initialize(shootDirection);
+                    Debug.Log("SHOOT Fired" + IsStunned());
                 }
             }
         }
