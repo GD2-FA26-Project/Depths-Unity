@@ -21,19 +21,49 @@ namespace Depths.Enemies
         [Tooltip("If true, idle wall-following keeps the wall on the crab's right; otherwise on its left.")]
         [SerializeField] private bool keepWallOnRight = true;
 
+        [Tooltip("The time between each dash")]
+        [SerializeField] private float dashCooldown = 5f;
+
+        [Tooltip("The time between starting the dash and moving")]
+        [SerializeField] private float dashWindupTime = 2f;
+
+        [Tooltip("How long the dash itself lasts, in seconds.")]
+        [SerializeField] private float dashDuration = 0.35f;
+
+        [Tooltip("Speed during the dash, in units per second.")]
+        [SerializeField] private float dashSpeed = 18f;
+
         private const float FacingDot = 0.35f;
         private const float WrapCooldown = 0.35f;
 
         private Vector2 currDirection = Vector2.right;
+        private Vector2 dashHeading = Vector2.right;
         private float bodyRadius;
         private float inchTimer;
         private float wrapCooldown;
         private bool huggingWall;
         private bool hadSideContact;
 
+        private float currWindupTime;
+        private float currDashTime;
+        private float currCooldownTime;
+
+        private enum DashState
+        {
+            windup,
+            dash,
+            cooldown
+        }
+
+        private DashState currState = DashState.windup;
+
+
         protected override void Awake()
         {
             base.Awake();
+
+            currWindupTime = dashWindupTime;
+            currCooldownTime = dashCooldown;
 
             CircleCollider2D circle = body.GetComponent<CircleCollider2D>();
             bodyRadius = circle != null ? circle.radius : 0.5f;
@@ -41,7 +71,45 @@ namespace Depths.Enemies
 
         protected override void ChaseMovement(Vector2 toSub)
         {
-            // base.ChaseMovement(toSub);
+            float step = Time.fixedDeltaTime;
+            Vector2 toSubDir = toSub.sqrMagnitude > 0.0001f ? toSub.normalized : currDirection;
+
+            if (currState == DashState.windup)
+            {
+                // Plant, keep aiming at the sub, then lock that heading for the dash.
+                body.linearVelocity = Vector2.MoveTowards(body.linearVelocity, Vector2.zero, inchDrag * step);
+                currDirection = toSubDir;
+
+                currWindupTime -= step;
+                if (currWindupTime <= 0f)
+                {
+                    dashHeading = currDirection;
+                    currDashTime = dashDuration;
+                    currState = DashState.dash;
+                }
+            }
+            else if (currState == DashState.dash)
+            {
+                body.linearVelocity = dashHeading * dashSpeed;
+
+                currDashTime -= step;
+                if (currDashTime <= 0f)
+                {
+                    currCooldownTime = dashCooldown;
+                    currState = DashState.cooldown;
+                }
+            }
+            else
+            {
+                body.linearVelocity = Vector2.MoveTowards(body.linearVelocity, Vector2.zero, inchDrag * step);
+
+                currCooldownTime -= step;
+                if (currCooldownTime <= 0f)
+                {
+                    currWindupTime = dashWindupTime;
+                    currState = DashState.windup;
+                }
+            }
         }
 
         protected override void IdleMovement()
