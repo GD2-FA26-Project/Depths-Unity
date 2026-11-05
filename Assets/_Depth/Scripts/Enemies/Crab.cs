@@ -21,10 +21,15 @@ namespace Depths.Enemies
         [Tooltip("If true, idle wall-following keeps the wall on the crab's right; otherwise on its left.")]
         [SerializeField] private bool keepWallOnRight = true;
 
+        private const float FacingDot = 0.35f;
+        private const float WrapCooldown = 0.35f;
+
         private Vector2 currDirection = Vector2.right;
         private float bodyRadius;
         private float inchTimer;
+        private float wrapCooldown;
         private bool huggingWall;
+        private bool hadSideContact;
 
         protected override void Awake()
         {
@@ -36,11 +41,12 @@ namespace Depths.Enemies
 
         protected override void ChaseMovement(Vector2 toSub)
         {
-            base.ChaseMovement(toSub);
+            // base.ChaseMovement(toSub);
         }
 
         protected override void IdleMovement()
         {
+            // sets default direction
             if (currDirection.sqrMagnitude < 0.0001f)
             {
                 currDirection = Vector2.right;
@@ -49,11 +55,17 @@ namespace Depths.Enemies
             FollowWalls();
 
             float step = Time.fixedDeltaTime;
+            wrapCooldown = Mathf.Max(0f, wrapCooldown - step);
             body.linearVelocity = Vector2.MoveTowards(body.linearVelocity, Vector2.zero, inchDrag * step);
 
             inchTimer -= step;
             if (inchTimer <= 0f)
             {
+                if (!DirectionIsOpen(currDirection))
+                {
+                    currDirection = EscapeDirection(currDirection);
+                }
+
                 inchTimer = inchInterval;
                 body.AddForce(currDirection * inchImpulse, ForceMode2D.Impulse);
             }
@@ -70,28 +82,31 @@ namespace Depths.Enemies
             bool wallAhead = TryProbe(forward, out RaycastHit2D aheadHit);
             bool wallBeside = TryProbe(side, out _);
 
+            if (wallBeside)
+            {
+                hadSideContact = true;
+            }
+
             if (wallAhead)
             {
-                Vector2 n = aheadHit.normal;
-                currDirection = keepWallOnRight
-                    ? new Vector2(n.y, -n.x)
-                    : new Vector2(-n.y, n.x);
                 huggingWall = true;
-
-                // Kill the leftover speed into the wall so the next impulse slides along it.
-                float intoWall = Vector2.Dot(body.linearVelocity, -n);
-                if (intoWall > 0f)
-                {
-                    body.linearVelocity += n * intoWall;
-                }
+                currDirection = DirectionOutOfCorner(forward, TangentAlongWall(aheadHit.normal, forward));
+                SlideOffWall(aheadHit.normal);
             }
-            else if (huggingWall && !wallBeside)
+            else if (huggingWall && hadSideContact && !wallBeside && wrapCooldown <= 0f)
             {
+                // Outer corner: only wrap after we were actually beside a wall. Hitting the
+                // floor on a diagonal is "ahead", not a corner, and must not turn us into it.
                 currDirection = side;
+                hadSideContact = false;
             }
             else
             {
                 huggingWall = wallBeside;
+                if (!wallBeside)
+                {
+                    hadSideContact = false;
+                }
             }
 
             if (currDirection.sqrMagnitude > 0.0001f)
@@ -100,14 +115,114 @@ namespace Depths.Enemies
             }
         }
 
+        // If the cubby is about as wide as the crab, along-wall is blocked too: back out
+        // instead of turning into the other face.
+        private Vector2 DirectionOutOfCorner(Vector2 heading, Vector2 alongWall)
+        {
+            if (DirectionIsOpen(alongWall))
+            {
+                return alongWall;
+            }
+
+            Vector2 otherWay = -alongWall;
+            if (DirectionIsOpen(otherWay))
+            {
+                return otherWay;
+            }
+
+            Vector2 backOut = EscapeDirection(heading);
+            huggingWall = false;
+            hadSideContact = false;
+            wrapCooldown = WrapCooldown;
+            return backOut;
+        }
+
+        private Vector2 EscapeDirection(Vector2 heading)
+        {
+            Vector2 left = new Vector2(-heading.y, heading.x);
+            Vector2 right = -left;
+            Vector2[] options = { heading, left, right, -heading };
+
+            Vector2 best = -heading;
+            float bestClearance = -1f;
+            for (int i = 0; i < options.Length; i++)
+            {
+                float clearance = LookDistance(options[i]);
+                if (i == 3)
+                {
+                    clearance -= 0.1f;
+                }
+
+                if (clearance > bestClearance)
+                {
+                    bestClearance = clearance;
+                    best = options[i];
+                }
+            }
+
+            return best;
+        }
+
+        private bool DirectionIsOpen(Vector2 direction)
+        {
+            return LookDistance(direction) > bodyRadius + 0.15f;
+        }
+
+        private float LookDistance(Vector2 direction)
+        {
+            RaycastHit2D hit = Physics2D.Raycast(
+                body.position, direction, bodyRadius + distToCheckAhead + 1f, wallLayer);
+            if (hit.collider == null)
+            {
+                return bodyRadius + distToCheckAhead + 1f;
+            }
+
+            return hit.distance;
+        }
+
+        // Slide along the wall in the direction closest to how we are already moving, so an
+        // inverted floor normal cannot send us back the way we came.
+        private Vector2 TangentAlongWall(Vector2 normal, Vector2 heading)
+        {
+            Vector2 preferred = keepWallOnRight
+                ? new Vector2(normal.y, -normal.x)
+                : new Vector2(-normal.y, normal.x);
+
+            if (Vector2.Dot(preferred, heading) < 0f)
+            {
+                preferred = -preferred;
+            }
+
+            return preferred;
+        }
+
+        private void SlideOffWall(Vector2 normal)
+        {
+            float intoWall = Vector2.Dot(body.linearVelocity, -normal);
+            if (intoWall > 0f)
+            {
+                body.linearVelocity += normal * intoWall;
+            }
+        }
+
+        // CircleCast from the center so the probe cannot start inside the floor. Ignore grazes
+        // and back-faces; only a wall we are actually facing counts.
         private bool TryProbe(Vector2 direction, out RaycastHit2D hit)
         {
-            Vector2 origin = body.position + direction * bodyRadius;
-            hit = Physics2D.Raycast(origin, direction, distToCheckAhead, wallLayer);
+            float radius = bodyRadius * 0.9f;
+            hit = Physics2D.CircleCast(body.position, radius, direction, distToCheckAhead, wallLayer);
 
-            Debug.DrawRay(origin, direction * distToCheckAhead, hit.collider != null ? Color.red : Color.green);
+            bool facingWall = hit.collider != null && Vector2.Dot(hit.normal, -direction) >= FacingDot;
+            Debug.DrawRay(body.position, direction * (radius + distToCheckAhead),
+                facingWall ? Color.red : Color.green);
 
-            return hit.collider != null;
+            if (!facingWall)
+            {
+                hit = default;
+                return false;
+            }
+
+            return true;
         }
     }
 }
