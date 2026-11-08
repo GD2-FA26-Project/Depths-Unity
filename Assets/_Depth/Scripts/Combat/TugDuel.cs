@@ -38,6 +38,8 @@ namespace Depths.Combat
     ///     speed        = moves toward wanted speed by Creature Acceleration per second, so it has weight
     ///   It reads the keys, not the sub's real speed, so a sub held back by the rope still counts as pulling.
     ///   Steady Offset is negative, so even at full pull the creature only comes in at Pull Speed + Steady Offset.
+    ///   The one exception: while a phase moves the creature freely (a charge), it takes the phase's velocity
+    ///   exactly, in any direction, and none of the lines above apply.
     ///
     /// THE SUB (PullSub)
     ///   The sub keeps its normal controls and its own physics. The rope only changes its velocity while stretched:
@@ -63,6 +65,8 @@ namespace Depths.Combat
     ///   Distance To Win toward the sub tears the core out, and the same distance away lets it break free.
     ///   It is measured from the core's real physics position, so walls count: a creature held still by a wall
     ///   moves the bar neither way. While the rope is slack, the core's movement is thrown away.
+    ///   The direct changes: a phase can take a share of the bar for a hit that moves nothing (LoseBar), or give
+    ///   a share as a reward for a correct answer (GainBar).
     ///
     /// TIME LIMIT (GetTimeLeft)
     ///   With a Time Limit in the TugProfile, the clock runs every step, never paused. When it runs out the duel
@@ -74,7 +78,8 @@ namespace Depths.Combat
     /// PHASES (UpdatePhase)
     ///   Steady Time of steady pull, then the next phase in the TugProfile's list, then steady again, and so on,
     ///   starting over at the end of the list. A playing phase picks the creature's wanted speed and acceleration
-    ///   (see TugPhaseRun). The Let Go Speed and slack rope rules above still apply after it.
+    ///   (see TugPhaseRun). The Let Go Speed and slack rope rules above still apply after it, unless the phase
+    ///   moves the creature freely.
     ///
     /// ONE STEP, in order: bar (from the core's movement since last step), phase, creature, sub.
     /// </summary>
@@ -90,6 +95,7 @@ namespace Depths.Combat
         private const float FullLoadForce = 22f;
 
         private readonly Submarine sub;
+        private readonly Collider2D subCollider;
         private readonly Enemy enemy;
         private readonly Transform core;
         private readonly Rigidbody2D coreBody;   // the moving part the core sits on (a worm's core can be far from its head)
@@ -123,6 +129,7 @@ namespace Depths.Combat
         public TugDuel(Submarine sub, Enemy enemy, Transform core, WeaponData weapon)
         {
             this.sub = sub;
+            subCollider = sub.GetComponent<Collider2D>();
             this.enemy = enemy;
             this.core = core;
             this.weapon = weapon;
@@ -263,6 +270,77 @@ namespace Depths.Combat
             return sub.GetDodgeCooldownLeft();
         }
 
+        /// <summary>
+        /// Where the core is in the physics world, for phases that aim or check for a hit. Its transform can lag
+        /// behind while a moving part is smoothed for drawing (Interpolate), so this reads the physics body.
+        /// </summary>
+        /// <returns>The core's position.</returns>
+        public Vector2 GetCorePosition()
+        {
+            Vector2 offsetOnPart = core.position - coreBody.transform.position;
+            return coreBody.position + offsetOnPart;
+        }
+
+        /// <summary>Where the sub is in the physics world, for phases that aim or check for a hit.</summary>
+        /// <returns>The sub's position.</returns>
+        public Vector2 GetSubPosition()
+        {
+            return sub.GetPhysicsPosition();
+        }
+
+        /// <summary>
+        /// Is the creature's body touching the sub? For phases that ram. Uses the real colliders, so it matches
+        /// what the player sees, whatever the creature's size.
+        /// </summary>
+        /// <returns>True while they touch, as of the last physics step.</returns>
+        public bool IsCreatureTouchingSub()
+        {
+            return subCollider != null && enemy.IsTouching(subCollider);
+        }
+
+        /// <summary>Is the rope tight right now, so the bar can move? For phases whose moves only count then.</summary>
+        /// <returns>True from 99.5% of the rope's length.</returns>
+        public bool IsRopeTight()
+        {
+            float distance = Vector2.Distance(GetSubPosition(), GetCorePosition());
+            return distance >= ropeLength * TightFraction;
+        }
+
+        /// <summary>
+        /// Takes a share of the bar away at once, for a failed answer that doesn't move the core (e.g. a charge
+        /// that rams the sub). The only change to the bar that isn't the core's movement.
+        ///
+        /// Example (in ChargePhase):  duel.LoseBar(phase.hitCost);
+        /// </summary>
+        /// <param name="share">How much of the whole bar: 0.15 = 15%.</param>
+        public void LoseBar(float share)
+        {
+            progress = Mathf.Clamp01(progress - share);
+        }
+
+        /// <summary>
+        /// Adds a share of the bar, as a reward for a correct answer (e.g. while a creature is dazed after a missed
+        /// charge). Like LoseBar, it doesn't depend on the core's movement. Reaching a full bar tears the core out.
+        ///
+        /// Example (in ChargePhase, every step while dazed):  duel.GainBar(share * Time.fixedDeltaTime / time);
+        /// </summary>
+        /// <param name="share">How much of the whole bar: 0.15 = 15%.</param>
+        public void GainBar(float share)
+        {
+            progress = Mathf.Clamp01(progress + share);
+        }
+
+        /// <summary>
+        /// Shoves the sub, for a hit. Added to its velocity; the sub's own controls ease it out again.
+        ///
+        /// Example (in ChargePhase):  duel.PushSub(chargeDirection * phase.hitPush);
+        /// </summary>
+        /// <param name="velocity">The shove, in units per second.</param>
+        public void PushSub(Vector2 velocity)
+        {
+            sub.AddVelocity(velocity);
+        }
+
         // ---------------------------------------------------------------- One step
 
         // Moves the bar by how far the core really went since the last step, but only by new ground:
@@ -323,21 +401,39 @@ namespace Depths.Combat
 
             if (phaseRun == null)
             {
-                enemy.ShowTugLooks(0f, GetRopeLoad(), false);
+                // No warning, so the color doesn't matter.
+                enemy.ShowTugLooks(0f, TugPhaseRun.SurgeWarningColor, GetRopeLoad(), false);
             }
             else
             {
-                enemy.ShowTugLooks(phaseRun.GetWarning(), GetRopeLoad(), phaseRun.IsResting());
+                enemy.ShowTugLooks(phaseRun.GetWarning(), phaseRun.GetWarningColor(), GetRopeLoad(),
+                    phaseRun.IsResting());
             }
         }
 
         // The creature's speed changes gradually, so it has weight. It never swims toward the sub on a
-        // slack rope: it can only be dragged in by a tight one.
+        // slack rope: it can only be dragged in by a tight one. Unless a phase moves it freely (a charge).
         private void MoveCreature(Vector2 awayFromCore, float distance, float pull)
         {
             if (pull > PullingDot)
             {
                 sub.BoostAccelerationThisStep(weapon.recoveryBoost);
+            }
+
+            bool aiming = false;
+            Vector2 aimPoint = Vector2.zero;
+            if (phaseRun != null && phaseRun.HasAim())
+            {
+                aiming = true;
+                aimPoint = phaseRun.GetAimPoint();
+            }
+
+            if (phaseRun != null && phaseRun.IsMovingFreely())
+            {
+                Vector2 velocity = phaseRun.GetFreeVelocity();
+                creatureSpeed = Vector2.Dot(velocity, awayFromCore); // So the rope rules carry on smoothly after it.
+                enemy.MoveInTug(velocity, aiming, aimPoint);
+                return;
             }
 
             float playerPull = weapon.pullSpeed * pull;
@@ -361,7 +457,7 @@ namespace Depths.Combat
                 surgeHitting = false; // The creature eases off, so a missed surge is over.
             }
             creatureSpeed = newSpeed;
-            enemy.MoveInTug(awayFromCore * creatureSpeed);
+            enemy.MoveInTug(awayFromCore * creatureSpeed, aiming, aimPoint);
         }
 
         // How directly the player is steering away from the creature: 1 = straight away, 0 = sideways or no keys.
@@ -397,14 +493,6 @@ namespace Depths.Combat
             change = Mathf.Max(change, subSpeedAway - fastestAway);
 
             sub.AddVelocity(-awayFromCore * change);
-        }
-
-        // Where the core really is in the physics world. A transform's position can lag behind
-        // while a moving part is smoothed for drawing (Interpolate).
-        private Vector2 GetCorePosition()
-        {
-            Vector2 offsetOnPart = core.position - coreBody.transform.position;
-            return coreBody.position + offsetOnPart;
         }
     }
 }
