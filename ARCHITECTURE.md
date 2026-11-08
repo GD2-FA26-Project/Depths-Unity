@@ -77,7 +77,7 @@ Scripts/
 │                             being controlled from outside (planned: picking things up).
 │                             ONE class in partial files: Submarine.cs (every field, Unity events, control by
 │                             GameFlow), .Movement.cs, .Weapons.cs (aiming + slots + firing),
-│                             .Health.cs (hull + oxygen), .Visuals.cs (facing, damage blink, HUD-only values)
+│                             .Health.cs (hull + oxygen), .Visuals.cs (facing, pull shake, damage blink, HUD-only values)
 │
 ├── Combat/
 │   ├── Hit.cs                IHittable interface + HitInfo (damage, stun, push): the shared contract
@@ -86,7 +86,7 @@ Scripts/
 │   ├── Claw.Rope.cs          how the rope looks: drifts when slack, straight and thin when tight (no game rules)
 │   ├── Claw.Effects.cs       the kicks at a duel's big moments: rattle, screen shake, flashes, sparks (no game rules)
 │   ├── TugDuel.cs            the rules of one tug of war: creature speed, rope force, tug bar, which phase plays
-│   ├── TugProfile.cs         [data] how one creature fights: steady pull, its phases, distance to win
+│   ├── TugProfile.cs         [data] how one creature fights: steady pull, its phases, distance to win, time limit
 │   ├── TugPhase.cs           base for tug phases: the asset (numbers) and the run (one phase while it plays)
 │   ├── DrummerPhase.cs       [data] a tug phase: small tugs and surges with their own rhythm, ending in Tired
 │   └── WeaponData.cs         [data] one weapon: its kind (= its slot: Stun or Extraction), turret sprite,
@@ -150,7 +150,7 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 | **Profile** | the saved progress (banked salvage, loadout as weapon ids) and the save file: reading and writing it | deciding when to load or save (GameFlow), turning ids back into weapons (BaseScreen), what anything costs |
 | **Enemy / Worm** | how a species moves, attacks, gets stunned and extracted | — |
 | **Claw** | the claw's journey (flying, latched, reeling), whether it has latched (the sub polls `HasLatched()`), starting and ending the duel, how the rope looks, the kicks | the rules of the duel, slowing the sub |
-| **TugDuel** | how fast the creature moves on the rope, how hard the rope pulls the sub, the tug bar, which phase plays | tuning numbers, knowing what a phase does, deciding what happens when the duel ends (the Claw does), drawing |
+| **TugDuel** | how fast the creature moves on the rope, how hard the rope pulls the sub, the tug bar, the time limit, which phase plays | tuning numbers, knowing what a phase does, deciding what happens when the duel ends (the Claw does), drawing |
 | **TugPhase / DrummerPhase** | how the creature moves while that phase plays, and when the phase ends | the rope, the bar |
 | **DiveDirector** | the dive's layout: which rooms, where, how they connect, capping unused doors; the seed; each room's enemies (one of its `RoomData`'s combinations, by weight). Planned: which room the sub is in (camera bounds, telling a room the sub entered) | running a room's fight, knowing about phases or screens |
 | **Room** | its shape facts (size, doors, enemy spawn spots), read from its children; what's wrong with it (`FindProblems`); the door width (`Room.DoorWidth`); spawning the enemies it was given (`SpawnEnemies`). Planned: its own fight (spawning them when the sub enters, locking its doors until they're beaten) | choosing its enemies or its neighbours |
@@ -254,9 +254,7 @@ The sub has two slots (stun and extraction), each holding `Submarine.WeaponsPerS
 3. `Hud.uxml`: one `stun-N` and one `extraction-N` label per weapon.
 4. `Base.uxml`: one `stun-N-slot` and one `extraction-N-slot` button (with its picture and name) per weapon.
    The weapon blocks in `Base.uss` are sized for two weapons each: widen `.weapon-blocks` / `.weapon-block` for more.
-5. Weapon keys (Q, E, …): a `SelectWeaponN` action in `DepthsControls.inputactions`, a case in
-   `InputReader.GetWeaponPressedThisFrame()`, and its key name in `Hud.WeaponKeys` (the HUD shows it in front of the
-   weapon). If you rebind Q or E, change `Hud.WeaponKeys` too.
+No key changes: pressing a slot's key again steps to its next weapon, however many there are.
 
 ### Add a game phase
 1. `GamePhase` (in `GameFlow.cs`), with a comment saying what the phase means.
@@ -331,7 +329,7 @@ If you give the DiveCamera a priority, raise those two.
 ### Add a weapon
 1. A `WeaponData` asset in `_Depth/Data/Weapons` (Create > Depths > Weapon) with its own **Id** (e.g. `torpedo`;
    never reused, never changed once players have saves). `BaseScreen` logs an error for an empty or repeated Id.
-   Its **Kind** decides its slot: Stun (key 1, fires its Projectile Prefab) or Extraction (key 2, launches its
+   Its **Kind** decides its slot: Stun (Q slot, fires its Projectile Prefab) or Extraction (E slot, launches its
    Claw Prefab).
 2. Add it to the BaseScreen prefab's **Weapon Choices**: the weapon picker lists it for its slot, and the saved loadout
    is looked up in that list (a saved weapon missing from it is forgotten). Planned: `GameDatabase` replaces this list.
@@ -345,6 +343,8 @@ If you give the DiveCamera a priority, raise those two.
    asset: creatures share assets.
 3. Optional overrides: `OnDodge`, `GetWarning` (the red glow), `IsResting` (looks tired), `GetAcceleration`.
    A big moment gets a kick with `duel.ReportMoment`; a new kind of moment also needs a kick in `Claw.PlayMoment`.
+   Report `TugMoment.SurgeHit` when the player failed a move: it is the only way the creature's pull costs bar while
+   the player pulls.
 4. A phase that asks for a dodge must wait until the dodge will be ready (`duel.GetDodgeCooldownLeft()`), so a correct
    dodge is never blocked. See `DrummerPhase`.
 5. An asset of it in `_Depth/Data/Extraction`, dragged into the **Phases** list of a `TugProfile`. `TugDuel` doesn't change.
@@ -356,6 +356,8 @@ If you give the DiveCamera a priority, raise those two.
 2. **How many dodged surges win:** Distance To Win against Dodge Pull Speed × Dodge Pull Time. Steady Offset stays just
    above minus the claw's Pull Speed, so holding alone gains very little.
 3. **How fast letting go loses:** raise Let Go Speed together with Distance To Win (Crab 8 and 0, Worm 15 and 2 give about 3 s).
+   **How long the player has:** Time Limit. Time a perfect duel first and give about 1.5 times that, or the clock
+   punishes good play. 0 = no limit.
 4. **Personality:** Tug Size, Tug Time, Creature Acceleration, and the Tugs Before Surge range
    (equal numbers = a rhythm to learn, far apart = hard to predict).
 5. **Looks:** the Looks numbers in the `TugProfile`. They only move the art, never the fight. A body that needs its own
@@ -455,14 +457,20 @@ back toward the target.
   reversing, it turns once the sub has slowed and starts moving the other way. A small speed
   threshold (`facingSpeedThreshold`) prevents flickering near standstill. Knockback can flip the
   hull, which is accepted. Only the hull sprite flips; collider and turret are untouched.
+- **Exception, on the rope:** while the player pulls (keys pointing at least a little away from the creature), the
+  hull faces away from the creature, so a yank back doesn't turn the sub around. Without keys it follows its
+  movement again, also when it's dragged toward the creature. While pulling, the hull and weapon art also shake
+  together, harder the more the rope pulls back (`pullShake`). Only the art moves, not the body or the turret
+  itself, so aiming, firing and the fight don't change.
 - One turret shows the weapon left click would fire (the active slot's selected weapon); the weapon art is not
   mirrored when aiming left.
 - Weapon sprites point down with the mount at the canvas center: turret at hull center, art angle -90°.
 
 ### Weapon slots: stun and extraction (team decision, may change)
 - The sub has **two slots**, stun and extraction, each with `Submarine.WeaponsPerSlot` (2) weapons.
-  - Keys **1 / 2** pick the **active slot** (1 = stun, 2 = extraction).
-  - **Q / E** pick the active slot's first / second weapon. Each slot remembers its own pick.
+  - **Q** is the stun slot's key, **E** the extraction slot's. The first press makes that slot active, with the
+    weapon it used last. Pressing the same key again switches to the slot's other weapon.
+    Each slot remembers its own pick.
   - **Left click** fires the active slot's selected weapon: a click fires a projectile (stun); the claw
     (extraction) is held and aimed, see below. Right click is reserved.
 - A weapon's slot is its `WeaponData.kind` (`Stun` or `Extraction`): one fact, so a weapon can't say it is one kind
@@ -470,14 +478,16 @@ back toward the target.
   weapon picker only offers weapons that fit.
 - `Submarine` holds one array per slot (`stunWeapons`, `extractionWeapons`), the selected index of each and the
   active slot, and writes all three into the `RunState` for the HUD.
-- Q / E ignore an empty place. The extraction weapon can't be changed while its claw is out (switching to the stun
-  slot is still allowed).
+- Switching weapons skips an empty place. The extraction weapon can't be changed while aiming or while its claw is
+  out (switching to the stun slot is still allowed).
 - The two stun weapons share one cooldown, so switching can't be used to fire faster. The claw has its own
   cooldown, and only one claw can be out at a time.
-- **Firing the claw is a commitment.** With the extraction slot active, hold left click for `aimHoldTime` (0.5 s):
-  an arc appears: a curved bracket around the aim (`WeaponData.aimArc` wide, 45°; `aimArcRadius` from the turret).
-  Moving the mouse aims inside the arc only; letting go fires. A shorter click does nothing, so a stray click never fires the claw.
-  Holding while the claw is still out starts the aim as soon as it is back.
+- **Firing the claw is a commitment.** With the extraction slot active, hold left click. Two times decide what happens:
+  - After `aimShowTime` (0.05 s) the camera zooms in and the arc appears: a curved bracket around the aim
+    (`WeaponData.aimArc` wide, 45°; `aimArcRadius` from the turret). Tiny on purpose, so aiming feels instant.
+  - Moving the mouse aims inside the arc only. Letting go fires, but only once the click was held for
+    `fireHoldTime` (0.25 s). Letting go sooner just ends the aim, so a stray click never fires the claw.
+  - Holding while the claw is still out starts the aim as soon as it is back.
 - **The shot is "committed"** (`Submarine.IsClawShotCommitted()`) from the start of aiming until the claw latches,
   or comes back empty: the sub only reaches `aimingSpeedFactor` (0.3) of its top speed and can't dodge. Normal
   controls come back the moment it latches (`Claw.HasLatched()`), because the tug of war needs them.
@@ -512,7 +522,7 @@ back toward the target.
 
 ### Extraction: stunned core → tug of war → creature flees (team design)
 - The harpoon/claw is the extraction slot's weapon (`WeaponData.kind = Extraction`), fired with left click while
-  that slot is active (key 2).
+  that slot is active (E).
   Only one claw can be out at a time.
 - The flying claw passes **through** enemy bodies and reacts only to a **Core** (weak point: a child
   collider on the `Core` layer, no script). Stunned enemy's core = latch. Awake enemy's core, a wall,
@@ -526,8 +536,15 @@ back toward the target.
 - **Creature speed along the rope = the player's pull + an offset.** The pull comes from the keys, not the sub's real
   speed, so pulling can change the rope's length. By default the offset is `steadyOffset`. `letGoSpeed` is taken off
   while the player isn't pulling, so letting go loses within about 3 seconds.
-- **The tug bar follows real movement:** how far the core moved along the rope while the rope is tight. It starts half
-  full. Full = core torn out, empty = the creature breaks free (`distanceToWin` each way). Walls count too.
+- **The tug bar follows real movement, but only new ground:** how far the core moved along the rope while the rope is
+  tight. It starts half full. Full = core torn out, empty = the creature breaks free (`distanceToWin` each way). Walls
+  count too. While the player pulls, the core slipping back costs nothing (the duel remembers how far it slipped), and
+  coming back to that old ground gains nothing. So the player is never punished for doing the right thing, and the
+  back and forth never earns free progress. Slipping back costs bar only while the player isn't pulling, or during a
+  missed surge (from `TugMoment.SurgeHit` until the creature eases off).
+- **Time limit:** a creature's `TugProfile` can give the player `timeLimit` seconds (0 = no limit). The clock never
+  pauses, and when it runs out the creature breaks free, the same as an empty bar. So the bar says how well the
+  player is doing, and the clock keeps the pressure on: a passive or sloppy duel runs out of time.
 - **Phases:** a creature's `TugProfile` lists its phases, played in order with `steadyTime` of steady pull between
   them. A phase decides how the creature moves until it ends, so adding one never changes `TugDuel`.
 - **Drummer phase:** small tugs bring the back and forth, and need no key. Then a surge: the creature glows red, a dodge
@@ -542,7 +559,8 @@ back toward the target.
   `fleeDuration` seconds (no attacks, no stun) and is destroyed. The claw reels the salvage back
   and calls `Submarine.AddSalvage()` on arrival.
 - Salvage is a single number in `RunState` (salvage types per zone come later); the HUD shows
-  the extraction meter while latched.
+  the extraction meter while latched, with the seconds left when the creature has a time limit
+  (blinking red in the last 3).
 
 ### Enemy species extend `Enemy` by overriding movement only
 - `Enemy` holds everything shared: AI states, stun meter, attacking, colors. Species override
@@ -588,7 +606,7 @@ back toward the target.
 
 ### Input
 - `DepthsControls.inputactions` defines only Depths' actions (map `Sub`: Move, Aim, PrimaryFire,
-  SecondaryFire, Dodge, SelectSlot1/2 = keys 1/2, SelectWeapon1/2 = Q/E; map `Menu`: Pause = Escape); Unity
+  SecondaryFire, Dodge, StunSlot = Q, ExtractionSlot = E; map `Menu`: Pause = Escape); Unity
   generates the type-safe `DepthsControls` class.
 - `InputReader` (a ScriptableObject asset in `_Depth/Settings`) is the only class that touches the
   Input System. Scripts that need input get it through an Inspector field, set once in their prefab.

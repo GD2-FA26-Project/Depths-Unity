@@ -20,9 +20,13 @@
             </ui:VisualElement>
         </ui:VisualElement>
 
-        <!-- Middle: extraction meter, only visible while the claw is latched -->
+        <!-- Middle: extraction meter, only visible while the claw is latched.
+             The time left is on the right of the title, hidden when the creature has no time limit. -->
         <ui:VisualElement name="extract-panel" class="panel extract-panel">
-            <ui:Label text="EXTRACTING - PULL AWAY!" class="panel-title" />
+            <ui:VisualElement class="extract-title-row">
+                <ui:Label text="EXTRACTING - PULL AWAY!" class="panel-title" />
+                <ui:Label name="extract-time" text="0" class="panel-title extract-time" />
+            </ui:VisualElement>
             <ui:VisualElement class="bar">
                 <ui:VisualElement name="extract-fill" class="bar-fill bar-fill--extract" />
             </ui:VisualElement>
@@ -41,12 +45,12 @@
                     </ui:VisualElement>
                 </ui:VisualElement>
                 <ui:VisualElement name="extraction-slot" class="panel slot">
-                    <ui:Label text="2  EXTRACTION" class="panel-title" />
+                    <ui:Label text="E  EXTRACTION" class="panel-title" />
                     <ui:Label name="extraction-0" text="-" class="slot-weapon" />
                     <ui:Label name="extraction-1" text="-" class="slot-weapon" />
                 </ui:VisualElement>
                 <ui:VisualElement name="stun-slot" class="panel slot">
-                    <ui:Label text="1  STUN" class="panel-title" />
+                    <ui:Label text="Q  STUN" class="panel-title" />
                     <ui:Label name="stun-0" text="-" class="slot-weapon" />
                     <ui:Label name="stun-1" text="-" class="slot-weapon" />
                 </ui:VisualElement>

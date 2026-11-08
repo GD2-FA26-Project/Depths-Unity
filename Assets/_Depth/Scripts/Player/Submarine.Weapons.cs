@@ -8,14 +8,14 @@ namespace Depths.Player
     // Aiming:  the turret rotates to point at the mouse cursor.
     // Weapons: two slots, stun and extraction, each holding WeaponsPerSlot weapons.
     //          Which slot a weapon belongs in is its WeaponKind.
-    //            - keys 1/2 pick the active slot (1 = stun, 2 = extraction)
-    //            - Q/E pick the active slot's first/second weapon (each slot remembers its own pick)
+    //            - Q = stun slot, E = extraction slot. The first press switches to that slot, with the weapon
+    //              last used there; pressing the same key again switches to the slot's other weapon.
     //            - left click fires the active slot's selected weapon:
     //                stun slot:       a click fires a projectile.
-    //                extraction slot: hold left click for aimHoldTime to start aiming. The camera zooms in and
-    //                                 an arc (a curved bracket) appears around the aim; the claw can only be
-    //                                 aimed inside it. Let go to fire. A shorter click does nothing.
-    //                                 Only one claw out at a time.
+    //                extraction slot: after holding left click for aimShowTime (a moment), the camera zooms in
+    //                                 and an arc (a curved bracket) appears around the aim; the claw can only be
+    //                                 aimed inside it. Let go to fire, but only after holding for fireHoldTime:
+    //                                 letting go sooner just cancels. Only one claw out at a time.
     //          The turret shows the weapon left click would fire.
     // Claw shot: from the start of aiming until the claw latches (or comes back empty), the shot is
     //          "committed": Movement.cs then slows the sub and blocks the dodge (IsClawShotCommitted).
@@ -153,17 +153,11 @@ namespace Depths.Player
             int pressedSlot = input.GetSlotPressedThisFrame();
             if (pressedSlot == 0)
             {
-                SelectSlot(WeaponKind.Stun);
+                PressSlotKey(WeaponKind.Stun);
             }
             else if (pressedSlot == 1)
             {
-                SelectSlot(WeaponKind.Extraction);
-            }
-
-            int pressedWeapon = input.GetWeaponPressedThisFrame();
-            if (pressedWeapon != -1)
-            {
-                SelectWeapon(pressedWeapon);
+                PressSlotKey(WeaponKind.Extraction);
             }
 
             if (activeSlot == WeaponKind.Stun)
@@ -217,32 +211,43 @@ namespace Depths.Player
             return GetWeapon(activeSlot, GetSelectedIndex(activeSlot));
         }
 
-        // Keys 1/2: makes a slot the active one. It keeps the weapon that was last picked in it.
-        private void SelectSlot(WeaponKind slot)
+        // Q / E: in another slot, switches to this slot (with the weapon last used in it).
+        // Already in this slot: switches to the slot's other weapon.
+        private void PressSlotKey(WeaponKind slot)
         {
             if (slot != activeSlot)
             {
                 StopAiming(); // Leaving the extraction slot drops a held aim.
-            }
-            activeSlot = slot;
-            ShowSelection();
-        }
-
-        // Q/E: picks a weapon of the active slot. Ignored if that place is empty, and in the extraction slot
-        // while aiming or while its claw is out (the claw belongs to the selected extraction weapon).
-        private void SelectWeapon(int index)
-        {
-            if (GetWeapon(activeSlot, index) == null)
-            {
+                activeSlot = slot;
+                ShowSelection();
                 return;
             }
+
+            SwitchToNextWeapon();
+        }
+
+        // Switches to the next weapon of the active slot that isn't empty (with 2 per slot: the other one).
+        // Stays on the current weapon if the others are empty. Not in the extraction slot while aiming or while
+        // its claw is out: the claw belongs to the selected extraction weapon.
+        private void SwitchToNextWeapon()
+        {
             if (activeSlot == WeaponKind.Extraction && (isAiming || activeClaw != null))
             {
                 return;
             }
 
-            SetSelectedIndex(activeSlot, index);
-            ShowSelection();
+            WeaponData[] weapons = GetSlot(activeSlot);
+            int current = GetSelectedIndex(activeSlot);
+            for (int step = 1; step < weapons.Length; step++)
+            {
+                int next = (current + step) % weapons.Length;
+                if (weapons[next] != null)
+                {
+                    SetSelectedIndex(activeSlot, next);
+                    ShowSelection();
+                    return;
+                }
+            }
         }
 
         // The first weapon of each slot, with the stun slot active. When the sub is created and when a dive starts.
@@ -295,7 +300,10 @@ namespace Depths.Player
 
         // ---------------------------------------------------------------- Claw shot (extraction slot)
 
-        // Hold left click to aim, let go to fire. Runs every frame while the extraction slot is active.
+        // Hold left click to aim, let go to fire. Two times, so the aim feels instant but a stray click never fires:
+        //   - aimShowTime:  after this short hold the zoom and the arc appear (aiming starts).
+        //   - fireHoldTime: letting go fires only if left click was held at least this long; sooner just cancels.
+        // Runs every frame while the extraction slot is active.
         private void UpdateClawShot()
         {
             if (input.PrimaryFirePressedThisFrame())
@@ -309,17 +317,17 @@ namespace Depths.Player
 
             if (input.PrimaryFireReleasedThisFrame() || !input.PrimaryFireHeld())
             {
-                if (isAiming)
+                if (isAiming && Time.time - aimHoldStartTime >= fireHoldTime)
                 {
                     FireClaw();
                 }
-                StopAiming(); // A click shorter than aimHoldTime ends here without firing.
+                StopAiming(); // A click shorter than fireHoldTime ends here without firing.
                 return;
             }
 
-            // Held long enough: start aiming. If the claw isn't ready yet (still out, or cooling down),
+            // Held for a moment: start aiming. If the claw isn't ready yet (still out, or cooling down),
             // aiming starts as soon as it is, as long as the button stays held.
-            if (!isAiming && Time.time - aimHoldStartTime >= aimHoldTime && IsClawReady())
+            if (!isAiming && Time.time - aimHoldStartTime >= aimShowTime && IsClawReady())
             {
                 StartAiming();
             }

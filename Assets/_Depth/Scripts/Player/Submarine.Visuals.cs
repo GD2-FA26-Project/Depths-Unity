@@ -6,13 +6,22 @@ namespace Depths.Player
     //
     // Visuals: what the player sees of the sub, and nothing that changes how it plays.
     //   - The hull art faces the direction the sub is actually moving, and blinks after a hit.
+    //   - On the rope, while the player pulls: the hull faces away from the creature, and the hull and weapon art
+    //     shake harder the more the rope pulls back.
     //   - The hull can flash a color for a moment, when something big hits the sub.
-    //   - Values that only exist for the HUD and the results screen (depth, deepest depth, extraction bar,
-    //     dodge bar).
+    //   - Values that only exist for the HUD and the results screen (depth, deepest depth, extraction bar and
+    //     time left, dodge bar).
     public partial class Submarine
     {
         // How quickly a hull flash fades, per second. 3 = in a third of a second.
         private const float HullFlashFadeSpeed = 3f;
+
+        // While pulling, the hull only turns away from the creature once it is at least this far to one side,
+        // in units, so it doesn't flicker while the creature is right above or below.
+        private const float PullFacingMinDistance = 0.5f;
+
+        // How fast the hull shakes while pulling. Higher = a faster rattle.
+        private const float PullShakeSpeed = 25f;
 
         /// <summary>
         /// Tints the hull for a moment. Only looks: it does not hurt the sub or make it invulnerable.
@@ -34,9 +43,11 @@ namespace Depths.Player
             run.DeepestDepth = Mathf.Max(run.DeepestDepth, run.Depth);
 
             run.ExtractProgress = -1f;
+            run.ExtractTimeLeft = -1f;
             if (activeClaw != null)
             {
                 run.ExtractProgress = activeClaw.GetExtractProgress();
+                run.ExtractTimeLeft = activeClaw.GetExtractTimeLeft();
             }
 
             run.DodgeCharge = 1f - Mathf.Clamp01((nextDodgeTime - Time.time) / dodgeCooldown);
@@ -44,9 +55,21 @@ namespace Depths.Player
 
         // Face the direction the sub is actually moving left or right.
         // When reversing, the hull turns once the sub has slowed down and starts moving the other way.
+        // On the rope, while the player pulls, the hull faces away from the creature instead, so a yank back
+        // doesn't turn the sub around. Without keys it faces where it moves again, also when it's dragged in.
         // Only the hull art flips; the collider and the turret are not affected.
         private void UpdateFacing()
         {
+            if (IsPullingOnRope())
+            {
+                float awayFromCreature = body.position.x - activeClaw.transform.position.x;
+                if (Mathf.Abs(awayFromCreature) > PullFacingMinDistance)
+                {
+                    hullRenderer.flipX = awayFromCreature < 0f; // The creature is to the right: face left.
+                }
+                return; // Creature right above or below: keep facing the same way.
+            }
+
             float sidewaysSpeed = body.linearVelocity.x;
 
             if (sidewaysSpeed < -facingSpeedThreshold)
@@ -58,6 +81,38 @@ namespace Depths.Player
                 hullRenderer.flipX = false;  // Moving right: face right.
             }
             // Nearly still sideways (idle, or only moving up/down): keep facing the same way.
+        }
+
+        // While the player pulls on the rope, the hull and weapon art shake together: harder the more the rope
+        // pulls back. Only the art moves, never the body or the turret itself, so aiming, firing and the fight
+        // don't change.
+        private void UpdatePullShake()
+        {
+            Vector3 shake = Vector3.zero;
+            if (IsPullingOnRope())
+            {
+                float size = pullShake * activeClaw.GetRopeLoad();
+                float time = Time.time * PullShakeSpeed;
+                shake.x = (Mathf.PerlinNoise(time, 0f) * 2f - 1f) * size;    // Smooth noise, from -1 to 1.
+                shake.y = (Mathf.PerlinNoise(0f, time) * 2f - 1f) * size;
+            }
+            hullRenderer.transform.localPosition = hullRestPosition + shake;
+
+            // The weapon art sits on the turret, which turns while aiming, so its shake is added in world space.
+            // That way it moves exactly with the hull. Runs after aiming, so it uses this frame's turret angle.
+            weaponRenderer.transform.position = turret.TransformPoint(weaponRestPosition) + transform.TransformVector(shake);
+        }
+
+        // Is the player pulling on the rope right now: a tug of war is on, and the keys point at least
+        // a little away from the creature?
+        private bool IsPullingOnRope()
+        {
+            if (activeClaw == null || !activeClaw.IsTugging())
+            {
+                return false;
+            }
+            Vector2 awayFromCreature = body.position - (Vector2)activeClaw.transform.position;
+            return Vector2.Dot(GetSteering(), awayFromCreature) > 0f;
         }
 
         // Fades a flash out. Only touches the hull's color, the blink below owns its alpha.

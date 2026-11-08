@@ -6,6 +6,7 @@ namespace Depths.Combat
     /// How one kind of creature fights the claw in a tug of war. Numbers only: TugDuel runs the rules.
     /// By default it pulls steadily. Its Phases add everything else, each one an asset of its own.
     /// Each profile is one asset (e.g. CrabTug.asset) in _Depth/Data/Extraction. Several species can share one.
+    /// How each number is used in the physics: see "HOW THE PHYSICS WORKS" in TugDuel's header.
     ///
     /// Create one: right-click in the Project window > Create > Depths > Tug Profile.
     /// Use it: drag the asset into the Tug Profile field of a species' EnemyData.
@@ -36,6 +37,10 @@ namespace Depths.Combat
         [Tooltip("Extra speed away from the sub while the player isn't pulling, in units per second. " +
                  "Raise it with Distance To Win, so that letting go still loses quickly. 0 = no extra speed.")]
         public float letGoSpeed = 0f;
+
+        [Tooltip("Seconds the player has to tear the core out. When they run out, the creature breaks free. " +
+                 "0 = no limit. Leave room: about 1.5 times as long as a perfect duel.")]
+        [Min(0f)] public float timeLimit = 0f;
 
         [Header("Looks (only the art moves, the fight doesn't change; unused by a species with its own, like the worm)")]
         [Tooltip("How far the art shakes while the rope is under full load, in units.")]

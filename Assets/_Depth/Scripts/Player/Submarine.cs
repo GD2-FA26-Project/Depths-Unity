@@ -28,14 +28,15 @@ namespace Depths.Player
     ///   - Submarine.Movement.cs  WASD with a heavy underwater feel (speeds up gradually, drifts after you
     ///                            let go). Horizontal (propeller) and vertical (ballast) are tuned separately.
     ///                            Also the dodge (Space): a burst of speed on a cooldown.
-    ///   - Submarine.Weapons.cs   aiming (the turret points at the mouse), the two weapon slots (keys 1/2 pick the
-    ///                            active slot, Q/E its weapon) and firing (left click: a projectile from the stun
+    ///   - Submarine.Weapons.cs   aiming (the turret points at the mouse), the two weapon slots (Q = stun slot,
+    ///                            E = extraction slot; pressed again, the slot's other weapon) and firing (left click: a projectile from the stun
     ///                            slot; in the extraction slot, hold to aim the claw inside an arc and let go to
     ///                            fire it, only one claw out at a time). Movement.cs reads IsClawShotCommitted()
     ///                            to slow the sub and block the dodge while a claw shot is aimed or flying.
     ///   - Submarine.Health.cs    the hull (hits, invulnerability after a hit) and the oxygen (drains while
     ///                            the player has control): at 0 the sub is destroyed.
-    ///   - Submarine.Visuals.cs   the hull faces where it moves and blinks after a hit; HUD-only values (depth).
+    ///   - Submarine.Visuals.cs   the hull faces where it moves (on the rope: away from the creature while pulling)
+    ///                            and shakes while pulling hard; it blinks after a hit; HUD-only values (depth).
     /// Every field stays in this file: the Inspector lists fields in the order they are written, and across
     /// several files that order isn't guaranteed. The other files only hold methods.
     ///
@@ -57,8 +58,8 @@ namespace Depths.Player
         /// and the saved loadout use it too.
         /// CHANGE CHECKLIST (see ARCHITECTURE.md, "Change the number of weapons per slot"): also change
         /// the Stun Weapons and Extraction Weapons sizes on the Sub prefab, the stun-N / extraction-N elements
-        /// in Hud.uxml, the stun-N-slot / extraction-N-slot buttons in Base.uxml, and the weapon keys
-        /// (DepthsControls + InputReader.GetWeaponPressedThisFrame).
+        /// in Hud.uxml, and the stun-N-slot / extraction-N-slot buttons in Base.uxml. The keys need no change:
+        /// Q / E step through however many weapons a slot has.
         /// </summary>
         public const int WeaponsPerSlot = 2;
 
@@ -107,19 +108,23 @@ namespace Depths.Player
         [SerializeField] private float weaponArtAngle = -90f;
 
         [Header("Weapons")]
-        [Tooltip("The stun slot (key 1): weapons of Kind Stun. Q picks the first, E the second. Entries may be empty.")]
+        [Tooltip("The stun slot (Q): weapons of Kind Stun. Pressing Q again switches between them. Entries may be empty.")]
         [SerializeField] private WeaponData[] stunWeapons = new WeaponData[WeaponsPerSlot];
 
-        [Tooltip("The extraction slot (key 2): weapons of Kind Extraction. Q picks the first, E the second. Entries may be empty.")]
+        [Tooltip("The extraction slot (E): weapons of Kind Extraction. Pressing E again switches between them. Entries may be empty.")]
         [SerializeField] private WeaponData[] extractionWeapons = new WeaponData[WeaponsPerSlot];
 
         [Tooltip("The SpriteRenderer on the turret that shows the selected weapon of the active slot.")]
         [SerializeField] private SpriteRenderer weaponRenderer;
 
         [Header("Claw shot (extraction slot)")]
-        [Tooltip("How long left click must be held before aiming starts, in seconds. A shorter click does nothing, " +
-                 "so a stray click never fires the claw.")]
-        [SerializeField] private float aimHoldTime = 0.5f;
+        [Tooltip("How long left click must be held before the camera zooms in and the arc appears, in seconds. " +
+                 "Keep it tiny so aiming feels instant.")]
+        [SerializeField] private float aimShowTime = 0.05f;
+
+        [Tooltip("How long left click must be held before letting go fires the claw, in seconds. Letting go sooner " +
+                 "only cancels the aim, so a stray click never fires the claw.")]
+        [SerializeField] private float fireHoldTime = 0.25f;
 
         [Tooltip("While a claw shot is aimed, and until the claw latches (or comes back empty), the sub's top speed " +
                  "is multiplied by this, and it can't dodge. 1 = no slowdown.")]
@@ -160,6 +165,10 @@ namespace Depths.Player
                  "Stops the hull flickering left/right while the sub is nearly still.")]
         [SerializeField] private float facingSpeedThreshold = 0.3f;
 
+        [Tooltip("How far the hull and weapon art shake while the player pulls against a fully loaded rope, in units. " +
+                 "A looser rope shakes it less. 0 = no shake.")]
+        [SerializeField] private float pullShake = 0.06f;
+
         /// <summary>
         /// The player's sub that is currently in the scene, or null if there is none.
         /// Enemies use it to know whom to chase; GameFlow and the BaseScreen use it to find the sub.
@@ -172,7 +181,7 @@ namespace Depths.Player
         private Rigidbody2D body;                    // all files
         private Camera mainCamera;                   // Weapons (aiming)
         private Vector2 aimDirection = Vector2.right; // Weapons
-        private WeaponKind activeSlot;               // Weapons; the slot left click fires (keys 1/2)
+        private WeaponKind activeSlot;               // Weapons; the slot left click fires (Q / E)
         private int selectedStunWeapon;              // Weapons; index into stunWeapons
         private int selectedExtractionWeapon;        // Weapons; index into extractionWeapons
         private float nextStunFireTime;              // Weapons; shared by both stun weapons
@@ -189,6 +198,8 @@ namespace Depths.Player
         private Color normalHullColor;               // Visuals; the hull's color without a flash
         private Color hullFlashColor;                // Visuals
         private float hullFlashAmount;               // Visuals; 0 = no flash, 1 = a flash just started
+        private Vector3 hullRestPosition;            // Visuals; where the hull art sits when it isn't shaking
+        private Vector3 weaponRestPosition;          // Visuals; the same for the weapon art, on the turret
         private bool isDestroyed;                    // Health; checked everywhere
         private bool ranOutOfOxygen;                 // Health; why it was destroyed: true = air, false = hull
         private bool playerControl;                  // this file; starts false: the sub only moves once SetPlayerControl(true) is called
@@ -210,6 +221,8 @@ namespace Depths.Player
             body = GetComponent<Rigidbody2D>();
             mainCamera = Camera.main;
             normalHullColor = hullRenderer.color;
+            hullRestPosition = hullRenderer.transform.localPosition;
+            weaponRestPosition = weaponRenderer.transform.localPosition;
 
             CheckWeaponSetup();                // Submarine.Weapons.cs
             ResetWeaponSelection();            // Submarine.Weapons.cs; shows the first stun weapon on the turret
@@ -261,6 +274,7 @@ namespace Depths.Player
             UpdateOxygen();                    // Submarine.Health.cs
             UpdateRunDisplayValues();          // Submarine.Visuals.cs
             UpdateFacing();                    // Submarine.Visuals.cs
+            UpdatePullShake();                 // Submarine.Visuals.cs
             UpdateHullFlash();                 // Submarine.Visuals.cs
             UpdateDamageBlink();               // Submarine.Visuals.cs
         }

@@ -147,6 +147,39 @@ namespace Depths.Combat
         }
 
         /// <summary>
+        /// How long the player has left in the current extraction, for showing it on screen.
+        /// </summary>
+        /// <returns>Seconds while latched. -1 when not latched, or when the creature has no Time Limit.</returns>
+        public float GetExtractTimeLeft()
+        {
+            if (duel == null)
+            {
+                return -1f;
+            }
+            return duel.GetTimeLeft();
+        }
+
+        /// <summary>
+        /// Is a tug of war going on right now? The sub uses it for its looks on the rope (facing, straining).
+        /// </summary>
+        /// <returns>True while latched and the duel runs. False while flying, and while reeling back.</returns>
+        public bool IsTugging()
+        {
+            return duel != null;
+        }
+
+        /// <summary>How hard the rope pulls the sub right now, for showing the strain.</summary>
+        /// <returns>0 when the rope isn't stretched or there is no duel, 1 at full load.</returns>
+        public float GetRopeLoad()
+        {
+            if (duel == null)
+            {
+                return 0f;
+            }
+            return duel.GetRopeLoad();
+        }
+
+        /// <summary>
         /// Has this claw latched onto a core? It stays true after the duel, while the claw reels back.
         /// The sub uses it to know when a shot stops holding it back: until the claw latches, or comes back
         /// empty, the sub is slowed (see Submarine.IsClawShotCommitted).

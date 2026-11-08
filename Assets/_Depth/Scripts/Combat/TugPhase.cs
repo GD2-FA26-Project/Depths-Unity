@@ -8,7 +8,7 @@ namespace Depths.Combat
         None,
         Latched,      // the claw caught the core
         SurgeDodged,  // a correct dodge: the creature is dragged in
-        SurgeHit,     // a missed surge: the creature drags the sub
+        SurgeHit,     // a missed surge: the creature drags the sub. Its slipping back costs bar, see TugDuel.ReportMoment
         CoreOut,      // the player won
         BrokeFree,    // the creature won
     }
@@ -38,6 +38,8 @@ namespace Depths.Combat
     /// One phase while it plays: it decides how the creature moves, and remembers how far along it is.
     /// A plain class, not an asset. TugDuel creates one through TugPhase.Begin and drops it when it is finished.
     /// All speeds are along the rope: + toward the sub, - away from it.
+    /// GetWantedSpeed replaces only the "player pull + Steady Offset" part of the creature's speed. TugDuel still
+    /// takes off Let Go Speed and still keeps a slack rope from bringing the creature in (see TugDuel's header).
     /// </summary>
     public abstract class TugPhaseRun
     {

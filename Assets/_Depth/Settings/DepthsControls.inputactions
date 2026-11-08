@@ -57,27 +57,7 @@
                     "priority": 0
                 },
                 {
-                    "name": "SelectSlot1",
-                    "type": "Button",
-                    "id": "be876686-b974-46c0-8adf-db8e399f101a",
-                    "expectedControlType": "Button",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false,
-                    "priority": 0
-                },
-                {
-                    "name": "SelectSlot2",
-                    "type": "Button",
-                    "id": "f45390e3-aa44-4542-b379-f340fe29073d",
-                    "expectedControlType": "Button",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false,
-                    "priority": 0
-                },
-                {
-                    "name": "SelectWeapon1",
+                    "name": "StunSlot",
                     "type": "Button",
                     "id": "0f31d83d-817f-422f-b802-8b15756e6bf2",
                     "expectedControlType": "Button",
@@ -87,7 +67,7 @@
                     "priority": 0
                 },
                 {
-                    "name": "SelectWeapon2",
+                    "name": "ExtractionSlot",
                     "type": "Button",
                     "id": "865aebcf-3488-401a-8d84-9e2d4e3b3f2e",
                     "expectedControlType": "Button",
@@ -199,34 +179,12 @@
                 },
                 {
                     "name": "",
-                    "id": "c0c2cf87-2b49-4904-990c-f9522e4ad766",
-                    "path": "<Keyboard>/1",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "SelectSlot1",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "e5c2ae34-6a43-4002-a03e-7596f494d495",
-                    "path": "<Keyboard>/2",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "SelectSlot2",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
                     "id": "53de909b-1a04-4635-89b6-c6a181b798f7",
                     "path": "<Keyboard>/q",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
-                    "action": "SelectWeapon1",
+                    "action": "StunSlot",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
@@ -237,7 +195,7 @@
                     "interactions": "",
                     "processors": "",
                     "groups": "",
-                    "action": "SelectWeapon2",
+                    "action": "ExtractionSlot",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

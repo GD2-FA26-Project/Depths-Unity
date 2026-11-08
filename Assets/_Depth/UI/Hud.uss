@@ -81,6 +81,22 @@
     background-color: rgb(255, 200, 60);
 }
 
+/* The title on the left, the time left on the right. */
+.extract-title-row {
+    flex-direction: row;
+    justify-content: space-between;
+}
+
+/* Time left, in whole seconds. (".panel" in front so it wins over ".panel Label".) */
+.panel .extract-time {
+    color: rgb(255, 200, 60);
+}
+
+/* The last seconds: blinks red. Hud.cs adds/removes this class. */
+.panel .extract-time--urgent {
+    color: rgb(255, 70, 60);
+}
+
 /* ---------- Dodge bar (above the weapon slots) ---------- */
 
 .dodge-panel {
@@ -104,14 +120,14 @@
     opacity: 0.5;
 }
 
-/* The active slot (keys 1/2): fully visible, with a colored edge. Hud.cs adds/removes this class. */
+/* The active slot (Q / E): fully visible, with a colored edge. Hud.cs adds/removes this class. */
 .slot--active {
     opacity: 1;
     border-left-width: 4px;
     border-color: rgb(255, 200, 60);
 }
 
-/* One weapon in a slot, with its key (Q or E) in front. Faded unless it is the slot's selected one. */
+/* One weapon in a slot. Faded unless it is the slot's selected one. */
 .slot-weapon {
     opacity: 0.5;
 }

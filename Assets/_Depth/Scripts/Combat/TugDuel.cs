@@ -8,21 +8,75 @@ namespace Depths.Combat
     /// THE RULES OF ONE TUG OF WAR. A plain class, not a component: the Claw creates one when it latches
     /// and calls Step every physics step until the duel is won or lost.
     ///
-    /// Owns: how fast the creature moves, how hard the rope pulls the sub, the tug bar, and which phase plays.
+    /// Owns: how fast the creature moves, how hard the rope pulls the sub, the tug bar, the time limit,
+    ///       and which phase plays.
     /// Never does: hold tuning numbers (the claw's are in WeaponData, the creature's in TugProfile and its
     ///       phases), know what a phase does (see TugPhase), decide what happens when the duel ends (the Claw
     ///       does) or draw anything.
     ///
-    /// The sub keeps its normal controls. The fight comes from two rules:
-    ///   - The creature's speed along the rope is the speed the player is pulling with, plus an offset.
-    ///     It uses the keys, not the sub's real speed, so that pulling can change the rope's length.
-    ///     While the player isn't pulling, Let Go Speed is taken off too, so letting go loses quickly.
-    ///   - When the rope is stretched past its length it pulls the sub back. While the player pulls away,
-    ///     the sub recovers faster (Recovery Boost), so a yank doesn't leave the rope slack for long.
-    /// By default the creature pulls steadily (Steady Offset). The phases in its TugProfile play in order,
-    /// with Steady Time between them, and each one decides how the creature moves while it plays.
-    /// The bar follows where the creature really went, measured from its core, while the rope is tight.
-    /// So walls count too: a creature held still by a wall moves the bar neither way.
+    /// ---------------------------------------------------------------- HOW THE PHYSICS WORKS
+    ///
+    /// Everything happens on one line: the rope, from the core to the sub. Speeds along it are
+    /// + toward the sub and - away from it. Sideways movement is left alone by every rule below.
+    ///
+    /// THE ROPE
+    ///   - Its length is fixed when the claw latches: the distance at that moment, but at least Min Rope Length.
+    ///     It never changes during the duel. Only the distance between the sub and the core changes.
+    ///   - Stretch = distance / length - 1. At 0 or below the rope is slack and does nothing.
+    ///   - It counts as tight from 99.5% of its length (TightFraction). Only a tight rope moves the bar.
+    ///   - It works like a one-way spring on the sub only: it pulls the sub, never pushes it,
+    ///     and never pulls the creature at all.
+    ///
+    /// THE CREATURE (MoveCreature)
+    ///   Its velocity is set directly every step (Enemy.MoveInTug), it is not pushed by forces.
+    ///   Walls still stop it as usual.
+    ///     pull         = how directly the keys point away from the core: 1 = straight away, 0 = sideways or no keys
+    ///     player pull  = Pull Speed (claw) * pull
+    ///     wanted speed = player pull + Steady Offset                    (a playing phase replaces this line)
+    ///     wanted speed = wanted speed - Let Go Speed * (1 - pull)       (letting go loses quickly)
+    ///     slack rope   : wanted speed is capped at 0, so it never swims toward the sub on its own
+    ///     speed        = moves toward wanted speed by Creature Acceleration per second, so it has weight
+    ///   It reads the keys, not the sub's real speed, so a sub held back by the rope still counts as pulling.
+    ///   Steady Offset is negative, so even at full pull the creature only comes in at Pull Speed + Steady Offset.
+    ///
+    /// THE SUB (PullSub)
+    ///   The sub keeps its normal controls and its own physics. The rope only changes its velocity while stretched:
+    ///     pull back = Rope Stiffness * stretch + Rope Damping * (how fast the gap is growing, 0 if it isn't)
+    ///     the sub's velocity toward the core grows by pull back * step time
+    ///   Stiffness is per fraction of the length, so short and long ropes feel the same. Damping calms the bouncing.
+    ///   Then a hard limit: the sub may move away no faster than the core plus what is left before Max Stretch,
+    ///   so the rope never stretches past Max Stretch. This is what makes a creature's surge yank the sub.
+    ///   While the player pulls (pull above 0.5, about 60 degrees), the sub's acceleration is multiplied by
+    ///   Recovery Boost, so it gets back up to speed quickly after a yank.
+    ///
+    /// THE TUG BAR (UpdateProgress)
+    ///   Starts at 0.5. In each step the rope is tight, it reads how far the core really went toward the sub,
+    ///   but it only counts new ground:
+    ///     - The core slips back while the player pulls (pull above 0.5): the bar stays, and Distance Behind
+    ///       remembers how far it slipped.
+    ///     - The core comes in: it first makes up Distance Behind (back to old ground gains nothing),
+    ///       only the rest counts.
+    ///     - The core slips back while the player isn't pulling, or during a missed surge (from SurgeHit until
+    ///       the creature eases off): it counts in full.
+    ///     bar = bar + counted movement / (2 * Distance To Win)
+    ///   So small tugs never cost bar while the player pulls, and their back and forth never earns any either.
+    ///   Distance To Win toward the sub tears the core out, and the same distance away lets it break free.
+    ///   It is measured from the core's real physics position, so walls count: a creature held still by a wall
+    ///   moves the bar neither way. While the rope is slack, the core's movement is thrown away.
+    ///
+    /// TIME LIMIT (GetTimeLeft)
+    ///   With a Time Limit in the TugProfile, the clock runs every step, never paused. When it runs out the duel
+    ///   is lost, the same as an empty bar. 0 = no limit.
+    ///
+    /// ROPE LOAD (GetRopeLoad)
+    ///   The last pull back / FullLoadForce, capped at 1. Only for looks (rope, creature shaking), changes nothing.
+    ///
+    /// PHASES (UpdatePhase)
+    ///   Steady Time of steady pull, then the next phase in the TugProfile's list, then steady again, and so on,
+    ///   starting over at the end of the list. A playing phase picks the creature's wanted speed and acceleration
+    ///   (see TugPhaseRun). The Let Go Speed and slack rope rules above still apply after it.
+    ///
+    /// ONE STEP, in order: bar (from the core's movement since last step), phase, creature, sub.
     /// </summary>
     public class TugDuel
     {
@@ -45,6 +99,9 @@ namespace Depths.Combat
 
         private float creatureSpeed;             // along the rope, units per second: + toward the sub, - away from it
         private float progress = 0.5f;           // 0 = it breaks free, 1 = core torn out
+        private float timeLeft;                  // seconds until the creature breaks free; unused without a Time Limit
+        private float distanceBehind;            // how far the core slipped back while the player pulled, not made up yet
+        private bool surgeHitting;               // a missed surge is dragging the creature away: slipping back costs bar
         private Vector2 lastCorePosition;
         private float ropeForce;                 // how hard the rope pulled the sub in the last step
 
@@ -76,6 +133,7 @@ namespace Depths.Combat
             ropeLength = Mathf.Max(Vector2.Distance(sub.GetPhysicsPosition(), lastCorePosition), weapon.minRopeLength);
             steadyTimeLeft = profile.steadyTime;
             seenDodges = sub.GetDodgeCount();
+            timeLeft = profile.timeLimit;
         }
 
         /// <summary>
@@ -85,6 +143,8 @@ namespace Depths.Combat
         /// </summary>
         public void Step()
         {
+            timeLeft = Mathf.Max(timeLeft - Time.fixedDeltaTime, 0f);
+
             Vector2 corePosition = GetCorePosition();
             Vector2 fromCore = sub.GetPhysicsPosition() - corePosition;
             float distance = fromCore.magnitude;
@@ -93,10 +153,11 @@ namespace Depths.Combat
                 return; // Exactly on top of each other: there is no rope direction.
             }
             Vector2 awayFromCore = fromCore / distance;
+            float pull = GetPull(awayFromCore);
 
-            UpdateProgress(corePosition, awayFromCore, distance);
+            UpdateProgress(corePosition, awayFromCore, distance, pull);
             UpdatePhase();
-            MoveCreature(awayFromCore, distance);
+            MoveCreature(awayFromCore, distance, pull);
             PullSub(awayFromCore, distance);
         }
 
@@ -117,14 +178,28 @@ namespace Depths.Combat
         }
 
         /// <summary>Has the creature broken free?</summary>
-        /// <returns>True once the bar is empty. The Claw then ends the duel.</returns>
+        /// <returns>True once the bar is empty, or the Time Limit has run out. The Claw then ends the duel.</returns>
         public bool IsLost()
         {
-            return progress <= 0f;
+            bool timeIsUp = profile.timeLimit > 0f && timeLeft <= 0f;
+            return progress <= 0f || timeIsUp;
+        }
+
+        /// <summary>How long the player has left to tear the core out, for showing it on screen.</summary>
+        /// <returns>Seconds. -1 when the creature has no Time Limit.</returns>
+        public float GetTimeLeft()
+        {
+            if (profile.timeLimit <= 0f)
+            {
+                return -1f;
+            }
+            return timeLeft;
         }
 
         /// <summary>
         /// Tells the duel a big moment just happened, so the Claw can show it. Phases call this.
+        /// SurgeHit also counts for the bar: until the creature eases off, slipping back costs bar in full,
+        /// even while the player pulls. So report it when the player failed a move.
         ///
         /// Example (in DrummerPhase):  duel.ReportMoment(TugMoment.SurgeHit);
         /// </summary>
@@ -132,6 +207,10 @@ namespace Depths.Combat
         public void ReportMoment(TugMoment newMoment)
         {
             moment = newMoment;
+            if (newMoment == TugMoment.SurgeHit)
+            {
+                surgeHitting = true;
+            }
         }
 
         /// <summary>
@@ -186,12 +265,28 @@ namespace Depths.Combat
 
         // ---------------------------------------------------------------- One step
 
-        // Moves the bar by how far the core really went since the last step. A slack rope moves nothing.
-        private void UpdateProgress(Vector2 corePosition, Vector2 awayFromCore, float distance)
+        // Moves the bar by how far the core really went since the last step, but only by new ground:
+        // while the player pulls, slipping back costs nothing, and coming back to where it was gains nothing.
+        // A slack rope moves nothing.
+        private void UpdateProgress(Vector2 corePosition, Vector2 awayFromCore, float distance, float pull)
         {
             if (distance >= ropeLength * TightFraction)
             {
                 float moved = Vector2.Dot(corePosition - lastCorePosition, awayFromCore);
+                bool playerDoesRight = pull > PullingDot && !surgeHitting;
+
+                if (moved < 0f && playerDoesRight)
+                {
+                    distanceBehind += -moved;   // Slipped back: the bar stays, but remember how far.
+                    moved = 0f;
+                }
+                else if (moved > 0f && distanceBehind > 0f)
+                {
+                    float regained = Mathf.Min(moved, distanceBehind);
+                    distanceBehind -= regained; // Only back to old ground: no gain for that part.
+                    moved -= regained;
+                }
+
                 progress = Mathf.Clamp01(progress + moved / (2f * profile.distanceToWin));
             }
             lastCorePosition = corePosition;
@@ -238,9 +333,8 @@ namespace Depths.Combat
 
         // The creature's speed changes gradually, so it has weight. It never swims toward the sub on a
         // slack rope: it can only be dragged in by a tight one.
-        private void MoveCreature(Vector2 awayFromCore, float distance)
+        private void MoveCreature(Vector2 awayFromCore, float distance, float pull)
         {
-            float pull = GetPull(awayFromCore);
             if (pull > PullingDot)
             {
                 sub.BoostAccelerationThisStep(weapon.recoveryBoost);
@@ -261,7 +355,12 @@ namespace Depths.Combat
                 targetSpeed = Mathf.Min(0f, targetSpeed);
             }
 
-            creatureSpeed = Mathf.MoveTowards(creatureSpeed, targetSpeed, acceleration * Time.fixedDeltaTime);
+            float newSpeed = Mathf.MoveTowards(creatureSpeed, targetSpeed, acceleration * Time.fixedDeltaTime);
+            if (newSpeed > creatureSpeed)
+            {
+                surgeHitting = false; // The creature eases off, so a missed surge is over.
+            }
+            creatureSpeed = newSpeed;
             enemy.MoveInTug(awayFromCore * creatureSpeed);
         }
 

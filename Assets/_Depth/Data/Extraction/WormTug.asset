@@ -19,8 +19,9 @@ MonoBehaviour:
   steadyTime: 2
   distanceToWin: 15
   letGoSpeed: 2
-  strainShake: 0
-  warningShake: 0
-  warningSwell: 0
-  tiredSag: 0
-  kickShake: 0
+  timeLimit: 22
+  strainShake: 0.04
+  warningShake: 0.1
+  warningSwell: 0.3
+  tiredSag: 0.08
+  kickShake: 0.25

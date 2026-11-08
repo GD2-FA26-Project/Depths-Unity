@@ -19,6 +19,7 @@ MonoBehaviour:
   steadyTime: 1
   distanceToWin: 8
   letGoSpeed: 0
+  timeLimit: 14
   strainShake: 0.04
   warningShake: 0.1
   warningSwell: 0.3

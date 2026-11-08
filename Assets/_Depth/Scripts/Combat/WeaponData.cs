@@ -8,8 +8,8 @@ namespace Depths.Combat
     /// </summary>
     public enum WeaponKind
     {
-        Stun,        // stun slot (key 1): fires a Projectile (torpedo, gun) that stuns what it hits
-        Extraction,  // extraction slot (key 2): launches the Claw on a line, which latches onto a
+        Stun,        // stun slot (Q): fires a Projectile (torpedo, gun) that stuns what it hits
+        Extraction,  // extraction slot (E): launches the Claw on a line, which latches onto a
                      // stunned enemy's core and extracts salvage
     }
 
@@ -38,8 +38,8 @@ namespace Depths.Combat
         public Sprite turretSprite;
 
         [Header("Firing")]
-        [Tooltip("Stun: fires a projectile that stuns (stun slot, key 1). " +
-                 "Extraction: launches the extraction claw (extraction slot, key 2).")]
+        [Tooltip("Stun: fires a projectile that stuns (stun slot, Q). " +
+                 "Extraction: launches the extraction claw (extraction slot, E).")]
         public WeaponKind kind = WeaponKind.Stun;
 
         [Tooltip("What this weapon fires when Kind = Stun. A prefab with a Projectile component.")]

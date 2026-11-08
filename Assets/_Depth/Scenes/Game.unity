@@ -1548,6 +1548,10 @@ PrefabInstance:
       propertyPath: aimLaserLine
       value: 
       objectReference: {fileID: 0}
+    - target: {fileID: 4613501927562392216, guid: 93723ff751e88954dab3707759ac0b0b, type: 3}
+      propertyPath: fireHoldTime
+      value: 0.5
+      objectReference: {fileID: 0}
     - target: {fileID: 7592689651247217420, guid: 93723ff751e88954dab3707759ac0b0b, type: 3}
       propertyPath: m_Name
       value: Sub
