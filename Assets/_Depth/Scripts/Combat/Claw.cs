@@ -65,10 +65,11 @@ namespace Depths.Combat
         [Tooltip("The kick when the claw latches on.")]
         [SerializeField] private float latchKick = 0.2f;
 
-        [Tooltip("The kick of a correct dodge.")]
+        [Tooltip("The kick of a correct answer: a dodged surge, or a charge that misses.")]
         [SerializeField] private float dodgeKick = 0.5f;
 
-        [Tooltip("The kick of a surge that hits. Keep it stronger than a dodge: the player should feel a miss.")]
+        [Tooltip("The kick of a failed answer: a surge or a charge that hits. Keep it stronger than a correct answer: " +
+                 "the player should feel a miss.")]
         [SerializeField] private float surgeKick = 0.8f;
 
         [Tooltip("The kick when the core comes out.")]

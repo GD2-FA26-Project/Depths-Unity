@@ -89,6 +89,7 @@ Scripts/
 │   ├── TugProfile.cs         [data] how one creature fights: steady pull, its phases, distance to win, time limit
 │   ├── TugPhase.cs           base for tug phases: the asset (numbers) and the run (one phase while it plays)
 │   ├── DrummerPhase.cs       [data] a tug phase: small tugs and surges with their own rhythm, ending in Tired
+│   ├── ChargePhase.cs        [data] a tug phase: winds up, locks its aim and rams straight at the sub; dazed if it misses
 │   └── WeaponData.cs         [data] one weapon: its kind (= its slot: Stun or Extraction), turret sprite,
 │                             projectile or claw prefab, cooldown, speed, stun, push, rope
 │
@@ -151,7 +152,7 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 | **Enemy / Worm** | how a species moves, attacks, gets stunned and extracted | — |
 | **Claw** | the claw's journey (flying, latched, reeling), whether it has latched (the sub polls `HasLatched()`), starting and ending the duel, how the rope looks, the kicks | the rules of the duel, slowing the sub |
 | **TugDuel** | how fast the creature moves on the rope, how hard the rope pulls the sub, the tug bar, the time limit, which phase plays | tuning numbers, knowing what a phase does, deciding what happens when the duel ends (the Claw does), drawing |
-| **TugPhase / DrummerPhase** | how the creature moves while that phase plays, and when the phase ends | the rope, the bar |
+| **TugPhase / DrummerPhase / ChargePhase** | how the creature moves while that phase plays, its warning color, and when the phase ends | the rope; the bar, except through `TugDuel.LoseBar` and `TugDuel.GainBar` |
 | **DiveDirector** | the dive's layout: which rooms, where, how they connect, capping unused doors; the seed; each room's enemies (one of its `RoomData`'s combinations, by weight). Planned: which room the sub is in (camera bounds, telling a room the sub entered) | running a room's fight, knowing about phases or screens |
 | **Room** | its shape facts (size, doors, enemy spawn spots), read from its children; what's wrong with it (`FindProblems`); the door width (`Room.DoorWidth`); spawning the enemies it was given (`SpawnEnemies`). Planned: its own fight (spawning them when the sub enters, locking its doors until they're beaten) | choosing its enemies or its neighbours |
 | **RoomData** | a room's tuning: which prefab, type, weight, max uses, which enemy combinations it can get; what's wrong with it (`FindProblems`, including its prefab's problems) | the room's shape (read from the prefab) |
@@ -341,12 +342,17 @@ If you give the DiveCamera a priority, raise those two.
 2. A class extending `TugPhaseRun` (a private class inside the first one is fine): it decides the creature's wanted
    speed and when the phase is finished, and holds everything the phase has to remember. Never store that on the
    asset: creatures share assets.
-3. Optional overrides: `OnDodge`, `GetWarning` (the red glow), `IsResting` (looks tired), `GetAcceleration`.
+3. Optional overrides: `OnDodge`, `GetWarning` (the glow), `GetWarningColor` (a new kind of move needs its own color,
+   so the player knows which answer to give), `IsResting` (looks tired), `GetAcceleration`, and `IsMovingFreely` +
+   `GetFreeVelocity` for a straight move that ignores the rope, and `HasAim` + `GetAimPoint` to ask the creature to
+   aim at a point (each species decides what that means for its body; see `ChargePhase`).
    A big moment gets a kick with `duel.ReportMoment`; a new kind of moment also needs a kick in `Claw.PlayMoment`.
    Report `TugMoment.SurgeHit` when the player failed a move: it is the only way the creature's pull costs bar while
-   the player pulls.
+   the player pulls. A failed move that doesn't move the core (a ram) takes bar directly with `duel.LoseBar`;
+   a reward for a correct answer (dazed after a missed charge) adds bar directly with `duel.GainBar`.
 4. A phase that asks for a dodge must wait until the dodge will be ready (`duel.GetDodgeCooldownLeft()`), so a correct
-   dodge is never blocked. See `DrummerPhase`.
+   dodge is never blocked. See `DrummerPhase`. A phase whose answer is plain swimming (`ChargePhase`) must give the
+   sub enough time to swim it, even at its slowest (up or down).
 5. An asset of it in `_Depth/Data/Extraction`, dragged into the **Phases** list of a `TugProfile`. `TugDuel` doesn't change.
 
 ### Tune a creature's duel
@@ -551,6 +557,13 @@ back toward the target.
   in the last moment (`dodgeWindow`, any direction) pulls it in, and a miss or an early dodge lets the surge hit.
   Dodged surges are how the player wins (a Crab takes 2, a Worm 4), because holding alone gains very little. Tired
   ends the phase, only if the last surge was dodged. A surge waits until the dodge will be ready for its window.
+- **Charge phase:** the creature stops and glows purple while it aims at the sub, then its aim locks and it rams in a
+  straight line past that point, ignoring the rope (a free move: the only time the creature may swim toward the sub on a
+  slack rope). The answer is to get out of its line, not to pull: swimming is enough, a dodge makes it easy. A hit
+  shoves the sub and takes `hitCost` of the bar directly. A miss leaves it dazed: it barely fights while dragged in,
+  the bar fills by `dazedReward` on top, and its time only runs while the rope is tight. Both answers' kicks reuse
+  the dodge and surge kicks. A hit is real contact between the creature's colliders and the sub's. From the wind-up
+  on, the phase asks the creature to aim at its target (`HasAim`, `GetAimPoint`): the worm swims around like a snake and charges head first, the crab doesn't turn.
 - The dodge (Space) is a burst of speed on a cooldown, with no immunity. It only pulls the creature when it answers a
   surge: a free pull would let mashing win. Dodging away from the creature pulls it furthest, because the rope stays tight.
 - The rope is only looks (`Claw.Rope.cs`): it follows the real distance and never pulls anything. It doesn't collide
@@ -576,11 +589,19 @@ back toward the target.
   Kinematic and are placed along the recorded path of the head (`trail`), `segmentSpacing` apart,
   like train cars. Any part's collider routes hits to the `Worm` through `GetComponentInParent`.
   Parts only rotate to face along the path; they are never flipped (team decision).
-- Worm on the rope: the trail is not used. The duel moves back and forth along one line, so the trail would fold back
-  on itself and the core would move against the duel. Instead the hooked part moves exactly as the duel wants, and
-  the other parts line up behind it with the head away from the sub. Its art swims like a snake (`PoseTugArt`), and
-  the rope's end swings along (`GetHookArtOffset`, drawn by the Claw through `Enemy.GetHookPosition`); the duel
-  still uses the real core. The trail restarts from where the parts are when the duel ends.
+- Worm on the rope is lined up: the trail is not used. The duel moves back and forth along one line, so the trail
+  would fold back on itself and the core would move against the duel. Instead the hooked part moves exactly as the
+  duel wants, and the other parts line up behind it with the head away from the sub. Its art swims like a snake
+  (`PoseTugArt`), and the rope's end swings along (`GetHookArtOffset`, drawn by the Claw through
+  `Enemy.GetHookPosition`); the duel still uses the real core.
+- Worm on the rope is swimming while the phase aims at a point (a charge) and for a big turn (over 90°): the head
+  swims a path, a short curve of fixed radius that runs without a corner into a straight line at the target, and the
+  body follows its trail, so it never spins around its middle. The path is planned again each step from the head, so
+  it follows a moving target (the sub during the wind-up) and keeps its shape for a still one. It swims the curve at a
+  fixed bend speed; on the line it takes the duel's speed when that points ahead (the charge) and creeps while it
+  still aims, so turn and charge flow as one move. Its speed always changes smoothly, and it can't swim backward. It
+  lines up again once it no longer aims and faces away from the sub. The turn moves the real core along the trail,
+  so it tugs the rope a little. The trail restarts from where the parts are when the duel ends.
 - Worm drawing order is set in code: the head keeps its Order in Layer, each following part is one
   lower. A Sorting Group on the root keeps all parts together relative to other objects.
 

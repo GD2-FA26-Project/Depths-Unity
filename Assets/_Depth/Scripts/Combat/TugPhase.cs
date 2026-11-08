@@ -9,6 +9,8 @@ namespace Depths.Combat
         Latched,      // the claw caught the core
         SurgeDodged,  // a correct dodge: the creature is dragged in
         SurgeHit,     // a missed surge: the creature drags the sub. Its slipping back costs bar, see TugDuel.ReportMoment
+        ChargeMissed, // the player got out of a charge's line: the creature thunders past
+        ChargeHit,    // a charge rammed the sub
         CoreOut,      // the player won
         BrokeFree,    // the creature won
     }
@@ -40,9 +42,13 @@ namespace Depths.Combat
     /// All speeds are along the rope: + toward the sub, - away from it.
     /// GetWantedSpeed replaces only the "player pull + Steady Offset" part of the creature's speed. TugDuel still
     /// takes off Let Go Speed and still keeps a slack rope from bringing the creature in (see TugDuel's header).
+    /// The one way around those rules is IsMovingFreely, for a straight move that ignores the rope (e.g. a charge).
     /// </summary>
     public abstract class TugPhaseRun
     {
+        /// <summary>The color of a warning, unless a phase picks its own (GetWarningColor). Red = a surge is coming.</summary>
+        public static readonly Color SurgeWarningColor = new Color(1f, 0.15f, 0.1f);
+
         protected readonly TugDuel duel;
 
         protected TugPhaseRun(TugDuel duel)
@@ -84,10 +90,56 @@ namespace Depths.Combat
         /// <summary>
         /// How strongly the creature should show that something is coming. Default: not at all.
         /// </summary>
-        /// <returns>0 = normal colors, 1 = fully red.</returns>
+        /// <returns>0 = normal colors, 1 = fully in the warning color.</returns>
         public virtual float GetWarning()
         {
             return 0f;
+        }
+
+        /// <summary>
+        /// The color the creature turns while it warns. Each kind of move needs its own, so the player knows
+        /// which answer to give. Default: red, for a surge.
+        /// </summary>
+        /// <returns>The warning color.</returns>
+        public virtual Color GetWarningColor()
+        {
+            return SurgeWarningColor;
+        }
+
+        /// <summary>
+        /// Is the creature moving on its own right now, in a straight line that ignores the rope (e.g. a charge)?
+        /// While true, TugDuel moves it by GetFreeVelocity and skips its rope rules: no player pull, no Let Go Speed,
+        /// and it may swim toward the sub on a slack rope. Default: no.
+        /// </summary>
+        /// <returns>True while GetFreeVelocity should move the creature.</returns>
+        public virtual bool IsMovingFreely()
+        {
+            return false;
+        }
+
+        /// <summary>
+        /// Is the creature aiming at a point right now (e.g. while it winds up and makes a charge)? Then
+        /// GetAimPoint says where. Only a wish: each species decides what aiming means for its body (the worm swims
+        /// a curve that turns into a straight line at the point, the crab doesn't turn). Default: no.
+        /// </summary>
+        /// <returns>True while GetAimPoint is the creature's target.</returns>
+        public virtual bool HasAim()
+        {
+            return false;
+        }
+
+        /// <summary>Where the creature aims while HasAim is true. Default: nowhere (0, 0).</summary>
+        /// <returns>A point in world space.</returns>
+        public virtual Vector2 GetAimPoint()
+        {
+            return Vector2.zero;
+        }
+
+        /// <summary>The creature's velocity while IsMovingFreely is true. Default: still.</summary>
+        /// <returns>Velocity in world space, in units per second.</returns>
+        public virtual Vector2 GetFreeVelocity()
+        {
+            return Vector2.zero;
         }
 
         /// <summary>
