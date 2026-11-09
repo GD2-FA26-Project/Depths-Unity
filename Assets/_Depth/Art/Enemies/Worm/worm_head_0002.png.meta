@@ -118,8 +118,8 @@ TextureImporter:
       name: worm_head_0002_0
       rect:
         serializedVersion: 2
-        x: 342
-        y: 189
+        x: 241
+        y: 259
         width: 120
         height: 100
       alignment: 0
