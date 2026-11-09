@@ -27,4 +27,4 @@ MonoBehaviour:
   dodgePullSpeed: 5
   dodgePullTime: 0.35
   tiredTime: 2.5
-  tiredOffset: -1
+  tiredOffset: 0
