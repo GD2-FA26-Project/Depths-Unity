@@ -17,13 +17,25 @@ namespace Depths.Enemies
 
         private float nextShotTime;
 
+        private RigidbodyConstraints2D originalConstraints;
+
+        protected override void Awake()
+        {
+            base.Awake();
+
+            originalConstraints = body.constraints;
+        }
+
         protected override void Update()
         {
             base.Update();
 
             bool stunned = IsStunned();
 
-            Debug.Log($"Coral Update stunned={stunned}");
+            // Coral-specific stun behavior
+            body.constraints = IsStunned()
+                ? RigidbodyConstraints2D.FreezeRotation
+                : originalConstraints;
 
             if (stunned)
                 return;
@@ -33,13 +45,7 @@ namespace Depths.Enemies
 
         private void Shoot()
         {
-            Debug.LogError("SHOOT CALLED");
-            Debug.Log(
-               "Coral Object: " + gameObject.GetEntityId() +
-               " | Stunned: " + IsStunned()
-           );
 
-            //Debug.Log("SHOOT CALLED");
 
             // Only shoot during an active dive
             if (GameFlow.Current == null ||
@@ -114,7 +120,6 @@ namespace Depths.Enemies
                 if (projectile != null)
                 {
                     projectile.Initialize(shootDirection);
-                    Debug.Log("SHOOT Fired" + IsStunned());
                 }
             }
         }

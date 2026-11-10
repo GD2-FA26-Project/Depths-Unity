@@ -40,21 +40,18 @@ namespace Depths.Enemies
 
         private void OnTriggerEnter2D(Collider2D other)
         {
-         //   Debug.Log("Bullet collided with: " + other.name);
             IHittable hittable = other.GetComponentInParent<IHittable>();
 
-                       if (hittable == null)
-                     {
-                       return;
-                 }
+            if (hittable != null)
+            {
+                hittable.Hit(new HitInfo
+                {
+                    Damage = damage,
+                    Push = direction * pushForce
+                });
+            }
 
-                 hittable.Hit(new HitInfo
-               {
-                 Damage = damage,
-               Push = direction * pushForce
-            });
-
-                        Destroy(gameObject);
+            Destroy(gameObject);
         }
     }
 }

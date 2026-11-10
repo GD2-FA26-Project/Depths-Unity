@@ -127,10 +127,6 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
-    - target: {fileID: 2716349876349284171, guid: 86c4c32586916664a8e7da3664d08df1, type: 3}
-      propertyPath: fireRate
-      value: 3
-      objectReference: {fileID: 0}
     - target: {fileID: 3196384912015296953, guid: 86c4c32586916664a8e7da3664d08df1, type: 3}
       propertyPath: m_Name
       value: Coral H
@@ -1480,42 +1476,11 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 4449201272491518296, guid: c94b5c6a803a9dc479008cb7de557ace, type: 3}
-      propertyPath: fireRate
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 5891503064431675213, guid: c94b5c6a803a9dc479008cb7de557ace, type: 3}
-      propertyPath: m_Enabled
-      value: 1
-      objectReference: {fileID: 0}
     - target: {fileID: 7282009063944580365, guid: c94b5c6a803a9dc479008cb7de557ace, type: 3}
       propertyPath: m_Name
       value: Coral
       objectReference: {fileID: 0}
-    - target: {fileID: 7637349076373363852, guid: c94b5c6a803a9dc479008cb7de557ace, type: 3}
-      propertyPath: m_Enabled
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 7847340239868251135, guid: c94b5c6a803a9dc479008cb7de557ace, type: 3}
-      propertyPath: fireRate
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 7847340239868251135, guid: c94b5c6a803a9dc479008cb7de557ace, type: 3}
-      propertyPath: m_Enabled
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 7847340239868251135, guid: c94b5c6a803a9dc479008cb7de557ace, type: 3}
-      propertyPath: bulletPrefab
-      value: 
-      objectReference: {fileID: 6867969746283390020, guid: c3fe57defa67f5d41a1c92acd274be1a, type: 3}
-    - target: {fileID: 8402157400335072773, guid: c94b5c6a803a9dc479008cb7de557ace, type: 3}
-      propertyPath: m_Constraints
-      value: 7
-      objectReference: {fileID: 0}
-    m_RemovedComponents:
-    - {fileID: 9005096881573782903, guid: c94b5c6a803a9dc479008cb7de557ace, type: 3}
-    - {fileID: 4449201272491518296, guid: c94b5c6a803a9dc479008cb7de557ace, type: 3}
-    - {fileID: 7637349076373363852, guid: c94b5c6a803a9dc479008cb7de557ace, type: 3}
+    m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []

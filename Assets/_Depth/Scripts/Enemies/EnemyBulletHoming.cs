@@ -78,16 +78,14 @@ namespace Depths.Enemies
         {
             IHittable hittable = other.GetComponentInParent<IHittable>();
 
-            if (hittable == null)
+            if (hittable != null)
             {
-                return;
+                hittable.Hit(new HitInfo
+                {
+                    Damage = damage,
+                    Push = direction * pushForce
+                });
             }
-
-            hittable.Hit(new HitInfo
-            {
-                Damage = damage,
-                Push = direction * pushForce
-            });
 
             Destroy(gameObject);
         }
