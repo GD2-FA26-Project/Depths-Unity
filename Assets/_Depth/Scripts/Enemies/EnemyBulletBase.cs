@@ -11,6 +11,7 @@ namespace Depths.Enemies
         [SerializeField] private float lifetime = 5f;
         [SerializeField] private float damage = 10f;
         [SerializeField] private float pushForce = 2f;
+        private bool hasHit;
 
         private Vector2 direction;
         private Rigidbody2D body;
@@ -40,6 +41,11 @@ namespace Depths.Enemies
 
         private void OnTriggerEnter2D(Collider2D other)
         {
+            if (hasHit)
+                return;
+
+            hasHit = true;
+
             IHittable hittable = other.GetComponentInParent<IHittable>();
 
             if (hittable != null)

@@ -15,14 +15,13 @@ namespace Depths.Enemies
 
         [SerializeField] private float aimErrorDegrees = 18f;
 
-        private float nextShotTime;
-
         private RigidbodyConstraints2D originalConstraints;
+        private bool wasStunned;
+        private float nextShotTime;
 
         protected override void Awake()
         {
             base.Awake();
-
             originalConstraints = body.constraints;
         }
 
@@ -32,10 +31,19 @@ namespace Depths.Enemies
 
             bool stunned = IsStunned();
 
-            // Coral-specific stun behavior
-            body.constraints = IsStunned()
-                ? RigidbodyConstraints2D.FreezeRotation
-                : originalConstraints;
+            if (stunned != wasStunned)
+            {
+                if (stunned)
+                {
+                    body.constraints = RigidbodyConstraints2D.FreezeRotation;
+                }
+                else
+                {
+                    body.constraints = originalConstraints;
+                }
+
+                wasStunned = stunned;
+            }
 
             if (stunned)
                 return;
@@ -45,7 +53,6 @@ namespace Depths.Enemies
 
         private void Shoot()
         {
-
 
             // Only shoot during an active dive
             if (GameFlow.Current == null ||

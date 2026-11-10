@@ -21,6 +21,7 @@ namespace Depths.Enemies
         private Vector2 direction;
         private Rigidbody2D body;
         private float homingTimer;
+        private bool hasHit;
 
         private void Awake()
         {
@@ -76,6 +77,11 @@ namespace Depths.Enemies
 
         private void OnTriggerEnter2D(Collider2D other)
         {
+            if (hasHit)
+                return;
+
+            hasHit = true;
+
             IHittable hittable = other.GetComponentInParent<IHittable>();
 
             if (hittable != null)
