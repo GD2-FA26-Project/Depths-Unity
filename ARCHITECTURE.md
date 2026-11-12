@@ -102,10 +102,12 @@ Scripts/
 ├── World/                    THE LEVEL (rooms and zones: section 9)
 │   ├── DiveExit.cs           the level's entrance: a zone where coming back ends the dive (no physics; GameFlow asks it)
 │   ├── DiveDirector.cs       [scene object] builds the dive from a seed: picks rooms, connects them, caps unused doors,
-│   │                         picks each room's enemy combination
-│   │                         (planned: side branches, keeping the camera in the sub's room)
+│   │                         picks each room's enemy combination; answers which doors link which rooms, which room a
+│   │                         point is in (planned: side branches)
+│   ├── CameraDirector.cs     [on the DiveDirector's object] what the camera shows between rooms: room view / door view,
+│   │                         the switching buffer; makes the DoorCamera at start
 │   ├── Room.cs               one room prefab: size, doors and enemy spawn spots (read from its children), its painted
-│   │                         rock cells, what's wrong with it; spawns the enemies it's given
+│   │                         rock cells, what's wrong with it; spawns the enemies it's given; its camera bounds
 │   │                         (planned: spawning them when the sub enters, locking its doors)
 │   ├── RoomData.cs           [data] one room's tuning: prefab, type, weight, max uses, enemy combinations
 │   │                         (EnemyCombination lives here too) (planned: tier, depth window)
@@ -153,8 +155,9 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 | **Claw** | the claw's journey (flying, latched, reeling), whether it has latched (the sub polls `HasLatched()`), starting and ending the duel, how the rope looks, the kicks | the rules of the duel, slowing the sub |
 | **TugDuel** | how fast the creature moves on the rope, how hard the rope pulls the sub, the tug bar, the time limit, which phase plays | tuning numbers, knowing what a phase does, deciding what happens when the duel ends (the Claw does), drawing |
 | **TugPhase / DrummerPhase / ChargePhase** | how the creature moves while that phase plays, its warning color, and when the phase ends | the rope; the bar, except through `TugDuel.LoseBar` and `TugDuel.GainBar` |
-| **DiveDirector** | the dive's layout: which rooms, where, how they connect, capping unused doors; the seed; each room's enemies (one of its `RoomData`'s combinations, by weight). Planned: which room the sub is in (camera bounds, telling a room the sub entered) | running a room's fight, knowing about phases or screens |
-| **Room** | its shape facts (size, doors, enemy spawn spots), read from its children; what's wrong with it (`FindProblems`); the door width (`Room.DoorWidth`); spawning the enemies it was given (`SpawnEnemies`). Planned: its own fight (spawning them when the sub enters, locking its doors until they're beaten) | choosing its enemies or its neighbours |
+| **DiveDirector** | the dive's layout: which rooms, where, how they connect, capping unused doors; the seed; each room's enemies (one of its `RoomData`'s combinations, by weight); answering questions about the built level (`GetDoorLinks`, `FindRoomAt`). Planned: telling a room the sub entered | running a room's fight, knowing about phases, screens or the sub, moving the camera |
+| **CameraDirector** | which view the dive camera shows (room view or door view) and when it switches (the enter and leave boxes: Enter / Leave Distance per door type, Enter / Leave Margin); the two DoorCameras (copies of the DiveCamera, made at start, taking turns); giving the DiveCamera and the Sub's AimCamera their room bounds | building rooms or finding doors (asks the DiveDirector), moving the sub |
+| **Room** | its shape facts (size, doors, enemy spawn spots), read from its children; what's wrong with it (`FindProblems`); the door width (`Room.DoorWidth`); spawning the enemies it was given (`SpawnEnemies`); its camera bounds (`GetCameraBounds`, made from Size while the game runs). Planned: its own fight (spawning them when the sub enters, locking its doors until they're beaten) | choosing its enemies or its neighbours |
 | **RoomData** | a room's tuning: which prefab, type, weight, max uses, which enemy combinations it can get; what's wrong with it (`FindProblems`, including its prefab's problems) | the room's shape (read from the prefab) |
 | **InputReader** | everything the Input System does | game rules |
 
@@ -313,7 +316,16 @@ If you give the DiveCamera a priority, raise those two.
 ### Aim camera
 1. The Sub's `AimCamera` Priority must stay **above** the DiveCamera's, or aiming never zooms.
 2. The Brain's Custom Blends (`AimBlends`) find the cameras **by their GameObject names** (`DiveCamera`, `AimCamera`,
-   `LoadoutView`). Renaming any of them silently falls back to the 2 s Default Blend.
+   `LoadoutView`, `DoorCamera`). Renaming any of them silently falls back to the 2 s Default Blend. `DoorCamera`
+   is named in code (`CameraDirector.DoorCameraName`).
+
+### Camera between rooms
+1. A scene with a DiveDirector needs a **CameraDirector** on the same object, with the DiveCamera dragged into
+   **Dive Camera**. Without it the camera follows the sub past the walls, as before.
+2. Settings on the DiveCamera (lens, damping, screen shake) also apply to the DoorCameras: they are copied from
+   the DiveCamera when the game starts. Don't build a DoorCamera in the scene.
+3. The switch blend times are the `DiveCamera ↔ DoorCamera`, `DoorCamera → DoorCamera` (door to door) and
+   `AimCamera ↔ DoorCamera` entries in `AimBlends`.
 
 ### Change what's saved (the Profile)
 1. A field in `Profile.SaveData` (that is exactly what goes into the save file) and a way to read or change it
@@ -456,7 +468,8 @@ back toward the target.
 - Damping gives a slight delay; **Lookahead** shifts the view toward where the sub is heading.
 - Screen shake is **Cinemachine Impulse**: a **Cinemachine Impulse Listener** extension on the `DiveCamera` (and the
   Sub's `AimCamera`), and code sends the shakes (`Claw.Effects.cs`). A camera without a Listener ignores them.
-- Planned: `CinemachineConfiner2D` keeps the camera inside the current room, set by the `DiveDirector` (section 9).
+- Between rooms, a `CameraDirector` keeps the camera inside the sub's room and switches to a door view at doors
+  (section 9, "Camera between rooms"). It adds the `CinemachineConfiner2D` and the DoorCamera itself at start.
 
 ### Hull faces movement, one turret aims (team decision, may change)
 - The hull faces the direction the sub is actually moving sideways (velocity, not input): when
@@ -775,9 +788,8 @@ team's OK.
 - **Hand-made rooms, connected differently every dive.** Each room is a prefab built by a designer. When a dive
   starts, the `DiveDirector` picks rooms from the zone's pool and connects them, door to door, below the base.
 - **One continuous world.** The rooms are spawned into the Game scene (base and dive already share one scene,
-  section 8), so the sub flies from room to room with no loading. A `CinemachineConfiner2D` keeps the camera
-  inside the room the sub is in. Crossing a door makes the camera move to the new room's bounds; how smooth that
-  feels must be tested.
+  section 8), so the sub flies from room to room with no loading. The camera never shows outside the walls; at a
+  door it switches to a view of both rooms (see "Camera between rooms" below).
 - **One zone for now, built to be reused.** The game will have several zones, but we have one artist. Every art
   and data choice below asks: can a later zone reuse this as it is, or with small changes?
 
@@ -995,6 +1007,37 @@ rest room), then cap every leftover door.
 - **Variety:** a room isn't reused within K rooms and respects its max uses.
 - **Branches:** how many, how long, and what's at their ends.
 - Not for now: scaling the curve by the player's experience (e.g. the Profile's deepest depth).
+
+### Camera between rooms (team decision)
+The camera never shows what's outside a room's walls, and the sub is always on screen.
+- **Room view:** the `DiveCamera` follows the sub, held inside the room the sub is in by a `CinemachineConfiner2D`
+  set to the room's box (`Room.GetCameraBounds()`). In the sea above the entrance it follows freely.
+  The confiner's **Oversize Window** is on: in a room exactly one screen wide or tall (a 32-wide shaft, an 18-tall
+  corridor) the camera has no room to move that way, and without it the confiner parks the camera in the middle of
+  the room, losing the sub. With it, the camera slides along the room's middle line.
+- **Door view:** a still `DoorCamera` centred on the door, showing half of each room. There are two DoorCameras
+  (copies of the DiveCamera, both named `DoorCamera`) that take turns, so a blend never starts from a camera that
+  was just moved to another door. If centring would show outside the walls (a door near a corner), it slides along
+  the wall until it fits; if the wall both rooms share is shorter than the view, it zooms in until it fits. Room prefabs need no changes for this. The entrance's top door has a
+  door view too (the sea side counts as open).
+- **The buffer:** each door view has two boxes inside it. Entering the **enter box** switches room view → door
+  view; leaving the bigger **leave box** switches to the room view of whichever room the sub is in. The gap between
+  them stops the camera switching back and forth. Every switch is a Cinemachine blend (2 s).
+  - *Across the door* (the way the sub passes), each box reaches a set distance from the door line, separately for
+    left/right doors and top/bottom doors (the view is 32 wide but only 18 tall). The leave distance stays well
+    inside the screen: the sub keeps moving while the blend to the room view plays, so leaving near the screen edge
+    would let it slip off screen before the camera catches up.
+  - *Along the wall*, each box is the door view shrunk by a margin, which keeps the sub on screen.
+  - Leaving a leave box while already inside another door's enter box (two doors close together) goes straight to
+    that door view.
+- **Aiming:** the Sub's `AimCamera` is held inside the room the sub is in, too.
+- **Fallback:** a sub that reaches another room without entering a door view (only possible at a door very near a
+  corner) switches straight to that room's view, which can jump.
+- **Who:** the `DiveDirector` knows the rooms and their door links (`GetDoorLinks`, `FindRoomAt`); the
+  `CameraDirector` decides the views, during Launching and Diving. The launch passes down through the entrance's top
+  door, so it blends through that door view into the entrance room like any other door, and the launch landing sits
+  below that door view's leave box, so the camera has settled in the room view when the player takes over.
+- *Proposed next, if the switches feel wrong in play:* tune the margins and blend times first.
 
 ### Open questions
 - Other room sizes besides 2×2 (the table above): yes, or 2×2 only?

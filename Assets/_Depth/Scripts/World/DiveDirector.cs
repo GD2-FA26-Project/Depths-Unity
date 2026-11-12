@@ -4,6 +4,25 @@ using UnityEngine;
 namespace Depths.World
 {
     /// <summary>
+    /// One connected door of the dive's level: two rooms (or a room and the sea) joined at one opening.
+    /// The DiveDirector makes these while building the level; anyone may read them with GetDoorLinks().
+    /// </summary>
+    public class DoorLink
+    {
+        /// <summary>The room on the entrance side of the door (the one the main path came from).</summary>
+        public Room roomA;
+
+        /// <summary>The room on the other side. null = the sea (only for the entrance's top door).</summary>
+        public Room roomB;
+
+        /// <summary>The center of the opening, in the world.</summary>
+        public Vector2 position;
+
+        /// <summary>Which edge of roomA the door is on (roomB's door is on the opposite edge).</summary>
+        public DoorSide side;
+    }
+
+    /// <summary>
     /// DIVE DIRECTOR: builds the dive's level from the zone's rooms (see ARCHITECTURE.md, section 9).
     ///
     /// Owns:
@@ -14,8 +33,10 @@ namespace Depths.World
     ///     isn't connected gets the zone's door cap.
     ///   - each room's enemies: one of the Enemy Combinations in its RoomData, picked by Weight. They come from
     ///     the same seed, so replaying a seed gives the same enemies too.
-    /// Never does: decide anything about a room's inside (Room), know about the phases or the sub (GameFlow).
-    ///   (Planned: which room the sub is in, the camera bounds.)
+    ///   - answering questions about the built level: which doors connect which rooms (GetDoorLinks) and which
+    ///     room a point is in (FindRoomAt). The CameraDirector uses both.
+    /// Never does: decide anything about a room's inside (Room), know about the phases or the sub (GameFlow), or
+    ///   move the camera (CameraDirector).
     ///
     /// How a level is built (in Start, so it's ready before the sub dives):
     ///   1. PLAN (nothing spawned yet; the shapes are read from the room prefabs):
@@ -59,8 +80,23 @@ namespace Depths.World
             public EnemyCombination enemies; // picked after planning (PickEnemies); null = no enemies
         }
 
+        // One connected door of the layout being planned, by index into 'layout'.
+        private class PlannedLink
+        {
+            public int fromRoom;    // the room the path came from
+            public int door;        // which of fromRoom's doors
+            public int toRoom;      // the room attached there; -1 = the sea
+        }
+
         // The layout being planned, in the order the rooms were added (the entrance first).
         private readonly List<PlannedRoom> layout = new List<PlannedRoom>();
+
+        // The connected doors of the layout being planned.
+        private readonly List<PlannedLink> plannedLinks = new List<PlannedLink>();
+
+        // The spawned rooms (same order as 'layout') and their connected doors. Filled by SpawnLayout().
+        private readonly List<Room> rooms = new List<Room>();
+        private readonly List<DoorLink> doorLinks = new List<DoorLink>();
 
         // How many times each room was used in the layout being planned (for RoomData.maxUsesPerDive).
         private readonly Dictionary<RoomData, int> timesUsed = new Dictionary<RoomData, int>();
@@ -108,6 +144,40 @@ namespace Depths.World
             Gizmos.DrawLine(transform.position, transform.position + Vector3.down * 2f);
         }
 
+        // ---------------------------------------------------------------- Public API
+
+        /// <summary>
+        /// Every connected door of the built level, including the entrance's top door to the sea (roomB = null).
+        /// Empty until the level is built (in Start). Read it, don't change it.
+        ///
+        /// Example:  foreach (DoorLink link in diveDirector.GetDoorLinks()) { if (link.roomA == room) { ... } }
+        /// </summary>
+        /// <returns>The DiveDirector's own list of links, in the order the rooms were added.</returns>
+        public List<DoorLink> GetDoorLinks()
+        {
+            return doorLinks;
+        }
+
+        /// <summary>
+        /// Which room of the built level a point is inside (by the room's box, walls included).
+        ///
+        /// Example:  Room here = diveDirector.FindRoomAt(sub.transform.position);
+        /// </summary>
+        /// <param name="point">A point in the world.</param>
+        /// <returns>The room whose box holds the point, or null if it's in none (in the sea, or before the level
+        /// is built). On the line where two rooms touch, the one added first.</returns>
+        public Room FindRoomAt(Vector2 point)
+        {
+            foreach (Room room in rooms)
+            {
+                if (room.GetBounds().Contains(point))
+                {
+                    return room;
+                }
+            }
+            return null;
+        }
+
         // ---------------------------------------------------------------- Plan
 
         // Plans a whole layout with this seed (nothing is spawned). Returns false if it got stuck.
@@ -115,6 +185,7 @@ namespace Depths.World
         {
             random = new System.Random(planSeed);
             layout.Clear();
+            plannedLinks.Clear();
             timesUsed.Clear();
 
             // The entrance: its top door where this object is.
@@ -123,6 +194,7 @@ namespace Depths.World
             PlannedRoom entrance = NewPlannedRoom(zone.entranceRoom, (Vector2)transform.position - entrancePrefab.GetDoorOffset(seaDoor));
             entrance.doorConnected[seaDoor] = true;
             layout.Add(entrance);
+            AddPlannedLink(0, seaDoor, -1);
             ceilingY = entrance.corner.y + entrancePrefab.GetSize().y;
 
             // The main path: each room attached to the one before it.
@@ -199,6 +271,7 @@ namespace Depths.World
                         placed.doorConnected[entry] = true;
                         from.doorConnected[exit] = true;
                         layout.Add(placed);
+                        AddPlannedLink(layout.IndexOf(from), exit, layout.Count - 1);
                         timesUsed[pick] = GetTimesUsed(pick) + 1;
                         return placed;
                     }
@@ -253,11 +326,14 @@ namespace Depths.World
         // ---------------------------------------------------------------- Spawn
 
         // Spawns every planned room, caps its unconnected doors, and hands it its enemies.
+        // Then turns the planned links into DoorLinks between the spawned rooms (GetDoorLinks).
         private void SpawnLayout()
         {
+            rooms.Clear();
             foreach (PlannedRoom planned in layout)
             {
                 Room room = Instantiate(planned.data.prefab, planned.corner, Quaternion.identity, transform);
+                rooms.Add(room);
                 room.name = planned.enemies != null ? $"{planned.data.name} ({planned.enemies.name})" : planned.data.name;
 
                 for (int door = 0; door < planned.doorConnected.Length; door++)
@@ -272,6 +348,18 @@ namespace Depths.World
                 {
                     room.SpawnEnemies(planned.enemies);
                 }
+            }
+
+            doorLinks.Clear();
+            foreach (PlannedLink planned in plannedLinks)
+            {
+                Room from = rooms[planned.fromRoom];
+                DoorLink link = new DoorLink();
+                link.roomA = from;
+                link.roomB = planned.toRoom >= 0 ? rooms[planned.toRoom] : null;
+                link.position = (Vector2)from.transform.position + from.GetDoorOffset(planned.door);
+                link.side = from.GetDoorSide(planned.door);
+                doorLinks.Add(link);
             }
         }
 
@@ -361,6 +449,16 @@ namespace Depths.World
         }
 
         // ---------------------------------------------------------------- Helpers
+
+        // Remembers that door 'door' of planned room 'fromRoom' leads to planned room 'toRoom' (-1 = the sea).
+        private void AddPlannedLink(int fromRoom, int door, int toRoom)
+        {
+            PlannedLink link = new PlannedLink();
+            link.fromRoom = fromRoom;
+            link.door = door;
+            link.toRoom = toRoom;
+            plannedLinks.Add(link);
+        }
 
         private PlannedRoom NewPlannedRoom(RoomData data, Vector2 corner)
         {
