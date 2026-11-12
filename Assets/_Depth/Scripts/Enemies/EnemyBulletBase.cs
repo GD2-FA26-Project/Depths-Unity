@@ -26,9 +26,14 @@ namespace Depths.Enemies
             GetComponent<Collider2D>().isTrigger = true;
         }
 
-        public void Initialize(Vector2 shootDirection)
+        public void Initialize(
+            Vector2 shootDirection,
+            float projectileDamage
+        )
         {
             direction = shootDirection.normalized;
+            damage = projectileDamage;
+
             Destroy(gameObject, lifetime);
         }
 

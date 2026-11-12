@@ -11,9 +11,8 @@ namespace Depths.Enemies
         [Header("Shooting Settings")]
         [SerializeField] private GameObject bulletPrefab;
 
-        [SerializeField] private float fireRate = 0.5f;
-
-        [SerializeField] private float aimErrorDegrees = 18f;
+        private float FireRate => data.coralFireRate;
+        private float AimErrorDegrees => data.coralAimErrorDegrees;
 
         private RigidbodyConstraints2D originalConstraints;
         private bool wasStunned;
@@ -79,7 +78,7 @@ namespace Depths.Enemies
             if (bulletPrefab == null)
                 return;
 
-            nextShotTime = Time.time + fireRate;
+            nextShotTime = Time.time + FireRate;
 
             // Find direction toward the submarine.
             Vector2 directionToSub =
@@ -94,8 +93,8 @@ namespace Depths.Enemies
 
             // Add random aiming error.
             aimAngle += Random.Range(
-                -aimErrorDegrees,
-                aimErrorDegrees
+                -AimErrorDegrees,
+                AimErrorDegrees
             );
 
             // Convert angle into a shooting direction.
@@ -118,7 +117,10 @@ namespace Depths.Enemies
 
             if (homingProjectile != null)
             {
-                homingProjectile.Initialize(shootDirection);
+                homingProjectile.Initialize(
+                    shootDirection,
+                    data.coralProjectileDamage
+                );
             }
             else
             {
@@ -126,7 +128,10 @@ namespace Depths.Enemies
 
                 if (projectile != null)
                 {
-                    projectile.Initialize(shootDirection);
+                    projectile.Initialize(
+                        shootDirection,
+                        data.coralProjectileDamage
+                    );
                 }
             }
         }
