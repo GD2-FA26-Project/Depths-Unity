@@ -1,11 +1,21 @@
-
+using Depths.Core;
 using Depths.Player;
 using UnityEngine;
-using Depths.Core;
-
 
 namespace Depths.Enemies
 {
+    /// <summary>
+    /// A coral turret, stuck to the rock. Shoots at the sub during a dive.
+    ///   - Stuck:      its position is always frozen, even while stunned. Hits stun it but never move it.
+    ///   - Shooting:   fires a bullet at the sub every Fire Rate seconds, with some random aim error.
+    ///                 Never while stunned, on the rope, or after its core was extracted.
+    ///   - Extraction: when the claw latches on, the coral holds still until the player has dragged for
+    ///                 Hold Time seconds. Then it comes loose and follows the rope with no pull of its own
+    ///                 (its CoralTug profile has no Steady Offset and no phases), so it is an easy extraction.
+    ///                 If it breaks free, it is stuck again where it ended up.
+    ///
+    /// Prefab setup: Rigidbody2D with all constraints frozen (this script manages them from then on).
+    /// </summary>
     public class Coral : Enemy
     {
         [Header("Shooting Settings")]
@@ -15,55 +25,103 @@ namespace Depths.Enemies
 
         [SerializeField] private float aimErrorDegrees = 18f;
 
-        private RigidbodyConstraints2D originalConstraints;
-        private bool wasStunned;
+        [Header("Extraction")]
+        [Tooltip("Seconds the player must drag on the rope before the coral comes loose. Placeholder: tune it.")]
+        [SerializeField] private float holdTime = 1f;
+
+        // Below this speed toward the sub, the rope isn't really dragging the coral.
+        private const float DragSpeedMin = 0.01f;
+
         private float nextShotTime;
+        private float dragTimeLeft;   // seconds of dragging left before the coral comes loose
+        private bool loose;           // came loose during this extraction: the rope moves it
 
         protected override void Awake()
         {
             base.Awake();
-            originalConstraints = body.constraints;
+            Stick();
+        }
+
+        protected override void FixedUpdate()
+        {
+            // The extraction ended (broke free or extracted): stuck again, ready for the next one.
+            if (!IsTugged() && (loose || dragTimeLeft < holdTime))
+            {
+                Stick();
+            }
+
+            base.FixedUpdate();
         }
 
         protected override void Update()
         {
             base.Update();
 
-            bool stunned = IsStunned();
-
-            if (stunned != wasStunned)
+            if (IsStunned() || IsTugged() || IsFleeing())
             {
-                if (stunned)
-                {
-                    body.constraints = RigidbodyConstraints2D.FreezeRotation;
-                }
-                else
-                {
-                    body.constraints = originalConstraints;
-                }
-
-                wasStunned = stunned;
-            }
-
-            if (stunned)
                 return;
+            }
 
             Shoot();
         }
 
+        /// <summary>
+        /// How the coral moves on the rope. Holds still until the player has dragged for Hold Time,
+        /// then takes exactly the velocity the duel wants (the normal rope movement).
+        /// </summary>
+        protected override void TugMovement(Vector2 velocity, bool aiming, Vector2 aimPoint)
+        {
+            if (!loose)
+            {
+                if (IsBeingDragged(velocity))
+                {
+                    dragTimeLeft -= Time.fixedDeltaTime;
+                }
+
+                if (dragTimeLeft > 0f)
+                {
+                    return; // Still stuck: frozen in place, the rope can't move it yet.
+                }
+
+                loose = true;
+                body.constraints = RigidbodyConstraints2D.FreezeRotation;
+            }
+
+            base.TugMovement(velocity, aiming, aimPoint);
+        }
+
+        // ---------------------------------------------------------------- Stuck to the rock
+
+        // Freezes the coral in place and resets the hold for the next extraction.
+        private void Stick()
+        {
+            body.constraints = RigidbodyConstraints2D.FreezeAll;
+            body.linearVelocity = Vector2.zero;
+            loose = false;
+            dragTimeLeft = holdTime;
+        }
+
+        // Is the rope pulling the coral toward the sub? The duel only asks for that while the player
+        // pulls on a tight rope, so this counts as the player dragging.
+        private bool IsBeingDragged(Vector2 velocity)
+        {
+            if (Submarine.Current == null)
+            {
+                return false;
+            }
+
+            Vector2 toSub = ((Vector2)Submarine.Current.transform.position - body.position).normalized;
+            return Vector2.Dot(velocity, toSub) > DragSpeedMin;
+        }
+
+        // ---------------------------------------------------------------- Shooting
+
         private void Shoot()
         {
-
             // Only shoot during an active dive
             if (GameFlow.Current == null ||
                 GameFlow.Current.GetPhase() != GamePhase.Diving ||
                 GameFlow.Current.IsPaused())
-            {
-                return;
-            }
-
-            // Don't shoot while stunned
-            if (IsStunned())
             {
                 return;
             }
