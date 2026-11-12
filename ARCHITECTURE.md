@@ -104,6 +104,8 @@ Scripts/
 │   ├── DiveDirector.cs       [scene object] builds the dive from a seed: picks rooms, connects them, caps unused doors,
 │   │                         picks each room's enemy combination; answers which doors link which rooms, which room a
 │   │                         point is in (planned: side branches)
+│   ├── DiveBackground.cs     [on the Main Camera] the water and the parallax background layers, darker with depth
+│   │                         (draws with _Depth/Shaders/BackgroundLayer.shader)
 │   ├── CameraDirector.cs     [on the DiveDirector's object] what the camera shows between rooms: room view / door view,
 │   │                         the switching buffer; makes the DoorCamera at start
 │   ├── Room.cs               one room prefab: size, doors and enemy spawn spots (read from its children), its painted
@@ -929,7 +931,13 @@ Variety comes from each room having several combinations, not from the game fill
   2. Gameplay: SpriteShape walls, solid props with colliders, enemies, the sub.
   3. Decoration: coral, bones, plants, glowing growths; no collider; in front of or behind the walls.
   4. Back wall: the same rock, darker, no collision, so the cave feels like a space and not a cut-out.
-  5. Background: 2–3 parallax layers of distant shapes fading into fog.
+  5. Background: 2–3 parallax layers of distant shapes fading into fog (`DiveBackground`). Each layer is grey shapes
+     on white that **repeat in both directions** (the dive goes down as well as sideways), so no tile may have a
+     horizon, floor or sky. In the shader every grey darker than a cutoff becomes **solid** rock and white
+     becomes see-through, so the art needs no alpha. The rock is always a darker shade of the water: distance is
+     shown by how much a layer blends into the water color (its fog), never by transparency, so layers don't
+     show through each other. The same layers serve every depth: `DiveBackground` darkens the water with depth,
+     and the far layers vanish into it first.
   6. Atmosphere (no art): darkness that grows with depth, the sub's headlight, glowing props (2D lights),
      marine-snow particles.
 - **Readability rule: only things the sub can hit have the black ink outline.** Decoration and background have
@@ -943,7 +951,7 @@ The artist never draws rooms; they draw a **zone kit**, and designers build room
     512×512), optional corner pieces
   - back wall: the wall fill darkened with a colour tint (no new art)
   - props: about 5 large (wreck, giant skeleton, vent), 10 medium, 10 small scatter pieces
-  - background: 3 parallax layers that tile sideways
+  - background: 3 parallax layers that tile in both directions (2048 × 2048, Texture Type Default, Wrap Mode Repeat)
   - a door gate (shown while a room's doors are locked) and a door cap (seals a door the generator didn't
     connect), both matching the standard door width
   - particles: marine snow, bubbles (generic, reused everywhere)
