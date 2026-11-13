@@ -105,8 +105,10 @@ namespace Depths.Core
         [SerializeField] private Vector2 launchEntrance = new Vector2(30f, -10f);
 
         [Tooltip("Where the sub stops after passing the entrance, in world units; the player takes over there. " +
-                 "Keep it straight below the entrance (same X) and outside the DiveExit's box.")]
-        [SerializeField] private Vector2 launchLanding = new Vector2(30f, -17f);
+                 "Keep it straight below the entrance (same X) and outside the DiveExit's box. More than 7 units " +
+                 "below the entrance (the CameraDirector's Up Down Door Leave Distance), so the camera has already " +
+                 "blended from the entrance's door view to the room view when the dive begins.")]
+        [SerializeField] private Vector2 launchLanding = new Vector2(30f, -20f);
 
         [Tooltip("How round the curve from the base to the entrance is. 0 = a straight line; 1 = sideways first, " +
                  "then a tight turn straight down. Select GameFlow to see the path (cyan) in the Scene view.")]

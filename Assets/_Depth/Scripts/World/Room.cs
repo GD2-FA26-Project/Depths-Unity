@@ -31,6 +31,7 @@ namespace Depths.World
     ///     into the SpriteShape walls.
     ///   - what's wrong with the room (FindProblems): shown in the Inspector and drawn red in the Scene view.
     ///   - spawning the enemies it's given (SpawnEnemies), one per spawn spot, as its children.
+    ///   - its camera bounds (GetCameraBounds): its box as a collider, made from Size while the game runs.
     /// Never does: choose its neighbours or its enemies (the DiveDirector does), or build its own walls (the
     /// editor tools do, before the game runs).
     ///
@@ -103,6 +104,9 @@ namespace Depths.World
         // Painted in the Scene view (RoomEditor), so it's hidden in the Inspector. Changing Size clears it.
         [SerializeField, HideInInspector] private bool[] rockCells = new bool[0];
 
+        // The room's box as a collider for the camera confiner; made by GetCameraBounds() when first asked for.
+        private BoxCollider2D cameraBounds;
+
         // ---------------------------------------------------------------- Unity events
 
         // Draws the room's box and doors in the Scene view (never in the game): cyan box, yellow doors,
@@ -170,6 +174,29 @@ namespace Depths.World
         public Rect GetBounds()
         {
             return new Rect(transform.position, (Vector2)size);
+        }
+
+        /// <summary>
+        /// The room's box as a collider, for a CinemachineConfiner2D (keeps a camera inside the room). Made the first
+        /// time it's asked for, from Size, so room prefabs need nothing extra. The collider is switched OFF: it
+        /// never touches physics (no triggers, no bullets hitting it), but the confiner still reads its shape.
+        /// Call it on a spawned room, not on the prefab. The CameraDirector calls it.
+        ///
+        /// Example:  confiner.BoundingShape2D = room.GetCameraBounds();
+        /// </summary>
+        /// <returns>A disabled BoxCollider2D on a child named "CameraBounds", covering GetBounds().</returns>
+        public Collider2D GetCameraBounds()
+        {
+            if (cameraBounds == null)
+            {
+                GameObject child = new GameObject("CameraBounds");
+                child.transform.SetParent(transform, false);
+                cameraBounds = child.AddComponent<BoxCollider2D>();
+                cameraBounds.size = size;
+                cameraBounds.offset = (Vector2)size / 2f;   // the room's origin is its bottom-left corner
+                cameraBounds.enabled = false;
+            }
+            return cameraBounds;
         }
 
         /// <summary>

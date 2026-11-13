@@ -525,6 +525,13 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
             return state == State.Tugged;
         }
 
+        /// <summary>Has this enemy's core been extracted? It is leaving and will disappear.</summary>
+        /// <returns>True from Extract until it is destroyed.</returns>
+        protected bool IsFleeing()
+        {
+            return state == State.Fleeing;
+        }
+
         /// <summary>The core the claw holds, for species whose art moves around it (e.g. Worm).</summary>
         /// <returns>The core, or null when not in a tug of war.</returns>
         protected Transform GetTugCore()

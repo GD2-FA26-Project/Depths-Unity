@@ -1,4 +1,6 @@
 using Depths.Combat;
+using Depths.World;
+using Unity.Cinemachine;
 using UnityEngine;
 
 namespace Depths.Player
@@ -40,6 +42,29 @@ namespace Depths.Player
         public Vector2 GetAimDirection()
         {
             return aimDirection;
+        }
+
+        /// <summary>
+        /// Keeps the aim camera (the zoomed view while aiming) inside these bounds, so aiming near a wall doesn't
+        /// show past it. The CameraDirector calls this whenever the sub enters another room.
+        ///
+        /// Example:  sub.SetCameraBounds(room.GetCameraBounds());
+        /// </summary>
+        /// <param name="bounds">The room's camera bounds (Room.GetCameraBounds()), or null to not limit it (the sea).</param>
+        public void SetCameraBounds(Collider2D bounds)
+        {
+            if (aimCamera == null)
+            {
+                return;
+            }
+            CinemachineConfiner2D confiner = aimCamera.GetComponent<CinemachineConfiner2D>();
+            if (confiner == null)
+            {
+                confiner = aimCamera.gameObject.AddComponent<CinemachineConfiner2D>();
+            }
+            confiner.BoundingShape2D = bounds;
+            confiner.OversizeWindow = CameraDirector.MakeOversizeWindow(aimCamera.Lens.OrthographicSize);
+            confiner.InvalidateBoundingShapeCache();   // without this it keeps using the old room
         }
 
         /// <summary>
