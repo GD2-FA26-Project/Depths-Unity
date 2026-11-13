@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 817d9a42d9bf5904fa2d0b184b636b91, type: 3}
   m_Name: shaft - intestine
   m_EditorClassIdentifier: Assembly-CSharp::Depths.World.RoomData
-  prefab: {fileID: 0}
+  prefab: {fileID: 2505480715318018937, guid: 3aa069cb3419f4a8480261c0e1a62c8a, type: 3}
   type: 1
   weight: 1
   maxUsesPerDive: 2

@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 817d9a42d9bf5904fa2d0b184b636b91, type: 3}
   m_Name: 3doorL - blast
   m_EditorClassIdentifier: Assembly-CSharp::Depths.World.RoomData
-  prefab: {fileID: 0}
+  prefab: {fileID: 6984731320379699381, guid: ad559474f4519494f9d90c4de59261db, type: 3}
   type: 1
   weight: 1
   maxUsesPerDive: 2

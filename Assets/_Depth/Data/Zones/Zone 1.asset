@@ -13,9 +13,18 @@ MonoBehaviour:
   m_Name: Zone 1
   m_EditorClassIdentifier: Assembly-CSharp::Depths.World.ZoneData
   displayName: Zone 1
-  entranceRoom: {fileID: 0}
-  endRoom: {fileID: 0}
-  rooms: []
+  entranceRoom: {fileID: 11400000, guid: 0f56638d99d25428388c4243f4fb6276, type: 2}
+  endRoom: {fileID: 11400000, guid: 52cee85e61bdf484f88fb64f27d5fd20, type: 2}
+  rooms:
+  - {fileID: 11400000, guid: 98daf2942d2d440d4818ced0c4f6ccfe, type: 2}
+  - {fileID: 11400000, guid: 9af5ae29717e14460b91f294cd3603bb, type: 2}
+  - {fileID: 11400000, guid: 1c037eaa75d8741ffb3ae95bba3f967c, type: 2}
+  - {fileID: 11400000, guid: 65aa450690eb744eeb8284c85c4bbb49, type: 2}
+  - {fileID: 11400000, guid: 1fbde8fcd00964ce99db1d48f9dc55b0, type: 2}
+  - {fileID: 11400000, guid: 551202047017d4fe28b5822b57582f0f, type: 2}
+  - {fileID: 11400000, guid: b3c4c123b630846709366169db2be782, type: 2}
+  - {fileID: 11400000, guid: c966692268f1846ac964661dfa07196d, type: 2}
+  - {fileID: 11400000, guid: af22313a1e5f94336afe7825cd96d8c4, type: 2}
   minPathRooms: 5
   maxPathRooms: 8
-  doorCapPrefab: {fileID: 0}
+  doorCapPrefab: {fileID: 7191172487656010818, guid: a8ebb075c21511d4b9f4e62bff782fa4, type: 3}
