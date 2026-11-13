@@ -59,5 +59,15 @@ namespace Depths.Enemies
 
         [Tooltip("How this species fights the claw in the tug of war. Several species can share one asset.")]
         public TugProfile tugProfile;
+
+        [Header("Ranged Attack")]
+        [Tooltip("Seconds between shots.")]
+        public float coralFireRate = 3f;
+
+        [Tooltip("Maximum random aim error in degrees.")]
+        public float coralAimErrorDegrees = 15f;
+
+        [Tooltip("Damage dealt by each coral projectile.")]
+        public float coralProjectileDamage = 10f;
     }
 }

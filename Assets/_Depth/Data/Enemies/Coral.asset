@@ -25,4 +25,8 @@ MonoBehaviour:
   stunDecayPerSecond: 15
   salvageAmount: 3
   fleeDuration: 5
-  tugProfile: {fileID: 11400000, guid: e418fd2771cc2f342a3432dd69cd0741, type: 2}
+  tugProfile: {fileID: 11400000, guid: e418fd2771cc2f342a3432dd69cd0741, type: 2} 
+  coralFireRate: 3
+  coralAimErrorDegrees: 15
+  coralProjectileDamage: 10
+ 
