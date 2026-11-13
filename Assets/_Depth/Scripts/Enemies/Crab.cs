@@ -4,293 +4,244 @@ namespace Depths.Enemies
 {
     public class Crab : Enemy
     {
+        [Header("Wall crawl")]
         [SerializeField] private LayerMask wallLayer;
-
-        [Tooltip("How far past the collider edge to look for a wall.")]
-        [SerializeField] private float distToCheckAhead = 0.5f;
-
-        [Tooltip("Seconds between idle scuttle impulses.")]
-        [SerializeField] private float inchInterval = 0.5f;
-
-        [Tooltip("Velocity added on each idle impulse. With mass 1 this is units per second.")]
-        [SerializeField] private float inchImpulse = 10f;
-
-        [Tooltip("How quickly idle speed dies off between impulses, in units per second per second.")]
-        [SerializeField] private float inchDrag = 10f;
-
-        [Tooltip("If true, idle wall-following keeps the wall on the crab's right; otherwise on its left.")]
+        [SerializeField] private float crawlSpeed = 3f;
+        [SerializeField] private float stickDistance = 0.3f;
+        [SerializeField] private float turnSpeed = 12f;
+        [SerializeField] private float acquireRange = 3f;
         [SerializeField] private bool keepWallOnRight = true;
 
-        [Tooltip("The time between each dash")]
+        [Header("Dash")]
         [SerializeField] private float dashCooldown = 5f;
-
-        [Tooltip("The time between starting the dash and moving")]
         [SerializeField] private float dashWindupTime = 2f;
-
-        [Tooltip("How long the dash itself lasts, in seconds.")]
-        [SerializeField] private float dashDuration = 0.35f;
-
-        [Tooltip("Speed during the dash, in units per second.")]
         [SerializeField] private float dashSpeed = 18f;
+        [Tooltip("If no wall is hit in this time, the crab grabs the nearest wall instead.")]
+        [SerializeField] private float dashMaxTime = 1.5f;
 
-        private const float FacingDot = 0.35f;
-        private const float WrapCooldown = 0.35f;
+        private const float Skin = 0.02f;
+        private const float CornerStepDegrees = 6f;
+        private const int CornerSteps = 30;
+        private const float MinLeapDot = 0.3f;   // how far "away from the wall" a leap must point
+        private const float LeapReacquireRange = 8f;
 
-        private Vector2 currDirection = Vector2.right;
-        private Vector2 dashHeading = Vector2.right;
-        private float bodyRadius;
-        private float inchTimer;
-        private float wrapCooldown;
-        private bool huggingWall;
-        private bool hadSideContact;
+        private enum State { Crawling, Windup, Leap }
+        private State state = State.Crawling;
 
-        private float currWindupTime;
-        private float currDashTime;
-        private float currCooldownTime;
-
-        private enum DashState
-        {
-            windup,
-            dash,
-            cooldown
-        }
-
-        private DashState currState = DashState.windup;
-
+        private ContactFilter2D wallFilter;
+        private readonly RaycastHit2D[] hits = new RaycastHit2D[8];
+        private Vector2 surfaceNormal = Vector2.up;
+        private Vector2 dashHeading;
+        private bool hasSurface;
+        private float nextDashTime, windupEnd, leapEnd;
 
         protected override void Awake()
         {
             base.Awake();
 
-            currWindupTime = dashWindupTime;
-            currCooldownTime = dashCooldown;
+            wallFilter = new ContactFilter2D { useTriggers = false };
+            wallFilter.SetLayerMask(wallLayer);
 
-            CircleCollider2D circle = body.GetComponent<CircleCollider2D>();
-            bodyRadius = circle != null ? circle.radius : 0.5f;
-        }
+            body.bodyType = RigidbodyType2D.Kinematic;
+            body.gravityScale = 0f;
+            body.interpolation = RigidbodyInterpolation2D.None;
 
-        protected override void ChaseMovement(Vector2 toSub)
-        {
-            float step = Time.fixedDeltaTime;
-            Vector2 toSubDir = toSub.sqrMagnitude > 0.0001f ? toSub.normalized : currDirection;
-
-            if (currState == DashState.windup)
-            {
-                // Plant, keep aiming at the sub, then lock that heading for the dash.
-                body.linearVelocity = Vector2.MoveTowards(body.linearVelocity, Vector2.zero, inchDrag * step);
-                currDirection = toSubDir;
-
-                currWindupTime -= step;
-                if (currWindupTime <= 0f)
-                {
-                    dashHeading = currDirection;
-                    currDashTime = dashDuration;
-                    currState = DashState.dash;
-                }
-            }
-            else if (currState == DashState.dash)
-            {
-                body.linearVelocity = dashHeading * dashSpeed;
-
-                currDashTime -= step;
-                if (currDashTime <= 0f)
-                {
-                    currCooldownTime = dashCooldown;
-                    currState = DashState.cooldown;
-                }
-            }
-            else
-            {
-                body.linearVelocity = Vector2.MoveTowards(body.linearVelocity, Vector2.zero, inchDrag * step);
-
-                currCooldownTime -= step;
-                if (currCooldownTime <= 0f)
-                {
-                    currWindupTime = dashWindupTime;
-                    currState = DashState.windup;
-                }
-            }
+            nextDashTime = Time.time + dashCooldown;
         }
 
         protected override void IdleMovement()
         {
-            // sets default direction
-            if (currDirection.sqrMagnitude < 0.0001f)
+            body.linearVelocity = Vector2.zero;
+
+            if (state == State.Leap) { Leap(Time.fixedDeltaTime); return; } // finish a leap in progress
+
+            state = State.Crawling; // lost the target: abort any windup
+            Crawl(Time.fixedDeltaTime);
+        }
+
+        protected override void ChaseMovement(Vector2 toSub)
+        {
+            body.linearVelocity = Vector2.zero;
+            float dt = Time.fixedDeltaTime;
+
+            switch (state)
             {
-                currDirection = Vector2.right;
-            }
+                // case State.Crawling:
+                //     Crawl(dt);
+                //     if (hasSurface && Time.time >= nextDashTime)
+                //     {
+                //         state = State.Windup;
+                //         windupEnd = Time.time + dashWindupTime;
+                //     }
+                //     break;
+                case State.Crawling:
+                    Crawl(dt);
+                    if (hasSurface && Time.time >= nextDashTime && HasLineOfSight(toSub))
+                    {
+                        state = State.Windup;
+                        windupEnd = Time.time + dashWindupTime;
+                    }
+                    break;
 
-            FollowWalls();
+                case State.Windup:
+                    if (!HasLineOfSight(toSub))
+                    {
+                        state = State.Crawling;
+                        break;
+                    }
+                    // Planted: keep aiming at the sub, but never into the wall we're standing on.
+                    Vector2 dir = toSub.sqrMagnitude > 0.0001f ? toSub.normalized : surfaceNormal;
+                    float away = Vector2.Dot(dir, surfaceNormal);
+                    if (away < MinLeapDot)
+                    {
+                        dir = (dir - surfaceNormal * away + surfaceNormal * MinLeapDot).normalized;
+                    }
+                    dashHeading = dir;
+                    Debug.DrawRay(body.position, dashHeading * 3f, Color.red);
 
-            float step = Time.fixedDeltaTime;
-            wrapCooldown = Mathf.Max(0f, wrapCooldown - step);
-            body.linearVelocity = Vector2.MoveTowards(body.linearVelocity, Vector2.zero, inchDrag * step);
+                    if (Time.time >= windupEnd)
+                    {
+                        state = State.Leap;
+                        leapEnd = Time.time + dashMaxTime;
+                    }
+                    break;
 
-            inchTimer -= step;
-            if (inchTimer <= 0f)
-            {
-                if (!DirectionIsOpen(currDirection))
-                {
-                    currDirection = EscapeDirection(currDirection);
-                }
-
-                inchTimer = inchInterval;
-                body.AddForce(currDirection * inchImpulse, ForceMode2D.Impulse);
+                case State.Leap:
+                    Leap(dt);
+                    break;
             }
         }
 
-        // Stay on a wall and wrap around its corners instead of reversing at the end of a long face.
-        private void FollowWalls()
+        private void Leap(float dt)
         {
-            Vector2 forward = currDirection;
-            Vector2 side = keepWallOnRight
-                ? new Vector2(forward.y, -forward.x)
-                : new Vector2(-forward.y, forward.x);
+            float dist = dashSpeed * dt;
 
-            bool wallAhead = TryProbe(forward, out RaycastHit2D aheadHit);
-            bool wallBeside = TryProbe(side, out _);
-
-            if (wallBeside)
+            // Only walls facing against our travel count, which skips the wall we launched from.
+            if (CastNearest(dashHeading, dist + Skin, out RaycastHit2D hit, opposingOnly: true))
             {
-                hadSideContact = true;
+                body.position += dashHeading * Mathf.Max(0f, hit.distance - Skin);
+                surfaceNormal = hit.normal;
+                hasSurface = true;
+                EndLeap();
+                return;
             }
 
-            if (wallAhead)
+            body.position += dashHeading * dist;
+
+            if (Time.time >= leapEnd)
             {
-                huggingWall = true;
-                currDirection = DirectionOutOfCorner(forward, TangentAlongWall(aheadHit.normal, forward));
-                SlideOffWall(aheadHit.normal);
+                AcquireSurface(LeapReacquireRange);
+                EndLeap();
             }
-            else if (huggingWall && hadSideContact && !wallBeside && wrapCooldown <= 0f)
+        }
+
+        // Back to crawling. Crawl's rotation step turns the crab upright on the new wall.
+        private void EndLeap()
+        {
+            state = State.Crawling;
+            nextDashTime = Time.time + dashCooldown;
+        }
+
+        private void Crawl(float dt)
+        {
+            if (!hasSurface && !AcquireSurface(acquireRange)) return;
+
+            Vector2 heading = keepWallOnRight
+                ? new Vector2(surfaceNormal.y, -surfaceNormal.x)
+                : new Vector2(-surfaceNormal.y, surfaceNormal.x);
+            float dist = crawlSpeed * dt;
+
+            if (CastNearest(heading, dist + Skin, out RaycastHit2D ahead))
             {
-                // Outer corner: only wrap after we were actually beside a wall. Hitting the
-                // floor on a diagonal is "ahead", not a corner, and must not turn us into it.
-                currDirection = side;
-                hadSideContact = false;
+                // Inner corner: move up to it and adopt the new wall.
+                body.position += heading * Mathf.Max(0f, ahead.distance - Skin);
+                surfaceNormal = ahead.normal;
             }
             else
             {
-                huggingWall = wallBeside;
-                if (!wallBeside)
+                body.position += heading * dist;
+
+                if (CastNearest(-surfaceNormal, stickDistance, out RaycastHit2D stick))
                 {
-                    hadSideContact = false;
+                    SnapTo(stick); // stay glued to curves and slopes
+                }
+                else
+                {
+                    // Outer corner: sweep the probe around until the wall is found again.
+                    float sign = keepWallOnRight ? -1f : 1f;
+                    Vector2 probe = -surfaceNormal;
+                    bool wrapped = false;
+
+                    for (int i = 0; i < CornerSteps && !wrapped; i++)
+                    {
+                        probe = Quaternion.Euler(0f, 0f, sign * CornerStepDegrees) * probe;
+                        if (CastNearest(probe, stickDistance, out RaycastHit2D wrap))
+                        {
+                            SnapTo(wrap);
+                            wrapped = true;
+                        }
+                    }
+
+                    if (!wrapped) hasSurface = false; // lost the wall; reacquire next frame
                 }
             }
 
-            if (currDirection.sqrMagnitude > 0.0001f)
-            {
-                currDirection.Normalize();
-            }
+            // Feet toward the wall.
+            float target = Mathf.Atan2(surfaceNormal.y, surfaceNormal.x) * Mathf.Rad2Deg - 90f;
+            body.MoveRotation(Mathf.LerpAngle(body.rotation, target, turnSpeed * dt));
         }
 
-        // If the cubby is about as wide as the crab, along-wall is blocked too: back out
-        // instead of turning into the other face.
-        private Vector2 DirectionOutOfCorner(Vector2 heading, Vector2 alongWall)
+        private void SnapTo(RaycastHit2D hit)
         {
-            if (DirectionIsOpen(alongWall))
-            {
-                return alongWall;
-            }
-
-            Vector2 otherWay = -alongWall;
-            if (DirectionIsOpen(otherWay))
-            {
-                return otherWay;
-            }
-
-            Vector2 backOut = EscapeDirection(heading);
-            huggingWall = false;
-            hadSideContact = false;
-            wrapCooldown = WrapCooldown;
-            return backOut;
+            body.position += -hit.normal * Mathf.Max(0f, hit.distance - Skin);
+            surfaceNormal = hit.normal;
         }
 
-        private Vector2 EscapeDirection(Vector2 heading)
+        private bool CastNearest(Vector2 dir, float distance, out RaycastHit2D best, bool opposingOnly = false)
         {
-            Vector2 left = new Vector2(-heading.y, heading.x);
-            Vector2 right = -left;
-            Vector2[] options = { heading, left, right, -heading };
+            int n = body.Cast(dir, wallFilter, hits, distance);
+            best = default;
+            float min = float.MaxValue;
+            bool found = false;
 
-            Vector2 best = -heading;
-            float bestClearance = -1f;
-            for (int i = 0; i < options.Length; i++)
+            for (int i = 0; i < n; i++)
             {
-                float clearance = LookDistance(options[i]);
-                if (i == 3)
+                if (opposingOnly && Vector2.Dot(hits[i].normal, dir) > -0.1f) continue;
+                if (hits[i].distance < min)
                 {
-                    clearance -= 0.1f;
+                    min = hits[i].distance;
+                    best = hits[i];
+                    found = true;
                 }
+            }
+            return found;
+        }
 
-                if (clearance > bestClearance)
+        private bool AcquireSurface(float range)
+        {
+            Vector2[] dirs = { Vector2.down, Vector2.up, Vector2.left, Vector2.right };
+            float min = float.MaxValue;
+            hasSurface = false;
+
+            foreach (Vector2 d in dirs)
+            {
+                if (CastNearest(d, range, out RaycastHit2D h) && h.distance < min)
                 {
-                    bestClearance = clearance;
-                    best = options[i];
+                    min = h.distance;
+                    surfaceNormal = h.normal;
+                    hasSurface = true;
                 }
             }
 
-            return best;
+            if (hasSurface) body.position += -surfaceNormal * Mathf.Max(0f, min - Skin);
+            return hasSurface;
         }
 
-        private bool DirectionIsOpen(Vector2 direction)
+        // True when no wall is between the crab and the sub.
+        private bool HasLineOfSight(Vector2 toSub)
         {
-            return LookDistance(direction) > bodyRadius + 0.15f;
-        }
-
-        private float LookDistance(Vector2 direction)
-        {
-            RaycastHit2D hit = Physics2D.Raycast(
-                body.position, direction, bodyRadius + distToCheckAhead + 1f, wallLayer);
-            if (hit.collider == null)
-            {
-                return bodyRadius + distToCheckAhead + 1f;
-            }
-
-            return hit.distance;
-        }
-
-        // Slide along the wall in the direction closest to how we are already moving, so an
-        // inverted floor normal cannot send us back the way we came.
-        private Vector2 TangentAlongWall(Vector2 normal, Vector2 heading)
-        {
-            Vector2 preferred = keepWallOnRight
-                ? new Vector2(normal.y, -normal.x)
-                : new Vector2(-normal.y, normal.x);
-
-            if (Vector2.Dot(preferred, heading) < 0f)
-            {
-                preferred = -preferred;
-            }
-
-            return preferred;
-        }
-
-        private void SlideOffWall(Vector2 normal)
-        {
-            float intoWall = Vector2.Dot(body.linearVelocity, -normal);
-            if (intoWall > 0f)
-            {
-                body.linearVelocity += normal * intoWall;
-            }
-        }
-
-        // CircleCast from the center so the probe cannot start inside the floor. Ignore grazes
-        // and back-faces; only a wall we are actually facing counts.
-        private bool TryProbe(Vector2 direction, out RaycastHit2D hit)
-        {
-            float radius = bodyRadius * 0.9f;
-            hit = Physics2D.CircleCast(body.position, radius, direction, distToCheckAhead, wallLayer);
-
-            bool facingWall = hit.collider != null && Vector2.Dot(hit.normal, -direction) >= FacingDot;
-            Debug.DrawRay(body.position, direction * (radius + distToCheckAhead),
-                facingWall ? Color.red : Color.green);
-
-            if (!facingWall)
-            {
-                hit = default;
-                return false;
-            }
-
-            return true;
+            Vector2 from = body.position;
+            return !Physics2D.Linecast(from, from + toSub, wallLayer);
         }
     }
 }

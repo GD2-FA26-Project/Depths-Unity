@@ -384,11 +384,11 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 1095341944224012786, guid: 4aac596e3c7914964877104d3da0caba, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 31.412012
+      value: 24.9
       objectReference: {fileID: 0}
     - target: {fileID: 1095341944224012786, guid: 4aac596e3c7914964877104d3da0caba, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -24.014095
+      value: -48.2
       objectReference: {fileID: 0}
     - target: {fileID: 1095341944224012786, guid: 4aac596e3c7914964877104d3da0caba, type: 3}
       propertyPath: m_LocalPosition.z
@@ -425,6 +425,46 @@ PrefabInstance:
     - target: {fileID: 1915578563463107063, guid: 4aac596e3c7914964877104d3da0caba, type: 3}
       propertyPath: m_Name
       value: CrabV2
+      objectReference: {fileID: 0}
+    - target: {fileID: 1915578563463107063, guid: 4aac596e3c7914964877104d3da0caba, type: 3}
+      propertyPath: m_Layer
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 4476069059270135356, guid: 4aac596e3c7914964877104d3da0caba, type: 3}
+      propertyPath: m_Color.a
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4476069059270135356, guid: 4aac596e3c7914964877104d3da0caba, type: 3}
+      propertyPath: m_Color.b
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4476069059270135356, guid: 4aac596e3c7914964877104d3da0caba, type: 3}
+      propertyPath: m_Color.g
+      value: 0.90511477
+      objectReference: {fileID: 0}
+    - target: {fileID: 4476069059270135356, guid: 4aac596e3c7914964877104d3da0caba, type: 3}
+      propertyPath: m_Color.r
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 9180693140582611130, guid: 4aac596e3c7914964877104d3da0caba, type: 3}
+      propertyPath: inchDrag
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 9180693140582611130, guid: 4aac596e3c7914964877104d3da0caba, type: 3}
+      propertyPath: dashSpeed
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: 9180693140582611130, guid: 4aac596e3c7914964877104d3da0caba, type: 3}
+      propertyPath: inchImpulse
+      value: 2.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 9180693140582611130, guid: 4aac596e3c7914964877104d3da0caba, type: 3}
+      propertyPath: dashCooldown
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 9180693140582611130, guid: 4aac596e3c7914964877104d3da0caba, type: 3}
+      propertyPath: inchInterval
+      value: 0.5
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
