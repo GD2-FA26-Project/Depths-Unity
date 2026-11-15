@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3791df88beb040978b1adaea38838b28, type: 3}
   m_Name: CoralTug
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Combat.TugProfile
-  steadyOffset: 0
+  steadyOffset: 1
   creatureAcceleration: 18
   phases: []
   steadyTime: 1

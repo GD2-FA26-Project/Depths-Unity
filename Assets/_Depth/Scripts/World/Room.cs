@@ -68,6 +68,12 @@ namespace Depths.World
         /// </summary>
         public const int LockedBorder = 2;
 
+        /// <summary>
+        /// The name of the room's child that holds the cave walls built by "Build cave walls" (RoomWallBuilder).
+        /// GetRockOutlines reads the walls from it.
+        /// </summary>
+        public const string WallsChildName = "Walls";
+
         // How far a door may be from an edge, or from a whole unit, and still count as on it (floating-point slack).
         private const float Tolerance = 0.01f;
 
@@ -174,6 +180,40 @@ namespace Depths.World
         public Rect GetBounds()
         {
             return new Rect(transform.position, (Vector2)size);
+        }
+
+        /// <summary>
+        /// The outlines of the room's rock, as built by "Build cave walls": one closed outline per rock blob, the
+        /// same smooth, bumpy shape as the wall you see and hit (read from each rock's PolygonCollider2D under the
+        /// Walls child). An outline may run up to one cell past the room's box, under the next room's rock.
+        /// Call it on a spawned room. The MapScreen uses it to draw the map.
+        ///
+        /// Example:  foreach (Vector2[] outline in room.GetRockOutlines()) { /* draw a line through the points */ }
+        /// </summary>
+        /// <returns>One array of world points per rock blob, in order around the blob. Empty if the room has no cave
+        /// walls (e.g. only greybox walls).</returns>
+        public List<Vector2[]> GetRockOutlines()
+        {
+            List<Vector2[]> outlines = new List<Vector2[]>();
+            Transform walls = transform.Find(WallsChildName);
+            if (walls == null)
+            {
+                return outlines;
+            }
+
+            foreach (PolygonCollider2D rock in walls.GetComponentsInChildren<PolygonCollider2D>())
+            {
+                for (int path = 0; path < rock.pathCount; path++)
+                {
+                    Vector2[] points = rock.GetPath(path);   // in the rock object's own space
+                    for (int i = 0; i < points.Length; i++)
+                    {
+                        points[i] = rock.transform.TransformPoint(points[i] + rock.offset);
+                    }
+                    outlines.Add(points);
+                }
+            }
+            return outlines;
         }
 
         /// <summary>

@@ -24,6 +24,20 @@ namespace Depths.Core
     }
 
     /// <summary>
+    /// Which page the paused game shows. Only GameFlow changes it; anyone may read it with
+    /// GameFlow.Current.GetPausePage(). Each page's screen shows itself while this is its page.
+    /// Adding a page? Add its value here, a screen that shows itself while it's this page, and a way to open it
+    /// (a button that asks GameFlow.OpenPausePage(), or a key in GameFlow.UpdatePauseKeys()).
+    /// </summary>
+    public enum PausePage
+    {
+        None,      // not paused: the dive runs
+        Menu,      // the pause menu (PauseMenu): RESUME, CONTROLS, MAP, END DIVE. Escape opens it.
+        Controls,  // the list of keys (PauseMenu). Also opens by itself the first time the player takes over the sub.
+        Map,       // the map, revealed where the sub has been (MapScreen). M opens it.
+    }
+
+    /// <summary>
     /// Why the dive ended. GameFlow decides it when the dive ends; anyone may read it with
     /// GameFlow.Current.GetDiveEndReason().
     /// CHANGE CHECKLIST (see ARCHITECTURE.md, "Add a way for a dive to end"): a new reason also needs
@@ -51,6 +65,10 @@ namespace Depths.Core
     ///   - what ends a dive and why (back at an exit, hull broken, air gone, END DIVE in the pause menu)
     ///   - pausing (Escape, only during the dive) and freezing the world (Time.timeScale): the world is frozen
     ///     while paused and behind the results popup. Nothing else sets Time.timeScale.
+    ///   - which page the pause shows (PausePage: the menu, the controls, the map) and going back between them:
+    ///     M opens the map; closing a page (Escape, M on the map, a CLOSE button) goes back to the page the pause
+    ///     started on, and closing that one resumes the dive. The controls page opens by itself the first time
+    ///     the player takes over the sub after the game starts.
     ///   - WHEN progress is saved: the Profile is loaded every time a scene starts (Awake), the loadout is saved
     ///     when a dive starts, and the dive's salvage is banked and saved when the results open
     ///   - the screen fade (in when the scene starts, out when returning to the base) and the scene reload
@@ -61,7 +79,9 @@ namespace Depths.Core
     ///   - BaseScreen:    shown only while AtBase. Its START DIVING button asks for StartDive().
     ///   - Hud:           hidden while AtBase (shown while paused).
     ///   - ResultsScreen: shown during Results and ReturningToBase. Its RETURN TO BASE button asks for ReturnToBase().
-    ///   - PauseMenu:     shown while IsPaused(). Its RESUME button asks for Resume(), END DIVE for EndDiveEarly().
+    ///   - PauseMenu:     shown while GetPausePage() is Menu or Controls. Its RESUME button asks for Resume(),
+    ///                    CONTROLS and MAP for OpenPausePage(), END DIVE for EndDiveEarly(), CLOSE for ClosePausePage().
+    ///   - MapScreen:     shown while GetPausePage() is Map. Its CLOSE button asks for ClosePausePage().
     ///   - Submarine:     doesn't know GameFlow exists. GameFlow controls it with SetPlayerControl /
     ///                    SetAutoSteering / SetAutoPath / StartRun and checks IsDestroyed() every frame.
     ///   - DiveExit:      doesn't know GameFlow exists. GameFlow asks it whether the sub is at an exit.
@@ -70,8 +90,10 @@ namespace Depths.Core
     ///   - the launch (entrance, landing point, bend, speed), the pause before the results, the fade time:  the Inspector fields
     ///   - what happens when a phase begins:                                               the "Phase changes" section
     ///   - what ends a dive:  UpdateDiving(). A new reason: see "Add a way for a dive to end" in ARCHITECTURE.md.
-    ///   - when the game can be paused:   Pause().   When the world is frozen:   FreezeWorldWhenNeeded().
-    ///   - the pause key:                 the Menu map in DepthsControls.inputactions.
+    ///   - when the game can be paused:   OpenPausePage().   When the world is frozen:   FreezeWorldWhenNeeded().
+    ///   - what Escape and M do:          UpdatePauseKeys(). Which keys they are: the Menu map in DepthsControls.inputactions.
+    ///   - where closing a page goes:     ClosePausePage().
+    ///   - showing the controls at the first dive:  BeginDiving() (and the Show Controls At First Dive tick box).
     ///   - when progress is saved:        the "Saved progress" section. What is saved: the Profile.
     ///
     /// Setup: exactly ONE per scene that has a sub (there is a GameFlow prefab). A GameObject with a UIDocument
@@ -87,9 +109,13 @@ namespace Depths.Core
         [Tooltip("Start diving right away, without the base. Tick it in test scenes that have no base.")]
         [SerializeField] private bool skipBase;
 
+        [Tooltip("Show the controls page (the game paused) the first time the player takes over the sub after the " +
+                 "game starts. Untick it in test scenes so it doesn't open every time you press Play.")]
+        [SerializeField] private bool showControlsAtFirstDive = true;
+
         [Header("Shared assets (in _Depth/Settings)")]
         [Tooltip("The InputReader asset. GameFlow only reads the menu keys from it " +
-                 "(Escape to pause); the sub reads its own controls.")]
+                 "(Escape to pause, M for the map); the sub reads its own controls.")]
         [SerializeField] private InputReader input;
 
         [Tooltip("The RunState asset. GameFlow reads the dive's salvage from it, to bank it.")]
@@ -147,7 +173,8 @@ namespace Depths.Core
         //   Time.unscaledTime  = real time. It keeps running while frozen: used for the fade, which must
         //                        still play behind the frozen results.
         private GamePhase phase = GamePhase.AtBase;
-        private bool isPaused;            // only ever true during Diving: the world is frozen and the player has no control
+        private PausePage pausePage = PausePage.None;  // not None only during Diving: the world is frozen and the player has no control
+        private PausePage pauseStartPage;              // while paused: the page the pause opened on (closing it resumes the dive)
         private DiveEndReason diveEndReason = DiveEndReason.None;
         private Submarine sub;
         private VisualElement fade;
@@ -156,6 +183,18 @@ namespace Depths.Core
         private float resultsTime;        // DiveEnding: when the results popup opens (a Time.time value)
         private float fadeInStartTime;    // when this scene started (a Time.unscaledTime value): the screen fades in from black
         private float fadeOutStartTime;   // ReturningToBase: when the screen starts going black (a Time.unscaledTime value)
+
+        // Whether the controls page has opened by itself since the game started. Static, so it survives the scene
+        // reload after each dive: the page opens once per game start, not once per dive.
+        private static bool controlsShownSinceGameStart;
+
+        // Static fields also survive between Play sessions in the editor (domain reload is off), so Unity calls this
+        // each time Play mode starts (and once when a built game starts) to reset them.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetWhenGameStarts()
+        {
+            controlsShownSinceGameStart = false;
+        }
 
         // ---------------------------------------------------------------- Unity events
 
@@ -230,10 +269,10 @@ namespace Depths.Core
 
         private void Update()
         {
-            UpdatePauseKey();
+            UpdatePauseKeys();
 
             // While paused nothing in the world can change, so the phase waits too.
-            if (!isPaused)
+            if (!IsPaused())
             {
                 UpdateCurrentPhase();
             }
@@ -256,15 +295,25 @@ namespace Depths.Core
         }
 
         /// <summary>
-        /// Whether the game is paused. The pause menu uses it to decide whether to show itself.
-        /// While paused, the phase stays Diving.
+        /// Whether the game is paused, whichever page is showing. While paused, the phase stays Diving.
         ///
-        /// Example:  if (GameFlow.Current.IsPaused()) { /* show the pause menu */ }
+        /// Example:  if (GameFlow.Current.IsPaused()) { /* don't react to clicks in the world */ }
         /// </summary>
         /// <returns>true while paused (only possible during the dive); false otherwise.</returns>
         public bool IsPaused()
         {
-            return isPaused;
+            return pausePage != PausePage.None;
+        }
+
+        /// <summary>
+        /// Which page the paused game shows. Each pause screen uses it to decide whether to show itself.
+        ///
+        /// Example:  if (GameFlow.Current.GetPausePage() == PausePage.Map) { /* show the map */ }
+        /// </summary>
+        /// <returns>Menu, Controls or Map while paused; None while not paused.</returns>
+        public PausePage GetPausePage()
+        {
+            return pausePage;
         }
 
         /// <summary>
@@ -302,41 +351,91 @@ namespace Depths.Core
         }
 
         /// <summary>
-        /// Asks to pause: the world freezes (nothing moves, no air is used, every timer stops) and the player
-        /// can't steer, aim or fire. The Escape key calls it; the pause menu shows itself while IsPaused().
-        /// Ignored unless the player is diving (not at the base, during the launch or after the dive),
-        /// or if the game is already paused.
+        /// Asks to pause on the pause menu. Same as OpenPausePage(PausePage.Menu); the Escape key calls it.
         ///
         /// Example:  GameFlow.Current.Pause();
         /// </summary>
         public void Pause()
         {
-            if (phase != GamePhase.Diving || isPaused)
+            OpenPausePage(PausePage.Menu);
+        }
+
+        /// <summary>
+        /// Asks to show a page of the pause (the menu, the controls or the map).
+        ///   - Not paused yet: pauses on that page. The world freezes (nothing moves, no air is used, every timer
+        ///     stops) and the player can't steer, aim or fire. Closing this page resumes the dive.
+        ///   - Already paused: switches to that page. Closing it goes back to the page the pause started on.
+        /// The pause menu's CONTROLS and MAP buttons and the M key call it.
+        /// Pausing is ignored unless the player is diving (not at the base, during the launch or after the dive).
+        ///
+        /// Example:  GameFlow.Current.OpenPausePage(PausePage.Map);
+        /// </summary>
+        /// <param name="page">Menu, Controls or Map. None is ignored (use Resume() to unpause).</param>
+        public void OpenPausePage(PausePage page)
+        {
+            if (page == PausePage.None)
             {
                 return;
             }
 
-            isPaused = true;
+            if (IsPaused())
+            {
+                pausePage = page;
+                return;
+            }
+
+            if (phase != GamePhase.Diving)
+            {
+                return;
+            }
+
+            pausePage = page;
+            pauseStartPage = page;
             // The freeze stops movement and physics, but every Update still runs: without this the turret
             // would follow the mouse and a click on a menu button would fire the weapon.
             sub.SetPlayerControl(false);
         }
 
         /// <summary>
-        /// Asks to continue after a pause: the world runs again and the player has the sub back, with
-        /// everything exactly where it was. The Escape key and the pause menu's RESUME button call it.
+        /// Asks to close the page on screen: goes back to the page the pause started on, or, if this is that
+        /// page, resumes the dive. So a page opened from the pause menu goes back to the menu, and the map opened
+        /// with M goes straight back to the dive. Escape, M (on the map) and the CLOSE buttons call it.
+        /// Ignored unless the game is paused.
+        ///
+        /// Example:  GameFlow.Current.ClosePausePage();
+        /// </summary>
+        public void ClosePausePage()
+        {
+            if (!IsPaused())
+            {
+                return;
+            }
+
+            if (pausePage == pauseStartPage)
+            {
+                Resume();
+            }
+            else
+            {
+                pausePage = pauseStartPage;
+            }
+        }
+
+        /// <summary>
+        /// Asks to continue after a pause, from any page: the world runs again and the player has the sub back,
+        /// with everything exactly where it was. The pause menu's RESUME button calls it.
         /// Ignored unless the game is paused.
         ///
         /// Example:  GameFlow.Current.Resume();
         /// </summary>
         public void Resume()
         {
-            if (!isPaused)
+            if (!IsPaused())
             {
                 return;
             }
 
-            isPaused = false;
+            pausePage = PausePage.None;
             sub.SetPlayerControl(true);   // Safe: the game can only be paused while diving, when the player has control.
         }
 
@@ -349,12 +448,12 @@ namespace Depths.Core
         /// </summary>
         public void EndDiveEarly()
         {
-            if (!isPaused)
+            if (!IsPaused())
             {
                 return;
             }
 
-            isPaused = false;
+            pausePage = PausePage.None;
             EndDive(DiveEndReason.EndedEarly);
             ShowResults();   // Skip DiveEnding's pause: there is nothing to watch, the player chose this.
         }
@@ -517,12 +616,20 @@ namespace Depths.Core
         }
 
         // Diving: the player takes over. After a launch the sub keeps its speed, so it's one smooth move.
+        // The first time since the game started, the controls page opens first (paused), so the player
+        // reads the keys before anything can happen; closing it starts the dive.
         private void BeginDiving()
         {
             phase = GamePhase.Diving;
             subHasLeftExit = false;
             sub.SetAutoSteering(Vector2.zero);
             sub.SetPlayerControl(true);
+
+            if (showControlsAtFirstDive && !controlsShownSinceGameStart)
+            {
+                controlsShownSinceGameStart = true;
+                OpenPausePage(PausePage.Controls);
+            }
         }
 
         // DiveEnding: the player loses control (no more steering, firing or air use) and the sub coasts to a stop.
@@ -603,22 +710,32 @@ namespace Depths.Core
 
         // ---------------------------------------------------------------- Pause and world freeze
 
-        // Escape pauses, or resumes when already paused. Pause() and Resume() ignore it when it doesn't fit
-        // (e.g. at the base or during the results).
-        private void UpdatePauseKey()
+        // Escape: pauses on the menu, or closes the page on screen when already paused.
+        // M: opens the map (pausing if needed), or closes it when it's already showing.
+        // The request methods ignore a key when it doesn't fit (e.g. at the base or during the results).
+        private void UpdatePauseKeys()
         {
-            if (!input.PausePressedThisFrame())
+            if (input.PausePressedThisFrame())
             {
-                return;
+                if (IsPaused())
+                {
+                    ClosePausePage();
+                }
+                else
+                {
+                    Pause();
+                }
             }
-
-            if (isPaused)
+            else if (input.MapPressedThisFrame())
             {
-                Resume();
-            }
-            else
-            {
-                Pause();
+                if (pausePage == PausePage.Map)
+                {
+                    ClosePausePage();
+                }
+                else
+                {
+                    OpenPausePage(PausePage.Map);
+                }
             }
         }
 
@@ -629,7 +746,7 @@ namespace Depths.Core
         // still, so every timer continues with the same time left. Update still runs (see Pause()).
         private void FreezeWorldWhenNeeded()
         {
-            bool frozen = isPaused || phase == GamePhase.Results || phase == GamePhase.ReturningToBase;
+            bool frozen = IsPaused() || phase == GamePhase.Results || phase == GamePhase.ReturningToBase;
             if (frozen)
             {
                 Time.timeScale = 0f;

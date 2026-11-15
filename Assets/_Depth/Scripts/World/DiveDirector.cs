@@ -33,8 +33,8 @@ namespace Depths.World
     ///     isn't connected gets the zone's door cap.
     ///   - each room's enemies: one of the Enemy Combinations in its RoomData, picked by Weight. They come from
     ///     the same seed, so replaying a seed gives the same enemies too.
-    ///   - answering questions about the built level: which doors connect which rooms (GetDoorLinks) and which
-    ///     room a point is in (FindRoomAt). The CameraDirector uses both.
+    ///   - answering questions about the built level: which rooms it has (GetRooms), which doors connect them
+    ///     (GetDoorLinks) and which room a point is in (FindRoomAt). The CameraDirector and the MapScreen use them.
     /// Never does: decide anything about a room's inside (Room), know about the phases or the sub (GameFlow), or
     ///   move the camera (CameraDirector).
     ///
@@ -70,6 +70,13 @@ namespace Depths.World
 
         // How many seeds in a row to try before giving up (a plan can get stuck when no room fits anywhere).
         private const int MaxAttempts = 20;
+
+        /// <summary>
+        /// The scene's DiveDirector, or null if the scene has none (e.g. a test room without a dive).
+        ///
+        /// Example:  if (DiveDirector.Current != null) { Room here = DiveDirector.Current.FindRoomAt(point); }
+        /// </summary>
+        public static DiveDirector Current { get; private set; }
 
         // One room of the layout being planned. Nothing is spawned while planning; the shape comes from data.prefab.
         private class PlannedRoom
@@ -112,6 +119,20 @@ namespace Depths.World
 
         // ---------------------------------------------------------------- Unity events
 
+        private void OnEnable()
+        {
+            Current = this;
+        }
+
+        // Also runs when you exit Play mode, so Current never points to an old DiveDirector (domain reload is off).
+        private void OnDisable()
+        {
+            if (Current == this)
+            {
+                Current = null;
+            }
+        }
+
         private void Start()
         {
             if (!CheckZone())
@@ -145,6 +166,18 @@ namespace Depths.World
         }
 
         // ---------------------------------------------------------------- Public API
+
+        /// <summary>
+        /// Every room of the built level, the entrance first, then in the order the main path added them.
+        /// Empty until the level is built (in Start). Read it, don't change it.
+        ///
+        /// Example:  foreach (Room room in DiveDirector.Current.GetRooms()) { Rect box = room.GetBounds(); }
+        /// </summary>
+        /// <returns>The DiveDirector's own list of spawned rooms.</returns>
+        public List<Room> GetRooms()
+        {
+            return rooms;
+        }
 
         /// <summary>
         /// Every connected door of the built level, including the entrance's top door to the sea (roomB = null).

@@ -102,8 +102,8 @@ Scripts/
 ├── World/                    THE LEVEL (rooms and zones: section 9)
 │   ├── DiveExit.cs           the level's entrance: a zone where coming back ends the dive (no physics; GameFlow asks it)
 │   ├── DiveDirector.cs       [scene object] builds the dive from a seed: picks rooms, connects them, caps unused doors,
-│   │                         picks each room's enemy combination; answers which doors link which rooms, which room a
-│   │                         point is in (planned: side branches)
+│   │                         picks each room's enemy combination; answers which rooms there are, which doors link
+│   │                         them, which room a point is in (planned: side branches)
 │   ├── DiveBackground.cs     [on the Main Camera] the water and the parallax background layers, darker with depth
 │   │                         (draws with _Depth/Shaders/BackgroundLayer.shader)
 │   ├── CameraDirector.cs     [on the DiveDirector's object] what the camera shows between rooms: room view / door view,
@@ -129,12 +129,18 @@ Scripts/
     │                         (planned: upgrade tree, enemy notes) (UI Toolkit: _Depth/UI/Base.uxml + Base.uss)
     ├── ResultsScreen.cs      the popup after a dive: why it ended, salvage, deepest depth, RETURN TO BASE
     │                         (UI Toolkit: _Depth/UI/Results.uxml + Popup.uss)
-    └── PauseMenu.cs          the popup while paused: RESUME, END DIVE (UI Toolkit: _Depth/UI/Pause.uxml + Popup.uss)
+    ├── PauseMenu.cs          the popup while paused: RESUME, CONTROLS, MAP, END DIVE; and the controls page
+    │                         (UI Toolkit: _Depth/UI/Pause.uxml + Popup.uss)
+    └── MapScreen.cs          the map popup (M, or MAP in the pause menu): the whole level drawn in ink at the start
+                              of the dive, hidden under fog, revealed around the sub like a brush as it swims; the
+                              sub's dot
+                              (UI Toolkit: _Depth/UI/Map.uxml + Map.uss + Popup.uss)
 ```
 
-UI files: `_Depth/UI/` holds `Hud.uxml/.uss`, `Base.uxml/.uss`, `Results.uxml`, `Pause.uxml`, `Popup.uss`
+UI files: `_Depth/UI/` holds `Hud.uxml/.uss`, `Base.uxml/.uss`, `Results.uxml`, `Pause.uxml` (two pause pages:
+the menu and the controls), `Map.uxml/.uss`, `Popup.uss`
 (the look shared by both popups) and `Fade.uxml/.uss` (GameFlow's screen fade).
-The screen prefabs (BaseScreen, HUD, ResultScreen, PauseMenu) are in `_Depth/Prefabs/UI/`.
+The screen prefabs (BaseScreen, HUD, ResultScreen, PauseMenu, MapScreen) are in `_Depth/Prefabs/UI/`.
 Data assets (the files made from the `[data]` classes) live in `Assets/_Depth/Data/`.
 
 ## 3. Who owns what, and how the pieces talk
@@ -144,11 +150,12 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 
 | Class | Owns (the one place for these facts) | Never does |
 |---|---|---|
-| **GameFlow** | the phase (AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → reload) and every move between phases; who controls the sub; when the run starts; what ends a dive and why (`DiveEndReason`); pausing (Escape, only while Diving) and freezing the world (`Time.timeScale`: while paused and behind the results); when the Profile is loaded and saved; the screen fade; the scene reload. Inspector: InputReader, RunState, Profile, launch keys/time, pause before the results, fade time, Skip Base | menus and popups, how the sub moves/fights/dies, HUD values |
+| **GameFlow** | the phase (AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → reload) and every move between phases; who controls the sub; when the run starts; what ends a dive and why (`DiveEndReason`); pausing (Escape, only while Diving) and freezing the world (`Time.timeScale`: while paused and behind the results); which pause page shows (`PausePage`: Menu, Controls, Map) and going back between them (M opens the map; the controls open by themselves at the first dive since the game started); when the Profile is loaded and saved; the screen fade; the scene reload. Inspector: InputReader, RunState, Profile, launch keys/time, pause before the results, fade time, Skip Base, Show Controls At First Dive | menus and popups, how the sub moves/fights/dies, HUD values |
 | **BaseScreen** | the base menus, the ShoreView / LoadoutView cameras, the weapon picks (put on the sub; when the base opens, the saved loadout first). Shown only AtBase; closes itself (cameras off) when the phase changes | deciding phases, controlling the sub (it only *asks* `GameFlow.StartDive()`), saving |
 | **Hud** | showing the RunState's values. Hidden AtBase | changing anything |
 | **ResultsScreen** | the popup after a dive: why it ended (from GameFlow), salvage and deepest depth (from the RunState). Shown during Results and ReturningToBase | deciding anything (RETURN TO BASE only *asks* `GameFlow.ReturnToBase()`) |
-| **PauseMenu** | the popup while paused: RESUME and END DIVE. Shown while `IsPaused()` | pausing, resuming or ending anything (Escape is GameFlow's; the buttons only *ask* `Resume()` / `EndDiveEarly()`) |
+| **PauseMenu** | the pause menu page (RESUME, CONTROLS, MAP, END DIVE) and the controls page. Shown while `GetPausePage()` is Menu / Controls | pausing, resuming, switching pages or ending anything (the keys are GameFlow's; the buttons only *ask* `Resume()`, `OpenPausePage()`, `ClosePausePage()`, `EndDiveEarly()`) |
+| **MapScreen** | the map popup; the map's ink drawing of the level and how much of it the sub has revealed this dive. Inspector: reveal radius and softness, background, water and ink colors. Shown while `GetPausePage()` is Map | opening or closing itself (CLOSE only *asks* `ClosePausePage()`), knowing how the level is built (asks the DiveDirector and each Room's `GetRockOutlines`) |
 | **Submarine** | how the sub moves, aims, fires, takes damage, uses air and gets destroyed (and whether the air or the hull gave out); writing the RunState | knowing that GameFlow, the base or phases exist |
 | **DiveExit** | where the level's exit is (a box, no physics) | ending the dive, knowing about the sub (GameFlow asks `IsInsideAny`) |
 | **RunState** | the current dive's numbers | any logic |
@@ -157,18 +164,19 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 | **Claw** | the claw's journey (flying, latched, reeling), whether it has latched (the sub polls `HasLatched()`), starting and ending the duel, how the rope looks, the kicks | the rules of the duel, slowing the sub |
 | **TugDuel** | how fast the creature moves on the rope, how hard the rope pulls the sub, the tug bar, the time limit, which phase plays | tuning numbers, knowing what a phase does, deciding what happens when the duel ends (the Claw does), drawing |
 | **TugPhase / DrummerPhase / ChargePhase** | how the creature moves while that phase plays, its warning color, and when the phase ends | the rope; the bar, except through `TugDuel.LoseBar` and `TugDuel.GainBar` |
-| **DiveDirector** | the dive's layout: which rooms, where, how they connect, capping unused doors; the seed; each room's enemies (one of its `RoomData`'s combinations, by weight); answering questions about the built level (`GetDoorLinks`, `FindRoomAt`). Planned: telling a room the sub entered | running a room's fight, knowing about phases, screens or the sub, moving the camera |
+| **DiveDirector** | the dive's layout: which rooms, where, how they connect, capping unused doors; the seed; each room's enemies (one of its `RoomData`'s combinations, by weight); answering questions about the built level (`GetRooms`, `GetDoorLinks`, `FindRoomAt`). Planned: telling a room the sub entered | running a room's fight, knowing about phases, screens or the sub, moving the camera |
 | **CameraDirector** | which view the dive camera shows (room view or door view) and when it switches (the enter and leave boxes: Enter / Leave Distance per door type, Enter / Leave Margin); the two DoorCameras (copies of the DiveCamera, made at start, taking turns); giving the DiveCamera and the Sub's AimCamera their room bounds | building rooms or finding doors (asks the DiveDirector), moving the sub |
-| **Room** | its shape facts (size, doors, enemy spawn spots), read from its children; what's wrong with it (`FindProblems`); the door width (`Room.DoorWidth`); spawning the enemies it was given (`SpawnEnemies`); its camera bounds (`GetCameraBounds`, made from Size while the game runs). Planned: its own fight (spawning them when the sub enters, locking its doors until they're beaten) | choosing its enemies or its neighbours |
+| **Room** | its shape facts (size, doors, enemy spawn spots), read from its children; what's wrong with it (`FindProblems`); the door width (`Room.DoorWidth`); spawning the enemies it was given (`SpawnEnemies`); its camera bounds (`GetCameraBounds`, made from Size while the game runs); its cave walls' outlines (`GetRockOutlines`, read from the rock colliders under its `Walls` child, for the map). Planned: its own fight (spawning them when the sub enters, locking its doors until they're beaten) | choosing its enemies or its neighbours |
 | **RoomData** | a room's tuning: which prefab, type, weight, max uses, which enemy combinations it can get; what's wrong with it (`FindProblems`, including its prefab's problems) | the room's shape (read from the prefab) |
 | **InputReader** | everything the Input System does | game rules |
 
 ### Direction of knowledge
 ```
- SCREENS         BaseScreen           ResultsScreen          PauseMenu                  Hud
- (show, ask)       │ asks StartDive()   │ asks ReturnToBase()  │ asks Resume(),          │
+ SCREENS         BaseScreen           ResultsScreen          PauseMenu, MapScreen       Hud
+ (show, ask)       │ asks StartDive()   │ asks ReturnToBase()  │ ask Resume(), Open/     │
+                   │                    │                      │   ClosePausePage(),     │
                    │                    │                      │   EndDiveEarly()        │
-                   │ reads phase        │ reads phase, reason  │ reads IsPaused()        │ reads phase
+                   │ reads phase        │ reads phase, reason  │ read GetPausePage()     │ reads phase
                    ▼                    ▼                      ▼                         │
  SYSTEMS         ┌───────────────────────────────────────────────────────┐               │
  (decide when)   │  GameFlow  (the phase, the pause; what happens when)  │◄──────────────┘
@@ -185,6 +193,8 @@ Every class header repeats its line here as **Owns / Never does / To change…**
  (numbers)        RunState ◄──reads── Hud, ResultsScreen      InputReader ◄──reads── Submarine (Sub map), GameFlow (Menu map)
                   Profile  ◄──loads, saves loadout + salvage── GameFlow;  ◄──reads── BaseScreen   (save file: profile.json)
 ```
+Not drawn: the MapScreen also reads the DiveDirector (`GetRooms`, `GetDoorLinks`), each Room's wall outlines
+(`GetRockOutlines`) and the sub's position (`Submarine.Current`).
 Nothing points upward: the Submarine and DiveExit never call GameFlow, GameFlow never calls a screen.
 Planned: `Enemy ──(died)──► Room` (the room that spawned it); `DiveDirector ──polls IsBeaten()──► Room`;
 `Pickup ──(touched by Submarine)──► run`.
@@ -192,16 +202,16 @@ Planned: `Enemy ──(died)──► Room` (the room that spawned it); `DiveDir
 ### Rules
 - **Input always goes through the `InputReader` asset.** Nothing else touches the Input System.
   Two action maps, switched separately: **Sub** (steer, aim, fire, slot and weapon keys; on only while the player controls
-  the sub, via `Submarine.SetPlayerControl`) and **Menu** (Escape; on for the whole scene, via GameFlow).
+  the sub, via `Submarine.SetPlayerControl`) and **Menu** (Escape, M; on for the whole scene, via GameFlow).
 - **Only GameFlow sets `Time.timeScale`** (`FreezeWorldWhenNeeded`). Nothing else freezes or speeds up time.
-- **Systems and the live sub are reached through `.Current`** (`GameFlow.Current`, `Submarine.Current`),
+- **Systems and the live sub are reached through `.Current`** (`GameFlow.Current`, `DiveDirector.Current`, `Submarine.Current`),
   set in their `OnEnable`, cleared in `OnDisable`. Shared data lives in assets (`InputReader`, `RunState`)
   dragged into an Inspector field. There is no `Game` class. Exception: a scene may have several `DiveExit`s,
   so they register in a static list instead and are asked through `DiveExit.IsInsideAny(point)`.
-- **Every screen decides its own visibility from `GameFlow.Current.GetPhase()`** (the pause menu from
-  `IsPaused()`). The list of which screen shows when is in GameFlow's header comment. Screens never change
-  the phase directly; they call a GameFlow request method (`StartDive()`, `ReturnToBase()`, `Resume()`,
-  `EndDiveEarly()`), which ignores requests that don't fit the current phase.
+- **Every screen decides its own visibility from `GameFlow.Current.GetPhase()`** (the pause pages from
+  `GetPausePage()`). The list of which screen shows when is in GameFlow's header comment. Screens never change
+  the phase or the page directly; they call a GameFlow request method (`StartDive()`, `ReturnToBase()`,
+  `Resume()`, `OpenPausePage()`, `ClosePausePage()`, `EndDiveEarly()`), which ignores requests that don't fit.
 - **Gameplay objects never search the scene** (`FindObjectOfType`, `GameObject.Find`).
   They get what they need from assets, `.Current`, physics contacts, or whoever spawned them.
 - **The Submarine is the only player-side Rigidbody**, so it receives all trigger contacts
@@ -230,8 +240,11 @@ Scene starts (Game scene: the base on the surface, the dive below it)
      │        BaseScreen sees the phase, closes itself and switches its cameras off → blend to DiveCamera (zoom out)
      │  sub landed (or launch took too long) ──► sub.SetPlayerControl(true)
   Diving      the player controls the Sub; Hud shows the RunState; (planned: the DiveDirector's rooms below, section 9)
+     │        (the first dive since the game started: the controls page opens first, paused; closing it starts the dive)
      │        Escape ⇄ paused: the world freezes, the player loses control, PauseMenu shows; the phase stays Diving
      │          RESUME (or Escape) → back to the dive;  END DIVE → EndDiveEarly() → straight to Results (EndedEarly)
+     │          CONTROLS / MAP → that page; its CLOSE (or Escape) → back to the menu
+     │        M ⇄ paused on the map (MapScreen); M, Escape or CLOSE → back to the dive
      │  GameFlow ends the dive when:  the sub is back inside a DiveExit (after having left it) → ReachedExit
      │                                sub.IsDestroyed() → RanOutOfOxygen() ? OutOfOxygen : HullDestroyed
   DiveEnding  the player loses control, the sub coasts to a stop; a short pause (endDelay) to see what happened
@@ -266,8 +279,8 @@ No key changes: pressing a slot's key again steps to its next weapon, however ma
 1. `GamePhase` (in `GameFlow.cs`), with a comment saying what the phase means.
 2. `GameFlow`: an `Update…` method for it (called from `Update`) and a method in "Phase changes" that starts it.
 3. Check **every screen's visibility rule**: `BaseScreen.Update` (open only AtBase), `Hud.ShowOnlyDuringDive`
-   (hidden AtBase), `ResultsScreen.Update` (shown during Results and ReturningToBase), `PauseMenu.Update`
-   (shown while paused).
+   (hidden AtBase), `ResultsScreen.Update` (shown during Results and ReturningToBase), `PauseMenu.Update` and
+   `MapScreen.Update` (shown while paused, by `GetPausePage()`).
    Update the list in GameFlow's header comment.
 4. If the phase must draw the fade, check `GameFlow.ShowFade` (it fades out only during ReturningToBase).
 5. Check `GameFlow.FreezeWorldWhenNeeded` (should the world be frozen in it?) and `GameFlow.Pause`
@@ -282,6 +295,12 @@ No key changes: pressing a slot's key again steps to its next weapon, however ma
    acts without time (e.g. spawning on a key press) keeps running while paused: read input only through the
    Sub map (it is off while paused), or check `GameFlow.Current.IsPaused()`.
 
+### Change or add a key
+1. The action and its binding in `DepthsControls.inputactions` (Unity rewrites `DepthsControls.cs` when you save it).
+2. A new action also needs a method in `InputReader` (like `MapPressedThisFrame()`), and whoever reads it.
+3. The controls page in `Pause.uxml` (marked `CHANGE CHECKLIST`): its keys are typed in by hand, so the page
+   shows the old key until you change its row.
+
 ### Add a way for a dive to end
 1. A value in `DiveEndReason` (in `GameFlow.cs`, marked `CHANGE CHECKLIST`).
 2. Its check in `GameFlow.UpdateDiving()`, calling `EndDive(reason)`. If the fact belongs to the sub,
@@ -292,22 +311,26 @@ No key changes: pressing a slot's key again steps to its next weapon, however ma
 ### Add a screen (UI)
 1. A UXML/USS pair in `_Depth/UI/` and a script in `Scripts/UI/` with a header comment (Owns / Never does /
    visibility rule).
-2. Its visibility comes from `GameFlow.Current.GetPhase()` (or `IsPaused()`). If it needs to change what
+2. Its visibility comes from `GameFlow.Current.GetPhase()` (or `GetPausePage()`). If it needs to change what
    happens, add a request method to `GameFlow` (like `StartDive()`); the screen never changes the phase itself.
    A popup reuses `Popup.uss` (classes `popup-screen`, `popup-panel`, `popup-title`, `popup-line`, `popup-button`).
 3. Add it to the "How the others relate to it" list in GameFlow's header comment.
 4. UIDocument **Sort Order** below GameFlow's (the fade must cover every screen). Now: Hud and BaseScreen 0,
-   ResultsScreen and PauseMenu 5 (popups above the HUD; never shown together), GameFlow 10.
+   ResultsScreen, PauseMenu and MapScreen 5 (popups above the HUD; never shown together), GameFlow 10.
+   A new page of the pause (like the map) is a screen like this one that shows itself while `GetPausePage()` is
+   its page: add a `PausePage` value too, and a way to open it (a pause-menu button or a key in GameFlow).
 5. Make it a prefab in `_Depth/Prefabs/UI/` and put it in every scene that needs it.
 
 ### Rename or add a UI element that code uses
 The UXML `name` and the constant at the top of the screen's script must match (`Hud.cs`, `BaseScreen.cs`,
-`ResultsScreen.cs`, `PauseMenu.cs`, `GameFlow.cs` for `Fade.uxml`). Same for USS classes set from code (`slot--active` and `slot-weapon--selected` in `Hud.cs`).
+`ResultsScreen.cs`, `PauseMenu.cs`, `MapScreen.cs`, `GameFlow.cs` for `Fade.uxml`). Same for USS classes set from code (`slot--active` and `slot-weapon--selected` in `Hud.cs`, the `map-…` classes of `Map.uss` in `MapScreen.cs`).
 
 ### Add a scene with a sub (e.g. a test arena)
 1. The GameFlow prefab (tick **Skip Base** if the scene has no base), the Sub, a DiveCamera, the HUD,
    the ResultScreen prefab (or the dive can end but nothing offers RETURN TO BASE), the PauseMenu prefab
-   (or Escape freezes the game with no menu; Escape still resumes).
+   (or Escape freezes the game with no menu; Escape still resumes), the MapScreen prefab (or M and MAP freeze
+   the game with nothing shown; Escape still resumes). Untick GameFlow's **Show Controls At First
+   Dive** if the controls page shouldn't open every time you press Play there.
 2. A **DiveExit** at the zone's entrance, where the DiveDirector is (optional in test scenes: without one, only losing the sub ends a dive).
 3. Add the scene to **File > Build Profiles > Scene List**: the return-to-base reload uses the build index.
 
@@ -407,15 +430,21 @@ the arrays, `SetWeapon` must also write them into the RunState.
 | a new way for a dive to end | checklist "Add a way for a dive to end" above |
 | where the exit is, its size | the `DiveExit` object in the scene (position, **Size**) |
 | when the sub dies, how air drains | `Submarine` (`Hit`, `UpdateOxygen`, `DestroySub`) |
-| when the game can be paused | `GameFlow.Pause()` |
+| when the game can be paused | `GameFlow.OpenPausePage()` |
+| what Escape and M do, where closing a page goes | `GameFlow.UpdatePauseKeys()`, `GameFlow.ClosePausePage()` |
+| when the controls page opens by itself | `GameFlow.BeginDiving()` (+ **Show Controls At First Dive**) |
 | when the world is frozen | `GameFlow.FreezeWorldWhenNeeded()` |
-| the pause key | the **Menu** map in `DepthsControls.inputactions` |
+| the pause and map keys | the **Menu** map in `DepthsControls.inputactions` (then the controls page: checklist "Change or add a key") |
 | when the HUD / base menu / results popup is visible | that screen's visibility rule |
 | the base menus, weapon choices | `BaseScreen` + `Base.uxml` |
 | the results popup's text | `ResultsScreen` + `Results.uxml` |
 | when progress is saved | `GameFlow`, "Saved progress" section (`SaveLoadout` when the dive starts, `SaveBankedSalvage` when the results open) |
 | the save file's name, where it is, how it's read | `Profile` |
-| the pause menu's buttons and text | `PauseMenu` + `Pause.uxml` |
+| the pause menu's buttons and text, the controls page | `PauseMenu` + `Pause.uxml` |
+| the map's brush (how far it reveals, how soft), its background, water and ink colors | the MapScreen prefab's Inspector |
+| how thick and wobbly the map's ink is | `MapScreen` constants (`InkWidth`, `SketchWidth`, `SketchWobble`, `SketchAlpha`) |
+| what the map shows, how it reveals | `MapScreen` (`BuildDrawing`, `DrawLevel`, `RevealAroundSub`) |
+| how the map looks | `Map.uss` |
 | how the popups look (both at once) | `Popup.uss` |
 | which enemies a room can get, and how often | that room's `RoomData` → **Enemy Combinations** |
 | how a room's enemy combination is picked | `DiveDirector.PickEnemies()` |
@@ -642,7 +671,7 @@ back toward the target.
 
 ### Input
 - `DepthsControls.inputactions` defines only Depths' actions (map `Sub`: Move, Aim, PrimaryFire,
-  SecondaryFire, Dodge, StunSlot = Q, ExtractionSlot = E; map `Menu`: Pause = Escape); Unity
+  SecondaryFire, Dodge, StunSlot = Q, ExtractionSlot = E; map `Menu`: Pause = Escape, Map = M); Unity
   generates the type-safe `DepthsControls` class.
 - `InputReader` (a ScriptableObject asset in `_Depth/Settings`) is the only class that touches the
   Input System. Scripts that need input get it through an Inspector field, set once in their prefab.
@@ -653,8 +682,8 @@ back toward the target.
   with domain reload disabled the asset's `OnEnable` never runs again. The `Submarine` switches input
   on only in `SetPlayerControl(true)` and off in `SetPlayerControl(false)`, `OnDisable` and when destroyed.
   Pausing takes control away through `GameFlow` (`SetPlayerControl(false)`).
-- The `Menu` map (Escape) is separate so it stays on while the `Sub` map is off. `GameFlow` switches it on
-  in `Start` (`EnableMenuInput`) and off in `OnDisable`, and polls `PausePressedThisFrame()`.
+- The `Menu` map (Escape, M) is separate so it stays on while the `Sub` map is off. `GameFlow` switches it on
+  in `Start` (`EnableMenuInput`) and off in `OnDisable`, and polls `PausePressedThisFrame()` and `MapPressedThisFrame()`.
 
 ### Base and dive share one scene (team decision)
 - The base is the surface of the world (water surface at y = 0): land, shore, the big sub, and the
@@ -735,6 +764,38 @@ back toward the target.
   END DIVE. END DIVE ends the dive with `DiveEndReason.EndedEarly` and opens the results popup **at once**
   (no `DiveEnding` pause: there's nothing to watch, and the world stays frozen the whole time). Salvage is kept.
 - Both popups share `Popup.uss`, so the pause menu and the results always look the same.
+- **Pages of the pause (menu, controls, map):** the controls and the map are pages of the pause, not new phases:
+  they freeze the world like the menu, so the player can read them safely mid-fight. `GameFlow` keeps which page
+  shows (`PausePage`; `IsPaused()` = the page isn't None) and the page the pause **started on**. Closing a page goes
+  back to that start page, and closing the start page resumes. So CONTROLS / MAP from the menu come back to the
+  menu, while the map opened with M (or the controls at the first dive) goes straight back to the dive. One rule
+  covers Escape, M and every CLOSE button.
+- **The controls at the first dive:** they open by themselves (paused) the first time the player takes over the sub
+  after the game starts, so the keys are read before anything can happen. Once per game start, not per dive: a
+  static flag survives the scene reload after each dive, and is reset when Play mode starts (domain reload is off).
+  Test scenes can untick **Show Controls At First Dive**. The keys on the page are typed into `Pause.uxml` by hand,
+  so they read well ("hold to aim the claw"); the price is checklist "Change or add a key".
+- **The map: drawn at the start, revealed by a brush** (team decision, like Dead Cells). Not room by room: when
+  the level is built, the `MapScreen` draws the whole level, then hides it under fog. The sub reveals it as it swims.
+- **The map is hand-drawn, not pixel art** (team decision: it must match the game's hand-drawn, inked look):
+  light ink on dark water. It's drawn with UI Toolkit's vector painter (`Painter2D`), once per dive, in three steps:
+  each room's box washed in the water color, each rock blob filled with the background color, then ink along the
+  walls. The rock outlines are **the real wall shapes** (`Room.GetRockOutlines`: the same points as each rock's
+  collider, so the map matches what the player sees). As in the game, each room inks only the part of its walls
+  inside its own box. A second, thinner, fainter line wanders around every ink line, like a pen going over it twice.
+  A capped door gets an ink line across its opening. Rooms with only greybox walls have no outlines and draw their
+  box instead.
+- **The fog:** every 1 × 1 unit cell of the level has a "revealed" amount (0 to 1). Every frame, also while the map is
+  closed, the sub raises it within **Reveal Radius**, with a soft edge (**Reveal Softness**); nothing is hidden
+  again. The fog is a small texture over the drawing, one pixel per cell in the background color, as see-through as
+  the cell is revealed. It's smoothed when scaled up, so its edge is soft, not blocky. A gold dot marks the sub.
+  - Why the drawing and the fog are separate: the drawing never changes during a dive, so it's painted once; only
+    the fog (a few hundred × a few hundred pixels) is refilled, each time the map opens.
+  - The whole level is fitted into the map area from the start, so revealed parts appear where they belong and the
+    map never rescales. The map area's size is set in `MapScreen` (not in `Map.uss`), so it can be placed the moment
+    the level is built instead of waiting for UI Toolkit to measure the area.
+  - The reveal lives in the `MapScreen` (one dive long: the scene reloads after it), because only the map uses it;
+    if another screen needs it (e.g. a minimap), move it to one shared place.
 - **How the freeze works:** `Time.timeScale = 0`. Unity then stops calling `FixedUpdate` (all movement and
   physics), `Time.deltaTime` is 0 (no air is used) and `Time.time` stands still, so every timestamp timer
   (cooldowns, invulnerability, stun) continues with the same time left. The Cinemachine camera holds still
