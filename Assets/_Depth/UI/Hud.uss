@@ -66,6 +66,43 @@
     background-color: rgb(220, 220, 220);
 }
 
+/* ---------- Salvage and depth (top right) ----------
+   Two columns: the core art / "Depth:" on the left, the numbers on the right, so the numbers line up.
+   Every left cell has the same width (.stat-key): make it wider if the text ever doesn't fit. */
+
+.stat-row {
+    flex-direction: row;
+    align-items: center;
+    min-height: 28px;
+}
+
+.stat-key {
+    width: 72px;
+}
+
+/* The core's left cell: the art, then ":" like "Depth:". */
+.stat-key--icon {
+    flex-direction: row;
+    align-items: center;
+}
+
+/* The same core art the claw carries back. Swap the image here to change it. */
+.core-icon {
+    width: 40px;
+    height: 40px;
+    background-image: url("project://database/Assets/_Depth/Art/Projectiles/core.png?fileID=-2255356125184915743&guid=a261e5185b1bc2f47844dcbfc04beea7&type=3#core_0");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* "Depth:", the core's ":" and both numbers: one size. (".panel" in front so it wins over ".panel Label".) */
+.panel .stat-key,
+.panel .stat-colon,
+.panel .stat-value {
+    font-size: 20px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-left;
+}
+
 /* ---------- Extraction meter (center of the screen, hidden unless latched) ---------- */
 
 .extract-panel {

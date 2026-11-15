@@ -1,3 +1,4 @@
+using Depths.Combat;
 using UnityEngine;
 
 namespace Depths.Player
@@ -9,6 +10,7 @@ namespace Depths.Player
     //   - On the rope, while the player pulls: the hull faces away from the creature, and the hull and weapon art
     //     shake harder the more the rope pulls back.
     //   - The hull can flash a color for a moment, when something big hits the sub.
+    //   - The turret shows the active weapon; while its claw is out, the weapon without its claw.
     //   - Values that only exist for the HUD and the results screen (depth, deepest depth, extraction bar and
     //     time left, dodge bar).
     public partial class Submarine
@@ -34,6 +36,29 @@ namespace Depths.Player
         {
             hullFlashColor = color;
             hullFlashAmount = 1f;
+        }
+
+        // The active weapon's art on the turret. While the claw is out it is on the rope, not on the turret,
+        // so the weapon's Turret Empty Sprite is shown (if it has one). Runs every frame: the claw can come back
+        // any time.
+        private void UpdateTurretArt()
+        {
+            WeaponData weapon = GetActiveWeapon();
+            if (weapon == null)
+            {
+                weaponRenderer.sprite = null; // Empty: nothing on the turret.
+                return;
+            }
+
+            bool clawIsOut = activeSlot == WeaponKind.Extraction && activeClaw != null;
+            if (clawIsOut && weapon.turretEmptySprite != null)
+            {
+                weaponRenderer.sprite = weapon.turretEmptySprite;
+            }
+            else
+            {
+                weaponRenderer.sprite = weapon.turretSprite;
+            }
         }
 
         // Values that only exist for showing on the HUD and the results screen.

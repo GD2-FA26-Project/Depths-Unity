@@ -7,7 +7,9 @@ namespace Depths.Player
 {
     // PART OF THE SUBMARINE CLASS (start reading in Submarine.cs: the overview and every field are there).
     //
-    // Aiming:  the turret rotates to point at the mouse cursor.
+    // Aiming:  the turret rotates to point at the mouse cursor. While a claw is out its rope is tied to the end of
+    //          the weapon, so the claw limits the turret (Claw.LimitAim): straight at the claw while the rope is
+    //          tight, only as far as the slack allows otherwise. Q / E do nothing until the claw is back.
     // Weapons: two slots, stun and extraction, each holding WeaponsPerSlot weapons.
     //          Which slot a weapon belongs in is its WeaponKind.
     //            - Q = stun slot, E = extraction slot. The first press switches to that slot, with the weapon
@@ -26,6 +28,9 @@ namespace Depths.Player
     {
         // How many straight pieces the aiming arc is drawn with. More = smoother.
         private const int AimArcSegments = 16;
+
+        // While a claw is out, how fast the rope swings the turret round, in degrees per second.
+        private const float RopeTurretTurnSpeed = 540f;
 
         // ---------------------------------------------------------------- Public API
 
@@ -146,18 +151,29 @@ namespace Depths.Player
             // 1. Where is the mouse in the game world?
             Vector2 mouseWorld = mainCamera.ScreenToWorldPoint(input.GetAimScreenPosition());
 
-            // 2. Which direction is that from the turret?
+            Vector2 previousAim = aimDirection;
+
+            // 2. Which direction is that from the turret? (Mouse exactly on the turret: keep the previous direction.)
             Vector2 toMouse = mouseWorld - (Vector2)turret.position;
-            if (toMouse.sqrMagnitude < 0.0001f)
+            if (toMouse.sqrMagnitude >= 0.0001f)
             {
-                return; // Mouse is exactly on the turret: keep the previous direction.
+                aimDirection = toMouse.normalized;
             }
-            aimDirection = toMouse.normalized;
 
             // While the claw is being aimed, it can only point inside the arc.
             if (isAiming)
             {
                 aimDirection = ClampToAimArc(aimDirection);
+            }
+
+            // While a claw is out, its rope is tied to the end of the weapon: the rope decides how far the turret
+            // can turn (straight at the claw while it is tight). The turret swings there at a limited speed, like
+            // something heavy pulled round by a rope, instead of jumping.
+            if (activeClaw != null)
+            {
+                Vector2 allowed = activeClaw.LimitAim(aimDirection, turret.position);
+                float maxTurn = RopeTurretTurnSpeed * Mathf.Deg2Rad * Time.deltaTime;
+                aimDirection = Vector3.RotateTowards(previousAim, allowed, maxTurn, 0f).normalized;
             }
 
             // 3. Rotate the turret. Subtract weaponArtAngle so art drawn pointing down
@@ -238,8 +254,14 @@ namespace Depths.Player
 
         // Q / E: in another slot, switches to this slot (with the weapon last used in it).
         // Already in this slot: switches to the slot's other weapon.
+        // Not while a claw is out: its rope is tied to the extraction weapon, so that weapon stays on the turret.
         private void PressSlotKey(WeaponKind slot)
         {
+            if (activeClaw != null)
+            {
+                return;
+            }
+
             if (slot != activeSlot)
             {
                 StopAiming(); // Leaving the extraction slot drops a held aim.
@@ -292,15 +314,7 @@ namespace Depths.Player
             run.SelectedStunWeapon = selectedStunWeapon;
             run.SelectedExtractionWeapon = selectedExtractionWeapon;
 
-            WeaponData weapon = GetActiveWeapon();
-            if (weapon != null)
-            {
-                weaponRenderer.sprite = weapon.turretSprite;
-            }
-            else
-            {
-                weaponRenderer.sprite = null; // Empty: nothing on the turret.
-            }
+            UpdateTurretArt();                 // Submarine.Visuals.cs
         }
 
         // Fires the selected stun weapon's projectile from the end of the barrel, if it is ready.

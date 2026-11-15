@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Depths.Enemies;
 using Depths.Player;
 using Unity.Cinemachine;
@@ -12,14 +13,23 @@ namespace Depths.Combat
     ///              or reaching clawRange = miss, reel back empty.
     ///   - Latched: tug of war. The rules live in TugDuel; the claw starts it, runs it every physics
     ///              step and ends it: won = the core comes out, lost = the creature breaks free.
-    ///   - Reeling: flies back to the sub. If extraction succeeded it carries the salvage, which is
-    ///              added to the sub on arrival, and the creature flees.
+    ///   - Reeling: flies back to the sub. If extraction succeeded it carries the core (the Core Sprite,
+    ///              shown at the claw's tip), whose salvage is added to the sub on arrival, and the creature flees.
     /// Its numbers come from the WeaponData that launched it, the creature's from its TugProfile.
+    /// Its looks too: the weapon's Claw Sprite replaces the prefab's art, and its Chain Sprite the plain line
+    /// (both optional). After it leaves, the claw hangs along the end of the rope (but never faces the sub), and the
+    /// drawn rope always ends at the claw's back.
+    ///
+    /// The rope is tied to the mouth of the weapon's barrel (the weapon's Rope Start from the turret's center, along
+    /// the aim), and the claw reels back to where the loaded weapon draws it (Muzzle Distance). So the rope also
+    /// decides where the turret may point (LimitAim): straight at the claw while the rope is tight, and only as far
+    /// as the slack allows while it isn't.
     /// How the rope looks is in Claw.Rope.cs, the kicks at the big moments of a duel in Claw.Effects.cs.
     ///
     /// Prefab setup: Layer = PlayerProjectile. Rigidbody2D (Gravity Scale 0, Collision Detection
     /// Continuous), a small collider with Is Trigger on, a LineRenderer (world space, its width
-    /// is the width of a slack rope), Core Layers = Core, and the art on a child named Visuals (pointing RIGHT).
+    /// is the width of a slack rope), Core Layers = Core, Core Sprite = Art/Projectiles/core, and the art on a
+    /// child named Visuals (pointing RIGHT).
     /// </summary>
     [RequireComponent(typeof(Rigidbody2D))]
     [RequireComponent(typeof(LineRenderer))]
@@ -34,6 +44,16 @@ namespace Depths.Combat
 
         [Tooltip("The layer(s) of enemy weak points. Set to Core.")]
         [SerializeField] private LayerMask coreLayers;
+
+        [Header("Carried core")]
+        [Tooltip("The art of an extracted core. The claw holds it at its tip on the way back. Empty = no core shown.")]
+        [SerializeField] private Sprite coreSprite;
+
+        [Tooltip("How big the carried core is drawn, in units (its widest side).")]
+        [SerializeField] private float coreSize = 0.5f;
+
+        [Tooltip("How far in front of the claw's center the core sits, in units: move it until it sits in the claw's tip.")]
+        [SerializeField] private float coreTipOffset = 0.25f;
 
         [Header("Rope looks")]
         [Tooltip("How fast a slack rope sinks. 0 = it floats.")]
@@ -88,8 +108,26 @@ namespace Depths.Combat
         [Tooltip("How big the biggest sparks are, in units.")]
         [SerializeField] private float sparkSize = 0.12f;
 
-        // How close the reeling claw must get to the sub to count as "back".
-        private const float ArriveDistance = 0.5f;
+        // How close the reeling claw must get to the end of the weapon to count as "back". Small, so it is put
+        // away exactly where the turret draws it.
+        private const float ArriveDistance = 0.1f;
+
+        // Drawing order, back to front: the sub's hull (0), the rope (1), the claw's art (2), the carried core (3),
+        // the weapon on the turret (4), sparks (5). The rope and claw orders are set on the prefab's renderers.
+        private const int CoreSortingOrder = 3;
+
+        // The name of the child object that holds the claw's art.
+        private const string VisualsName = "Visuals";
+
+        // The weapon art is drawn pointing down; the claw points right. Turning it this far lines them up.
+        private const float WeaponArtTurn = 90f;
+
+        // How the claw hangs on the rope (FaceAlongRope): how far back along the rope it looks to see which way the
+        // rope runs (units), how far it may turn from pointing straight away from the sub (degrees: 90 = never toward
+        // it), and how fast it turns (degrees per second).
+        private const float RopeLookBack = 0.6f;
+        private const float ClawMaxTurnFromSub = 90f;
+        private const float ClawTurnSpeed = 720f;
 
         private Submarine sub;
         private WeaponData weapon;
@@ -106,6 +144,8 @@ namespace Depths.Combat
         private Vector2[] ropePoints;    // Rope: where each point of the rope is, from the sub to the claw
         private Vector2[] ropeOldPoints; // Rope: where each point was, which gives its speed
         private Vector2[] ropeDrawnFrom; // Rope: where each point was one physics step ago, for smooth drawing
+        private Vector2[] ropeShown;     // Rope: where each point is drawn this frame
+        private List<SpriteRenderer> chainPieces = new List<SpriteRenderer>(); // Rope: the chain art, if the weapon has one
         private CinemachineImpulseDefinition screenKick; // Effects: the shape of the screen shake
 
         // ---------------------------------------------------------------- Public API
@@ -128,6 +168,7 @@ namespace Depths.Combat
             launchPosition = body.position;
             body.linearVelocity = direction * weapon.projectileSpeed;
 
+            UseWeaponArt();
             CreateRope();                      // Claw.Rope.cs
             CreateEffects();                   // Claw.Effects.cs
         }
@@ -181,6 +222,54 @@ namespace Depths.Combat
         }
 
         /// <summary>
+        /// Where the turret may point while this claw is out. The rope is tied to the end of the weapon, so turning
+        /// the turret moves the rope's end:
+        ///   - Rope tight (flying, reeling, or stretched in a tug of war): straight at the claw. The mouse can't turn it.
+        ///   - Rope slack: where the player aims, but turned back just enough that the weapon's end doesn't pull
+        ///     the rope tight again.
+        /// The sub calls it every frame while the claw is out, after reading the mouse.
+        ///
+        /// Example (in Submarine):  aimDirection = activeClaw.LimitAim(aimDirection, turret.position);
+        /// </summary>
+        /// <param name="wanted">The direction the player aims in (length 1).</param>
+        /// <param name="turretPosition">The turret's center, in world space.</param>
+        /// <returns>The direction the turret may point in (length 1).</returns>
+        public Vector2 LimitAim(Vector2 wanted, Vector2 turretPosition)
+        {
+            Vector2 toClaw = (Vector2)transform.position - turretPosition;
+            float distance = toClaw.magnitude;
+            if (distance < 0.0001f)
+            {
+                return wanted; // The claw is right on the turret: nothing to follow.
+            }
+            Vector2 atClaw = toClaw / distance;
+
+            float barrel = weapon.ropeStart;   // from the turret's center to where the rope is tied
+            if (duel == null || barrel <= 0f)
+            {
+                return atClaw; // Flying or reeling: the rope is always tight.
+            }
+
+            // The rope reaches from the weapon's end to the claw. Pointed straight at the claw, the weapon's end is
+            // "barrel" closer to it than the turret's center, so the rope from there is that much shorter. Turning
+            // the turret moves the end away from the claw; it may turn as far as the rope still reaches.
+            float ropeFromEnd = duel.GetRopeLength() - barrel;
+            float cosLimit = (distance * distance + barrel * barrel - ropeFromEnd * ropeFromEnd) / (2f * distance * barrel);
+            if (cosLimit >= 1f)
+            {
+                return atClaw;                 // Tight: no room to turn.
+            }
+            if (cosLimit <= -1f)
+            {
+                return wanted;                 // So much slack the turret can point anywhere.
+            }
+
+            float limit = Mathf.Acos(cosLimit) * Mathf.Rad2Deg;
+            float angle = Mathf.Clamp(Vector2.SignedAngle(atClaw, wanted), -limit, limit);
+            return Quaternion.Euler(0f, 0f, angle) * atClaw;
+        }
+
+        /// <summary>
         /// Has this claw latched onto a core? It stays true after the duel, while the claw reels back.
         /// The sub uses it to know when a shot stops holding it back: until the claw latches, or comes back
         /// empty, the sub is slowed (see Submarine.IsClawShotCommitted).
@@ -213,9 +302,9 @@ namespace Depths.Combat
             StepRope();                        // Claw.Rope.cs
         }
 
-        // After everything has moved this frame: keep the claw hooked on the core, and draw the rope.
-        // The creature says where: a species whose art swings takes the rope's end along. Only looks: the duel
-        // uses the real core.
+        // After everything has moved this frame: keep the claw hooked on the core, turn it along the rope, and
+        // draw the rope. The creature says where: a species whose art swings takes the rope's end along.
+        // Only looks: the duel uses the real core.
         private void LateUpdate()
         {
             if (state == State.Latched && latchedEnemy != null)
@@ -223,6 +312,8 @@ namespace Depths.Combat
                 transform.position = latchedEnemy.GetHookPosition();
             }
 
+            BuildShownRope();                  // Claw.Rope.cs
+            FaceAlongRope();
             DrawRope();                        // Claw.Rope.cs
         }
 
@@ -253,6 +344,58 @@ namespace Depths.Combat
                 StartReeling(); // Hit a wall or something else solid.
             }
             // An enemy's body (not its core): fly on through.
+        }
+
+        // ---------------------------------------------------------------- Looks
+
+        // Puts the weapon's claw art on the Visuals child, in place of the prefab's own art. Called once by Launch.
+        // The art is drawn like the turret art (pointing down, full size), so it is turned to point right
+        // and shown at its own size.
+        private void UseWeaponArt()
+        {
+            if (weapon.clawSprite == null)
+            {
+                return; // Keep the prefab's art.
+            }
+
+            Transform visuals = transform.Find(VisualsName);
+            if (visuals == null || visuals.GetComponent<SpriteRenderer>() == null)
+            {
+                Debug.LogError("Claw: the prefab needs a child named " + VisualsName + " with a SpriteRenderer.");
+                return;
+            }
+
+            visuals.GetComponent<SpriteRenderer>().sprite = weapon.clawSprite;
+            visuals.localPosition = Vector3.zero;
+            visuals.localRotation = Quaternion.Euler(0f, 0f, WeaponArtTurn);
+            visuals.localScale = Vector3.one;
+        }
+
+        // Once it no longer flies (latched or reeling), the claw hangs on the end of the rope: it points the way the
+        // last stretch of drawn rope runs into it (measured RopeLookBack along the rope, so one wobbling point
+        // can't flip it). Two limits:
+        //   - It never faces the sub: at most ClawMaxTurnFromSub away from pointing straight away from it.
+        //   - It turns at most ClawTurnSpeed, so it swings round instead of jumping.
+        // While flying it keeps pointing where it was fired. Only looks. Needs this frame's drawn rope (BuildShownRope).
+        private void FaceAlongRope()
+        {
+            if (state == State.Flying)
+            {
+                return;
+            }
+
+            Vector2 clawPoint = transform.position;
+            Vector2 alongRope = clawPoint - GetPointAlongRope(RopeLookBack, out _);
+            Vector2 awayFromSub = clawPoint - (Vector2)sub.transform.position;
+            if (alongRope.sqrMagnitude < 0.0001f || awayFromSub.sqrMagnitude < 0.0001f)
+            {
+                return; // Too close to tell: keep the last direction.
+            }
+
+            float turnFromSub = Mathf.Clamp(Vector2.SignedAngle(awayFromSub, alongRope), -ClawMaxTurnFromSub, ClawMaxTurnFromSub);
+            float wanted = Mathf.Atan2(awayFromSub.y, awayFromSub.x) * Mathf.Rad2Deg + turnFromSub;
+            float angle = Mathf.MoveTowardsAngle(transform.eulerAngles.z, wanted, ClawTurnSpeed * Time.deltaTime);
+            transform.rotation = Quaternion.Euler(0f, 0f, angle);
         }
 
         // ---------------------------------------------------------------- Flying
@@ -310,6 +453,7 @@ namespace Depths.Combat
             {
                 carriedSalvage = latchedEnemy.Extract();
                 PlayMoment(TugMoment.CoreOut);
+                ShowCarriedCore();
                 StartReeling();
             }
             else if (duel.IsLost())
@@ -330,9 +474,37 @@ namespace Depths.Combat
             body.simulated = false; // No more collisions on the way back.
         }
 
+        // Puts the extracted core's art in the claw's tip. It is a child of the claw, so it rides back to the sub
+        // with it and disappears with it on arrival. Only looks: the salvage is in carriedSalvage.
+        private void ShowCarriedCore()
+        {
+            if (coreSprite == null)
+            {
+                return;
+            }
+
+            GameObject core = new GameObject("Carried Core");
+            core.transform.SetParent(transform, false);
+            core.transform.localPosition = Vector3.right * coreTipOffset; // the claw points RIGHT
+
+            SpriteRenderer coreRenderer = core.AddComponent<SpriteRenderer>();
+            coreRenderer.sprite = coreSprite;
+            coreRenderer.sortingOrder = CoreSortingOrder;
+
+            // Scale the art so its widest side is coreSize units, whatever size the image is.
+            Vector3 artSize = coreSprite.bounds.size;
+            float widest = Mathf.Max(artSize.x, artSize.y);
+            if (widest > 0f)
+            {
+                core.transform.localScale = Vector3.one * (coreSize / widest);
+            }
+        }
+
+        // Back to where the loaded weapon draws the claw (Muzzle Distance along the aim). There the turret shows the
+        // loaded weapon again, with the claw drawn in the same place.
         private void UpdateReeling()
         {
-            Vector2 target = sub.transform.position;
+            Vector2 target = sub.GetPhysicsPosition() + sub.GetAimDirection() * weapon.muzzleDistance;
             transform.position = Vector2.MoveTowards(transform.position, target,
                 weapon.projectileSpeed * Time.fixedDeltaTime);
 

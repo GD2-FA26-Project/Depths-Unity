@@ -31,7 +31,7 @@ namespace Depths.UI
         private const string HudName = "hud";
         private const string HullLabelName = "hull-label";
         private const string HullFillName = "hull-fill";
-        private const string SalvageLabelName = "salvage-label";
+        private const string CoreLabelName = "core-label";       // the number next to the core art (the salvage)
         private const string DepthLabelName = "depth-label";
         private const string OxygenFillName = "oxygen-fill";
         private const string OxygenLabelName = "oxygen-label";
@@ -59,7 +59,7 @@ namespace Depths.UI
         private VisualElement hud;
         private Label hullLabel;
         private VisualElement hullFill;
-        private Label salvageLabel;
+        private Label coreLabel;
         private Label depthLabel;
         private VisualElement oxygenFill;
         private Label oxygenLabel;
@@ -83,7 +83,7 @@ namespace Depths.UI
             hud = root.Q<VisualElement>(HudName);
             hullLabel = root.Q<Label>(HullLabelName);
             hullFill = root.Q<VisualElement>(HullFillName);
-            salvageLabel = root.Q<Label>(SalvageLabelName);
+            coreLabel = root.Q<Label>(CoreLabelName);
             depthLabel = root.Q<Label>(DepthLabelName);
             oxygenFill = root.Q<VisualElement>(OxygenFillName);
             oxygenLabel = root.Q<Label>(OxygenLabelName);
@@ -145,10 +145,11 @@ namespace Depths.UI
             hullFill.style.width = Length.Percent(percent);
         }
 
+        // Salvage is shown as the core art (drawn by Hud.uss) and just the number.
         private void ShowSalvageAndDepth()
         {
-            salvageLabel.text = "Salvage: " + run.Salvage;
-            depthLabel.text = "Depth: " + Mathf.FloorToInt(run.Depth) + " m";
+            coreLabel.text = run.Salvage.ToString();
+            depthLabel.text = Mathf.FloorToInt(run.Depth) + " m"; // "Depth:" is fixed text in Hud.uxml
         }
 
         private void ShowOxygen()

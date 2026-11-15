@@ -37,6 +37,31 @@ namespace Depths.Combat
         [Tooltip("Shown on the turret while this weapon is selected. Drawn pointing down, mount at the canvas center.")]
         public Sprite turretSprite;
 
+        [Header("Looks (Claw only)")]
+        [Tooltip("Shown on the turret instead while the claw is out (the turret without its claw). " +
+                 "Same canvas as Turret Sprite. Empty = Turret Sprite stays on.")]
+        public Sprite turretEmptySprite;
+
+        [Tooltip("The claw's art while it is out. Drawn pointing down on the same canvas as Turret Sprite, " +
+                 "pivot where it grips. Empty = the Claw prefab's own art.")]
+        public Sprite clawSprite;
+
+        [Tooltip("One piece of the chain, drawn pointing down, pivot in its middle. Repeated along the rope " +
+                 "instead of the plain line. Empty = the Claw prefab's plain line.")]
+        public Sprite chainSprite;
+
+        [Tooltip("The distance between two chain pieces, in units. A bit less than one piece is long, so the " +
+                 "links overlap and join up.")]
+        public float chainSpacing = 0.68f;
+
+        [Tooltip("How far behind the claw's grip the chain ends, in units: where the claw's back is drawn.")]
+        public float chainClawGap = 0.3f;
+
+        [Tooltip("Where the rope comes out of the weapon: the mouth of the empty barrel (Turret Empty Sprite), " +
+                 "in units from the turret's center. The rope is tied there and never drawn further in. " +
+                 "(Muzzle Distance is where the claw sits when it is loaded.)")]
+        public float ropeStart = 0.8f;
+
         [Header("Firing")]
         [Tooltip("Stun: fires a projectile that stuns (stun slot, Q). " +
                  "Extraction: launches the extraction claw (extraction slot, E).")]

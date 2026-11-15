@@ -91,7 +91,8 @@ Scripts/
 │   ├── DrummerPhase.cs       [data] a tug phase: small tugs and surges with their own rhythm, ending in Tired
 │   ├── ChargePhase.cs        [data] a tug phase: winds up, locks its aim and rams straight at the sub; dazed if it misses
 │   └── WeaponData.cs         [data] one weapon: its kind (= its slot: Stun or Extraction), turret sprite,
-│                             projectile or claw prefab, cooldown, speed, stun, push, rope
+│                             claw looks (empty turret, claw, chain), projectile or claw prefab, cooldown,
+│                             speed, stun, push, rope
 │
 ├── Enemies/
 │   ├── Enemy.cs              base enemy: AI (Idle/Chase/Stunned/Tugged), stun meter, contact damage, extraction + fleeing
@@ -368,7 +369,8 @@ If you give the DiveCamera a priority, raise those two.
 1. A `WeaponData` asset in `_Depth/Data/Weapons` (Create > Depths > Weapon) with its own **Id** (e.g. `torpedo`;
    never reused, never changed once players have saves). `BaseScreen` logs an error for an empty or repeated Id.
    Its **Kind** decides its slot: Stun (Q slot, fires its Projectile Prefab) or Extraction (E slot, launches its
-   Claw Prefab).
+   Claw Prefab). An Extraction weapon can share `Claw.prefab`: its looks come from the asset (**Turret Empty
+   Sprite**, **Claw Sprite**, **Chain Sprite**, all drawn pointing down on the turret's canvas; each optional).
 2. Add it to the BaseScreen prefab's **Weapon Choices**: the weapon picker lists it for its slot, and the saved loadout
    is looked up in that list (a saved weapon missing from it is forgotten). Planned: `GameDatabase` replaces this list.
 3. Optional: put it in the Sub prefab's **Stun Weapons** or **Extraction Weapons** (the one matching its Kind), to be
@@ -574,6 +576,19 @@ back toward the target.
 - The harpoon/claw is the extraction slot's weapon (`WeaponData.kind = Extraction`), fired with left click while
   that slot is active (E).
   Only one claw can be out at a time.
+- Looks come from the weapon, so every extraction weapon shares `Claw.prefab`: the claw shows the weapon's
+  `clawSprite`, the turret its `turretEmptySprite` while the claw is out, and a `chainSprite` replaces the plain
+  line with chain pieces laid along the rope (one every `chainSpacing`, from `chainClawGap` behind the claw's grip).
+  Once the claw stops flying it turns (at a limited speed) to hang along the end of the rope, but never more than
+  90° from pointing straight away from the sub; the drawn rope always ends at the claw's back. All only looks.
+  A weapon without chain art can use a slice of its own tip as the rope (the Harpoon's shaft).
+- The rope is tied to the mouth of the empty barrel (`ropeStart` along the aim) and never drawn further in; the
+  chain ends exactly there (whole pieces from the claw, one last piece fitted to the mouth). The claw reels back to
+  where the loaded weapon draws it (`muzzleDistance`).
+  So while a claw is out the rope limits the turret (`Claw.LimitAim`): straight at the claw while the rope is tight
+  (always while flying and reeling), only as far as the slack allows otherwise. Q / E do nothing until it's back.
+  The duel still measures the rope from the sub's center; the drawn rope leaves out the piece inside the turret.
+- Drawing order, back to front: hull 0, rope 1, claw 2, carried core 3, weapon on the turret 4, sparks 5.
 - The flying claw passes **through** enemy bodies and reacts only to a **Core** (weak point: a child
   collider on the `Core` layer, no script). Stunned enemy's core = latch. Awake enemy's core, a wall,
   or `clawRange` reached = miss, reel back empty.
@@ -614,8 +629,10 @@ back toward the target.
   with walls.
 - On success `Enemy.Extract()` returns `EnemyData.salvageAmount`; the enemy flees for
   `fleeDuration` seconds (no attacks, no stun) and is destroyed. The claw reels the salvage back
-  and calls `Submarine.AddSalvage()` on arrival.
-- Salvage is a single number in `RunState` (salvage types per zone come later); the HUD shows
+  and calls `Submarine.AddSalvage()` on arrival. On the way back the claw holds the core's art
+  (`Claw` → Core Sprite, `Art/Projectiles/core`) at its tip: a child of the claw, only looks, gone with the claw.
+- Salvage is a single number in `RunState` (salvage types per zone come later); the HUD shows it top right as
+  the same core art plus the number (the image is set in `Hud.uss`, `.core-icon`), and
   the extraction meter while latched, with the seconds left when the creature has a time limit
   (blinking red in the last 3).
 

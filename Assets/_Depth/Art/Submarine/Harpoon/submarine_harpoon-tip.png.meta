@@ -3,8 +3,11 @@ guid: 21b24aa185f8cc349bacc891ccb813f1
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -2827553649012140002
-    second: submarine_harpoon-tip_0
+      213: 6930518417532840117
+    second: harpoon-head
+  - first:
+      213: 3829156044710395642
+    second: harpoon-shaft
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -46,7 +49,7 @@ TextureImporter:
   nPOTScale: 0
   lightmap: 0
   compressionQuality: 50
-  spriteMode: 1
+  spriteMode: 2
   spriteExtrude: 1
   spriteMeshType: 1
   alignment: 9
@@ -115,25 +118,47 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: submarine_harpoon-tip_0
+      name: harpoon-head
       rect:
         serializedVersion: 2
-        x: 292
-        y: 174
-        width: 37
-        height: 81
-      alignment: 0
-      pivot: {x: 0.5, y: 0.5}
+        x: 293
+        y: 175
+        width: 36
+        height: 50
+      alignment: 9
+      pivot: {x: 0.4722, y: 0.34}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
+      customData:
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: e18954fefe282c8d0800000000000000
-      internalID: -2827553649012140002
+      spriteID: 5b1e0c7a2f9d4e310800000000000000
+      internalID: 6930518417532840117
       vertices: []
-      indices: 
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: harpoon-shaft
+      rect:
+        serializedVersion: 2
+        x: 305
+        y: 225
+        width: 10
+        height: 28
+      alignment: 9
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a4c83e17d6b25f900800000000000000
+      internalID: 3829156044710395642
+      vertices: []
+      indices:
       edges: []
       weights: []
     outline: []
@@ -150,7 +175,8 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      submarine_harpoon-tip_0: -2827553649012140002
+      harpoon-head: 6930518417532840117
+      harpoon-shaft: 3829156044710395642
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

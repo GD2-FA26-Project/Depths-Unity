@@ -274,6 +274,7 @@ namespace Depths.Player
             UpdateOxygen();                    // Submarine.Health.cs
             UpdateRunDisplayValues();          // Submarine.Visuals.cs
             UpdateFacing();                    // Submarine.Visuals.cs
+            UpdateTurretArt();                 // Submarine.Visuals.cs
             UpdatePullShake();                 // Submarine.Visuals.cs
             UpdateHullFlash();                 // Submarine.Visuals.cs
             UpdateDamageBlink();               // Submarine.Visuals.cs

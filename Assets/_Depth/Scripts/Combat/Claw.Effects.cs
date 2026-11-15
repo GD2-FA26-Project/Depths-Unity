@@ -29,7 +29,7 @@ namespace Depths.Combat
         // How far from the center the sparks start, in units.
         private const float SparkRadius = 0.1f;
 
-        // Sparks are drawn above the creatures and the sub (which uses 0 and 1).
+        // Sparks are drawn above everything else of the fight (see the drawing order in Claw.cs).
         private const int SparkSortingOrder = 5;
 
         // Sets up the screen shake. Explosion hits at once and then rings out, like an impact. It starts
