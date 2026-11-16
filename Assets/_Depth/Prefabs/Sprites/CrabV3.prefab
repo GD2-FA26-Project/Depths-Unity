@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 4432057337932420572}
   - component: {fileID: 6961519450487709127}
   - component: {fileID: 4962248810272166066}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: CrabV3
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -50,6 +50,12 @@ MonoBehaviour:
   data: {fileID: 11400000, guid: f0dd3575ccdae4bd09d048513c1ca7de, type: 2}
   numBlades: 4
   pivot: {fileID: 4028490270254583385}
+  arms:
+  - {fileID: 8599995216591994854}
+  - {fileID: 4766127303123284288}
+  - {fileID: 4384165475252225478}
+  - {fileID: 2456924412937731966}
+  bladeThrsustSpeed: 30
 --- !u!50 &6961519450487709127
 Rigidbody2D:
   serializedVersion: 5
@@ -229,6 +235,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 199473a0790834af2bf1389054a06aaf, type: 3}
+--- !u!50 &2456924412937731966 stripped
+Rigidbody2D:
+  m_CorrespondingSourceObject: {fileID: 864781416113231159, guid: 199473a0790834af2bf1389054a06aaf, type: 3}
+  m_PrefabInstance: {fileID: 3321666004201417289}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &5595920196492709639 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7183345193231017294, guid: 199473a0790834af2bf1389054a06aaf, type: 3}
@@ -291,6 +302,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 199473a0790834af2bf1389054a06aaf, type: 3}
+--- !u!50 &4384165475252225478 stripped
+Rigidbody2D:
+  m_CorrespondingSourceObject: {fileID: 864781416113231159, guid: 199473a0790834af2bf1389054a06aaf, type: 3}
+  m_PrefabInstance: {fileID: 3519560191554687217}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &6009951706558920127 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7183345193231017294, guid: 199473a0790834af2bf1389054a06aaf, type: 3}
@@ -358,6 +374,11 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 7183345193231017294, guid: 199473a0790834af2bf1389054a06aaf, type: 3}
   m_PrefabInstance: {fileID: 5630904272041141367}
   m_PrefabAsset: {fileID: 0}
+--- !u!50 &4766127303123284288 stripped
+Rigidbody2D:
+  m_CorrespondingSourceObject: {fileID: 864781416113231159, guid: 199473a0790834af2bf1389054a06aaf, type: 3}
+  m_PrefabInstance: {fileID: 5630904272041141367}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &8888135374099966673
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -418,5 +439,10 @@ PrefabInstance:
 --- !u!4 &1795069748279807903 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7183345193231017294, guid: 199473a0790834af2bf1389054a06aaf, type: 3}
+  m_PrefabInstance: {fileID: 8888135374099966673}
+  m_PrefabAsset: {fileID: 0}
+--- !u!50 &8599995216591994854 stripped
+Rigidbody2D:
+  m_CorrespondingSourceObject: {fileID: 864781416113231159, guid: 199473a0790834af2bf1389054a06aaf, type: 3}
   m_PrefabInstance: {fileID: 8888135374099966673}
   m_PrefabAsset: {fileID: 0}
