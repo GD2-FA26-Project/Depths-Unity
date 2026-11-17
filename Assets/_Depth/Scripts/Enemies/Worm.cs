@@ -17,6 +17,8 @@ namespace Depths.Enemies
     ///   - Drawing:  the head is drawn on top, each following part one step lower (set automatically).
     ///   - On the rope: the worm lines up behind the part the claw holds, its head away from the sub, and its art
     ///               swims like a snake. The rope's end swings along; the core itself, and so the fight, doesn't.
+    ///               For a charge and big turns it swims a path: a short curve into a straight line at the target.
+    ///               The head leads and the body follows its trail.
     /// Hitting any part counts as hitting the worm. A worm can have weak points (Core) on several parts;
     /// latching onto any of them works.
     ///
@@ -99,6 +101,30 @@ namespace Depths.Enemies
         // On the rope: how fast the worm turns to point away from the sub, in degrees per second.
         private const float TugTurnSpeed = 180f;
 
+        // On the rope, swimming: the radius of the head's curve, in units. 0.65 = a half turn 1.3 units wide.
+        private const float SwimTurnRadius = 0.65f;
+
+        // On the rope, swimming: the head's speed along the curve, in units per second.
+        // 3 = a half turn (about 2 units of curve) in about 0.7 seconds, the charge's wind-up.
+        private const float SwimBendSpeed = 3f;
+
+        // On the rope, swimming at a target (aiming a charge) once on the straight line: it keeps creeping forward
+        // at this speed (units per second) instead of stopping, so the turn flows into the charge.
+        private const float SwimCreepSpeed = 1.5f;
+
+        // On the rope, swimming: how quickly the head changes speed, in units per second, per second.
+        // 60 = from creeping to a 12 units per second charge in about a sixth of a second.
+        private const float SwimAcceleration = 60f;
+
+        // On the rope, swimming away from the sub: how far ahead the made-up target lies, in units.
+        private const float FarAway = 50f;
+
+        // On the rope: a turn bigger than this (degrees) is swum like a snake instead of turning around the middle.
+        private const float BigTurnAngle = 90f;
+
+        // On the rope: once it faces within this many degrees of away from the sub, it lines up again.
+        private const float LinedUpAngle = 20f;
+
         // On the rope: how fast the worm straightens out after it is hooked, per second. 3 = in a third of a second.
         private const float TugStraightenSpeed = 3f;
 
@@ -115,7 +141,12 @@ namespace Depths.Enemies
         private float maneuverTimer;             // seconds left in the current maneuver
         private float turnDirection = 1f;        // +1 = counterclockwise, -1 = clockwise (Loop, Encircle)
 
-        private bool movingAsOnePiece;           // On the rope: the parts are placed by TugMovement, not the trail
+        private bool movingAsOnePiece;           // On the rope, lined up: the parts are placed in a line, not the trail
+        private bool swimmingOnRope;             // On the rope, swimming: the head swims and the body follows the trail
+        private float swimSpeed;                 // On the rope, swimming: how fast the head swims, in units per second
+        private bool swimAiming;                 // On the rope, swimming: is the current path at a phase's aim point?
+        private float turnSide;                  // On the rope, swimming: the curve's side, +1 = left, -1 = right, 0 = not chosen
+        private bool onStraightPart;             // On the rope, swimming: done with the curve, on the straight line
         private Vector2[] tugStartShape;         // On the rope: where each part sat when hooked, from the hooked part
         private float tugStraightness;           // On the rope: 0 = still the hooked shape, 1 = a straight line
         private float tugAngle;                  // On the rope: the way the body points, hook to head, in degrees
@@ -164,6 +195,7 @@ namespace Depths.Enemies
             {
                 RestartTrail(); // The tug of war just ended: follow the head again from where the parts are now.
             }
+            swimmingOnRope = false; // Ended while swimming: the trail is already right.
 
             RecordTrail();
             MoveSegments();
@@ -196,25 +228,66 @@ namespace Depths.Enemies
         {
         }
 
-        // On the rope the hooked part moves exactly as the duel wants, and the rest of the worm lines up behind it in
-        // a straight line with the head away from the sub, turning as the sub moves around.
-        // Following the head's trail doesn't work here: the duel moves back and forth along one line, so the trail
-        // folds back on itself and the core would move the other way.
-        protected override void TugMovement(Vector2 velocity)
+        // On the rope the worm moves in one of two ways:
+        //   - Lined up: the hooked part moves exactly as the duel wants, and the rest of the worm lines up behind it
+        //     in a straight line with the head away from the sub, turning slowly as the sub moves around.
+        //     Following the head's trail doesn't work here: the duel moves back and forth along one line, so the
+        //     trail folds back on itself and the core would move the other way.
+        //   - Swimming: while the phase aims at a point (a charge), and for a big turn. The head swims a path, a
+        //     short curve that runs smoothly into a straight line at the target, and the body follows its trail.
+        //     The duel still measures the real core, wherever the trail takes it.
+        // It lines up again once it no longer aims and faces away from the sub.
+        protected override void TugMovement(Vector2 velocity, bool aiming, Vector2 aimPoint)
         {
-            if (!movingAsOnePiece)
+            if (!movingAsOnePiece && !swimmingOnRope)
             {
-                StartMovingAsOnePiece();
+                StartMovingAsOnePiece(); // The first step of a tug of war.
             }
 
+            Vector2 awayFromSub = AngleToDirection(tugAngle);
+            if (Submarine.Current != null)
+            {
+                awayFromSub = GetPartBody(hookedPart).position - (Vector2)Submarine.Current.transform.position;
+            }
+
+            if (swimmingOnRope)
+            {
+                if (!aiming && GetTurnLeft(headingAngle, awayFromSub) < LinedUpAngle)
+                {
+                    StartMovingAsOnePiece(); // Turned around: line up again.
+                }
+            }
+            else if (aiming || GetTurnLeft(tugAngle, awayFromSub) > BigTurnAngle)
+            {
+                StartSwimmingOnRope();
+            }
+
+            if (!swimmingOnRope)
+            {
+                LineUpOnRope(velocity, awayFromSub);
+                return;
+            }
+
+            if (aiming != swimAiming)
+            {
+                swimAiming = aiming; // A new target (e.g. the charge ended): plan a new curve.
+                StartNewSwimPath();
+            }
+            Vector2 target = aimPoint;
+            if (!aiming)
+            {
+                target = body.position + awayFromSub.normalized * FarAway; // Not a point, just a direction.
+            }
+            SwimOnRope(velocity, target, aiming);
+        }
+
+        // Lined up: the hooked part moves by the duel's velocity, the rest lines up behind it toward "wanted".
+        private void LineUpOnRope(Vector2 velocity, Vector2 wanted)
+        {
             float step = Time.fixedDeltaTime;
             Vector2 hookNext = GetPartBody(hookedPart).position + velocity * step;
 
-            if (Submarine.Current != null)
-            {
-                Vector2 awayFromSub = hookNext - (Vector2)Submarine.Current.transform.position;
-                tugAngle = Mathf.MoveTowardsAngle(tugAngle, DirectionToAngle(awayFromSub), TugTurnSpeed * step);
-            }
+            tugAngle = Mathf.MoveTowardsAngle(tugAngle, DirectionToAngle(wanted), TugTurnSpeed * step);
             tugStraightness = Mathf.MoveTowards(tugStraightness, 1f, TugStraightenSpeed * step);
 
             Vector2 towardHead = AngleToDirection(tugAngle);
@@ -232,6 +305,118 @@ namespace Depths.Enemies
                     segments[i - 1].MovePosition(target);
                 }
             }
+        }
+
+        // Swimming: the head swims its path to "target" and the body follows its trail.
+        //
+        //       ___
+        //      /   \  <- head        The path: a curve of radius SwimTurnRadius (a snake can't turn on the spot),
+        //     |     \___ body        then a straight line that leaves the curve exactly where it points at the
+        //      \________________ target    target, so the two join without a corner.
+        //
+        // It swims the curve at SwimBendSpeed. On the line it takes the duel's speed when that points ahead (the
+        // charge), and while aiming it never stops: it creeps on, so the turn flows into the charge.
+        // Its speed always changes smoothly. It can't swim backward.
+        private void SwimOnRope(Vector2 velocity, Vector2 target, bool aiming)
+        {
+            float step = Time.fixedDeltaTime;
+            Vector2 ahead = AngleToDirection(headingAngle);
+            float turnLeft = GetPathTurnLeft(target);
+            if (Mathf.Abs(turnLeft) < 1f)
+            {
+                onStraightPart = true;
+            }
+
+            float wantedSpeed = Mathf.Max(Vector2.Dot(velocity, ahead), 0f);
+            if (Mathf.Abs(turnLeft) >= 1f)
+            {
+                wantedSpeed = Mathf.Max(wantedSpeed, SwimBendSpeed);
+            }
+            else if (aiming)
+            {
+                wantedSpeed = Mathf.Max(wantedSpeed, SwimCreepSpeed);
+            }
+            swimSpeed = Mathf.MoveTowards(swimSpeed, wantedSpeed, SwimAcceleration * step);
+
+            // Along the curve the head turns by the distance it swims divided by the radius.
+            float maxTurn = swimSpeed * step / SwimTurnRadius * Mathf.Rad2Deg;
+            float turn = Mathf.Clamp(turnLeft, -maxTurn, maxTurn);
+            headingAngle += turn * 0.5f;
+            body.linearVelocity = AngleToDirection(headingAngle) * swimSpeed; // Along the middle of this bit of curve.
+            headingAngle += turn * 0.5f;
+
+            RecordTrail();
+            MoveSegments();
+        }
+
+        // How far the head still has to turn along its curve before it is on the straight line to "target", in
+        // degrees: + = counterclockwise, - = clockwise, 0 = already on the line.
+        private float GetPathTurnLeft(Vector2 target)
+        {
+            Vector2 head = body.position;
+            Vector2 ahead = AngleToDirection(headingAngle);
+            Vector2 toTarget = target - head;
+            float cross = ahead.x * toTarget.y - ahead.y * toTarget.x; // + = the target is to the left
+
+            if (onStraightPart)
+            {
+                if (Vector2.Dot(toTarget, ahead) < SwimTurnRadius * 2f)
+                {
+                    return 0f; // At or past the target: carry straight on (a charge's overshoot).
+                }
+                turnSide = Mathf.Sign(cross); // On the line: small corrections to either side.
+            }
+            else if (turnSide == 0f)
+            {
+                // The side of the curve is chosen once. Straight behind: either side.
+                turnSide = Mathf.Sign(cross);
+                if (Mathf.Abs(cross) < 0.1f * toTarget.magnitude)
+                {
+                    turnSide = RandomSign();
+                }
+            }
+
+            Vector2 center = head + Vector2.Perpendicular(ahead) * (turnSide * SwimTurnRadius);
+            Vector2 centerToTarget = target - center;
+            float distance = centerToTarget.magnitude;
+            if (distance <= SwimTurnRadius * 1.01f)
+            {
+                return 0f; // The target is inside the curve: no line can reach it, so swim on until it can.
+            }
+
+            // Where the line leaves the curve: the point on the circle whose direction points at the target.
+            float headAngle = DirectionToAngle(head - center);
+            float leaveAngle = DirectionToAngle(centerToTarget)
+                               - turnSide * Mathf.Acos(SwimTurnRadius / distance) * Mathf.Rad2Deg;
+            float sweep = Mathf.Repeat((leaveAngle - headAngle) * turnSide, 360f);
+            if (sweep > 340f)
+            {
+                sweep = 0f; // Just past the leaving point (rounding): it is on the line.
+            }
+            return sweep * turnSide;
+        }
+
+        // Starts swimming from where the parts are now: the trail goes through them, the head points away from them.
+        private void StartSwimmingOnRope()
+        {
+            RestartTrail();
+            swimmingOnRope = true;
+            swimSpeed = 0f; // It was lined up and held almost still: it picks up speed from there.
+            swimAiming = false;
+            StartNewSwimPath();
+        }
+
+        // Forgets the old path: the next step plans a new curve from where the head is.
+        private void StartNewSwimPath()
+        {
+            turnSide = 0f;
+            onStraightPart = false;
+        }
+
+        // How far the worm still has to turn from "angle" to face "direction", in degrees (0 to 180).
+        private static float GetTurnLeft(float angle, Vector2 direction)
+        {
+            return Mathf.Abs(Mathf.DeltaAngle(angle, DirectionToAngle(direction)));
         }
 
         // After extraction: turn instantly and swim straight away (the body follows as usual).
@@ -317,11 +502,12 @@ namespace Depths.Enemies
             }
         }
 
-        // Finds the part the claw holds and remembers the worm's shape, so it can straighten out smoothly from there.
-        // Called on the first step of a tug of war.
+        // Lines up on the rope: finds the part the claw holds and remembers the worm's shape, so it can straighten out
+        // smoothly from there. Called on the first step of a tug of war, and after swimming a turn.
         private void StartMovingAsOnePiece()
         {
             movingAsOnePiece = true;
+            swimmingOnRope = false;
 
             hookedPart = 0;
             Transform core = GetTugCore();
@@ -347,6 +533,14 @@ namespace Depths.Enemies
             }
         }
 
+        // Where the head will be after this physics step. The head moves by its velocity during the step, while the
+        // other parts are placed (MovePosition) in the same step, so they are placed behind this point, not behind
+        // where the head is now. Otherwise the head runs one step ahead: 0.24 units at a 12 units per second charge.
+        private Vector2 GetHeadAfterStep()
+        {
+            return body.position + body.linearVelocity * Time.fixedDeltaTime;
+        }
+
         // A part's physics body. 0 = the head.
         private Rigidbody2D GetPartBody(int part)
         {
@@ -366,13 +560,14 @@ namespace Depths.Enemies
                 return;
             }
 
-            if (Vector2.Distance(body.position, trail[0]) >= TrailPointSpacing)
+            Vector2 head = GetHeadAfterStep();
+            if (Vector2.Distance(head, trail[0]) >= TrailPointSpacing)
             {
-                trail.Insert(0, body.position);
+                trail.Insert(0, head);
             }
 
             float neededLength = segmentSpacing * segments.Length;
-            float length = Vector2.Distance(body.position, trail[0]);
+            float length = Vector2.Distance(head, trail[0]);
             for (int i = 1; i < trail.Count; i++)
             {
                 if (length > neededLength)
@@ -403,7 +598,7 @@ namespace Depths.Enemies
         // The point on the trail that is "distance" units behind the head, measured along the path.
         private Vector2 PointBehindHead(float distance)
         {
-            Vector2 from = body.position;
+            Vector2 from = GetHeadAfterStep();
             for (int i = 0; i < trail.Count; i++)
             {
                 Vector2 to = trail[i];

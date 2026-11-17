@@ -61,7 +61,7 @@ Scripts/
 │   ├── Input/InputReader.cs  [asset] keyboard/mouse → game intentions; dragged into prefabs that need input
 │   ├── GameFlow.cs           [scene object] WHAT HAPPENS WHEN: the phase (at base, launching, diving,
 │   │                         end of dive, results), who controls the sub, what ends a dive,
-│   │                         fade + reload, pause + world freeze
+│   │                         fade + reload, pause + world freeze, the popups that open by themselves
 │   └── GameDatabase.cs       (planned) [data] lists every data asset; the one asset loaded from Resources/
 │
 ├── Progression/              WHAT THE PLAYER HAS
@@ -77,7 +77,7 @@ Scripts/
 │                             being controlled from outside (planned: picking things up).
 │                             ONE class in partial files: Submarine.cs (every field, Unity events, control by
 │                             GameFlow), .Movement.cs, .Weapons.cs (aiming + slots + firing),
-│                             .Health.cs (hull + oxygen), .Visuals.cs (facing, damage blink, HUD-only values)
+│                             .Health.cs (hull + oxygen), .Visuals.cs (facing, pull shake, damage blink, HUD-only values)
 │
 ├── Combat/
 │   ├── Hit.cs                IHittable interface + HitInfo (damage, stun, push): the shared contract
@@ -86,11 +86,13 @@ Scripts/
 │   ├── Claw.Rope.cs          how the rope looks: drifts when slack, straight and thin when tight (no game rules)
 │   ├── Claw.Effects.cs       the kicks at a duel's big moments: rattle, screen shake, flashes, sparks (no game rules)
 │   ├── TugDuel.cs            the rules of one tug of war: creature speed, rope force, tug bar, which phase plays
-│   ├── TugProfile.cs         [data] how one creature fights: steady pull, its phases, distance to win
+│   ├── TugProfile.cs         [data] how one creature fights: steady pull, its phases, distance to win, time limit
 │   ├── TugPhase.cs           base for tug phases: the asset (numbers) and the run (one phase while it plays)
 │   ├── DrummerPhase.cs       [data] a tug phase: small tugs and surges with their own rhythm, ending in Tired
+│   ├── ChargePhase.cs        [data] a tug phase: winds up, locks its aim and rams straight at the sub; dazed if it misses
 │   └── WeaponData.cs         [data] one weapon: its kind (= its slot: Stun or Extraction), turret sprite,
-│                             projectile or claw prefab, cooldown, speed, stun, push, rope
+│                             claw looks (empty turret, claw, chain), projectile or claw prefab, cooldown,
+│                             speed, stun, push, rope
 │
 ├── Enemies/
 │   ├── Enemy.cs              base enemy: AI (Idle/Chase/Stunned/Tugged), stun meter, contact damage, extraction + fleeing
@@ -101,10 +103,14 @@ Scripts/
 ├── World/                    THE LEVEL (rooms and zones: section 9)
 │   ├── DiveExit.cs           the level's entrance: a zone where coming back ends the dive (no physics; GameFlow asks it)
 │   ├── DiveDirector.cs       [scene object] builds the dive from a seed: picks rooms, connects them, caps unused doors,
-│   │                         picks each room's enemy combination
-│   │                         (planned: side branches, keeping the camera in the sub's room)
+│   │                         picks each room's enemy combination; answers which rooms there are, which doors link
+│   │                         them, which room a point is in (planned: side branches)
+│   ├── DiveBackground.cs     [on the Main Camera] the water and the parallax background layers, darker with depth
+│   │                         (draws with _Depth/Shaders/BackgroundLayer.shader)
+│   ├── CameraDirector.cs     [on the DiveDirector's object] what the camera shows between rooms: room view / door view,
+│   │                         the switching buffer; makes the DoorCamera at start
 │   ├── Room.cs               one room prefab: size, doors and enemy spawn spots (read from its children), its painted
-│   │                         rock cells, what's wrong with it; spawns the enemies it's given
+│   │                         rock cells, what's wrong with it; spawns the enemies it's given; its camera bounds
 │   │                         (planned: spawning them when the sub enters, locking its doors)
 │   ├── RoomData.cs           [data] one room's tuning: prefab, type, weight, max uses, enemy combinations
 │   │                         (EnemyCombination lives here too) (planned: tier, depth window)
@@ -124,12 +130,19 @@ Scripts/
     │                         (planned: upgrade tree, enemy notes) (UI Toolkit: _Depth/UI/Base.uxml + Base.uss)
     ├── ResultsScreen.cs      the popup after a dive: why it ended, salvage, deepest depth, RETURN TO BASE
     │                         (UI Toolkit: _Depth/UI/Results.uxml + Popup.uss)
-    └── PauseMenu.cs          the popup while paused: RESUME, END DIVE (UI Toolkit: _Depth/UI/Pause.uxml + Popup.uss)
+    ├── PauseMenu.cs          the popup while paused: RESUME, CONTROLS, MAP, END DIVE; the controls page;
+    │                         the intro and extraction-tips popups
+    │                         (UI Toolkit: _Depth/UI/Pause.uxml + Popup.uss)
+    └── MapScreen.cs          the map popup (M, or MAP in the pause menu): the whole level drawn in ink at the start
+                              of the dive, hidden under fog, revealed around the sub like a brush as it swims; the
+                              sub's dot
+                              (UI Toolkit: _Depth/UI/Map.uxml + Map.uss + Popup.uss)
 ```
 
-UI files: `_Depth/UI/` holds `Hud.uxml/.uss`, `Base.uxml/.uss`, `Results.uxml`, `Pause.uxml`, `Popup.uss`
+UI files: `_Depth/UI/` holds `Hud.uxml/.uss`, `Base.uxml/.uss`, `Results.uxml`, `Pause.uxml` (two pause pages:
+the menu and the controls), `Map.uxml/.uss`, `Popup.uss`
 (the look shared by both popups) and `Fade.uxml/.uss` (GameFlow's screen fade).
-The screen prefabs (BaseScreen, HUD, ResultScreen, PauseMenu) are in `_Depth/Prefabs/UI/`.
+The screen prefabs (BaseScreen, HUD, ResultScreen, PauseMenu, MapScreen) are in `_Depth/Prefabs/UI/`.
 Data assets (the files made from the `[data]` classes) live in `Assets/_Depth/Data/`.
 
 ## 3. Who owns what, and how the pieces talk
@@ -139,30 +152,34 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 
 | Class | Owns (the one place for these facts) | Never does |
 |---|---|---|
-| **GameFlow** | the phase (AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → reload) and every move between phases; who controls the sub; when the run starts; what ends a dive and why (`DiveEndReason`); pausing (Escape, only while Diving) and freezing the world (`Time.timeScale`: while paused and behind the results); when the Profile is loaded and saved; the screen fade; the scene reload. Inspector: InputReader, RunState, Profile, launch keys/time, pause before the results, fade time, Skip Base | menus and popups, how the sub moves/fights/dies, HUD values |
-| **BaseScreen** | the base menus, the ShoreView / LoadoutView cameras, the weapon picks (put on the sub; when the base opens, the saved loadout first). Shown only AtBase; closes itself (cameras off) when the phase changes | deciding phases, controlling the sub (it only *asks* `GameFlow.StartDive()`), saving |
-| **Hud** | showing the RunState's values. Hidden AtBase | changing anything |
+| **GameFlow** | the phase ((Intro →) AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → reload) and every move between phases; who controls the sub; when the run starts; what ends a dive and why (`DiveEndReason`); pausing (Escape, only while Diving) and freezing the world (`Time.timeScale`: while paused and behind the results); which pause page shows (`PausePage`: Menu, Controls, Map, ExtractionTips) and going back between them (M opens the map); the popups that open by themselves once per game start (intro, controls at the first dive, extraction tips at the first stun); when the Profile is loaded and saved; the screen fade; the scene reload. Inspector: InputReader, RunState, Profile, launch keys/time, pause before the results, fade time, Skip Base, Show Intro At Game Start, Show Controls At First Dive, Show Extraction Tips At First Stun | menus and popups, how the sub moves/fights/dies, HUD values |
+| **BaseScreen** | the base menus, the ShoreView / LoadoutView cameras, the weapon picks (put on the sub; when the base opens, the saved loadout first). Shown only AtBase (hidden during Intro, shore camera on); closes itself (cameras off) when the phase moves past the base | deciding phases, controlling the sub (it only *asks* `GameFlow.StartDive()`), saving |
+| **Hud** | showing the RunState's values. Hidden during Intro and AtBase | changing anything |
 | **ResultsScreen** | the popup after a dive: why it ended (from GameFlow), salvage and deepest depth (from the RunState). Shown during Results and ReturningToBase | deciding anything (RETURN TO BASE only *asks* `GameFlow.ReturnToBase()`) |
-| **PauseMenu** | the popup while paused: RESUME and END DIVE. Shown while `IsPaused()` | pausing, resuming or ending anything (Escape is GameFlow's; the buttons only *ask* `Resume()` / `EndDiveEarly()`) |
+| **PauseMenu** | the pause menu page (RESUME, CONTROLS, MAP, END DIVE), the controls page, the extraction tips, the intro. Pages shown while `GetPausePage()` is Menu / Controls / ExtractionTips; the intro while the phase is Intro | pausing, resuming, switching pages or ending anything (the keys are GameFlow's; the buttons only *ask* `Resume()`, `OpenPausePage()`, `ClosePausePage()`, `EndDiveEarly()`, `CloseIntro()`) |
+| **MapScreen** | the map popup; the map's ink drawing of the level and how much of it the sub has revealed this dive. Inspector: reveal radius and softness, background, water and ink colors. Shown while `GetPausePage()` is Map | opening or closing itself (CLOSE only *asks* `ClosePausePage()`), knowing how the level is built (asks the DiveDirector and each Room's `GetRockOutlines`) |
 | **Submarine** | how the sub moves, aims, fires, takes damage, uses air and gets destroyed (and whether the air or the hull gave out); writing the RunState | knowing that GameFlow, the base or phases exist |
 | **DiveExit** | where the level's exit is (a box, no physics) | ending the dive, knowing about the sub (GameFlow asks `IsInsideAny`) |
 | **RunState** | the current dive's numbers | any logic |
 | **Profile** | the saved progress (banked salvage, loadout as weapon ids) and the save file: reading and writing it | deciding when to load or save (GameFlow), turning ids back into weapons (BaseScreen), what anything costs |
 | **Enemy / Worm** | how a species moves, attacks, gets stunned and extracted | — |
 | **Claw** | the claw's journey (flying, latched, reeling), whether it has latched (the sub polls `HasLatched()`), starting and ending the duel, how the rope looks, the kicks | the rules of the duel, slowing the sub |
-| **TugDuel** | how fast the creature moves on the rope, how hard the rope pulls the sub, the tug bar, which phase plays | tuning numbers, knowing what a phase does, deciding what happens when the duel ends (the Claw does), drawing |
-| **TugPhase / DrummerPhase** | how the creature moves while that phase plays, and when the phase ends | the rope, the bar |
-| **DiveDirector** | the dive's layout: which rooms, where, how they connect, capping unused doors; the seed; each room's enemies (one of its `RoomData`'s combinations, by weight). Planned: which room the sub is in (camera bounds, telling a room the sub entered) | running a room's fight, knowing about phases or screens |
-| **Room** | its shape facts (size, doors, enemy spawn spots), read from its children; what's wrong with it (`FindProblems`); the door width (`Room.DoorWidth`); spawning the enemies it was given (`SpawnEnemies`). Planned: its own fight (spawning them when the sub enters, locking its doors until they're beaten) | choosing its enemies or its neighbours |
+| **TugDuel** | how fast the creature moves on the rope, how hard the rope pulls the sub, the tug bar, the time limit, which phase plays | tuning numbers, knowing what a phase does, deciding what happens when the duel ends (the Claw does), drawing |
+| **TugPhase / DrummerPhase / ChargePhase** | how the creature moves while that phase plays, its warning color, and when the phase ends | the rope; the bar, except through `TugDuel.LoseBar` and `TugDuel.GainBar` |
+| **DiveDirector** | the dive's layout: which rooms, where, how they connect, capping unused doors; the seed; each room's enemies (one of its `RoomData`'s combinations, by weight); answering questions about the built level (`GetRooms`, `GetDoorLinks`, `FindRoomAt`). Planned: telling a room the sub entered | running a room's fight, knowing about phases, screens or the sub, moving the camera |
+| **CameraDirector** | which view the dive camera shows (room view or door view) and when it switches (the enter and leave boxes: Enter / Leave Distance per door type, Enter / Leave Margin); the two DoorCameras (copies of the DiveCamera, made at start, taking turns); giving the DiveCamera and the Sub's AimCamera their room bounds | building rooms or finding doors (asks the DiveDirector), moving the sub |
+| **Room** | its shape facts (size, doors, enemy spawn spots), read from its children; what's wrong with it (`FindProblems`); the door width (`Room.DoorWidth`); spawning the enemies it was given (`SpawnEnemies`); its camera bounds (`GetCameraBounds`, made from Size while the game runs); its cave walls' outlines (`GetRockOutlines`, read from the rock colliders under its `Walls` child, for the map). Planned: its own fight (spawning them when the sub enters, locking its doors until they're beaten) | choosing its enemies or its neighbours |
 | **RoomData** | a room's tuning: which prefab, type, weight, max uses, which enemy combinations it can get; what's wrong with it (`FindProblems`, including its prefab's problems) | the room's shape (read from the prefab) |
 | **InputReader** | everything the Input System does | game rules |
 
 ### Direction of knowledge
 ```
- SCREENS         BaseScreen           ResultsScreen          PauseMenu                  Hud
- (show, ask)       │ asks StartDive()   │ asks ReturnToBase()  │ asks Resume(),          │
+ SCREENS         BaseScreen           ResultsScreen          PauseMenu, MapScreen       Hud
+ (show, ask)       │ asks StartDive()   │ asks ReturnToBase()  │ ask Resume(), Open/     │
+                   │                    │                      │   ClosePausePage(),     │
                    │                    │                      │   EndDiveEarly()        │
-                   │ reads phase        │ reads phase, reason  │ reads IsPaused()        │ reads phase
+                   │                    │                      │   CloseIntro()          │
+                   │ reads phase        │ reads phase, reason  │ read GetPausePage()     │ reads phase
                    ▼                    ▼                      ▼                         │
  SYSTEMS         ┌───────────────────────────────────────────────────────┐               │
  (decide when)   │  GameFlow  (the phase, the pause; what happens when)  │◄──────────────┘
@@ -179,6 +196,10 @@ Every class header repeats its line here as **Owns / Never does / To change…**
  (numbers)        RunState ◄──reads── Hud, ResultsScreen      InputReader ◄──reads── Submarine (Sub map), GameFlow (Menu map)
                   Profile  ◄──loads, saves loadout + salvage── GameFlow;  ◄──reads── BaseScreen   (save file: profile.json)
 ```
+Not drawn: the MapScreen also reads the DiveDirector (`GetRooms`, `GetDoorLinks`), each Room's wall outlines
+(`GetRockOutlines`) and the sub's position (`Submarine.Current`). GameFlow also polls `Enemy.AnyStunned()` while
+diving (to open the extraction tips) and reads the Main Camera's CinemachineBrain (`IsBlending`, to wait for the
+launch to come to rest).
 Nothing points upward: the Submarine and DiveExit never call GameFlow, GameFlow never calls a screen.
 Planned: `Enemy ──(died)──► Room` (the room that spawned it); `DiveDirector ──polls IsBeaten()──► Room`;
 `Pickup ──(touched by Submarine)──► run`.
@@ -186,16 +207,16 @@ Planned: `Enemy ──(died)──► Room` (the room that spawned it); `DiveDir
 ### Rules
 - **Input always goes through the `InputReader` asset.** Nothing else touches the Input System.
   Two action maps, switched separately: **Sub** (steer, aim, fire, slot and weapon keys; on only while the player controls
-  the sub, via `Submarine.SetPlayerControl`) and **Menu** (Escape; on for the whole scene, via GameFlow).
+  the sub, via `Submarine.SetPlayerControl`) and **Menu** (Escape, M; on for the whole scene, via GameFlow).
 - **Only GameFlow sets `Time.timeScale`** (`FreezeWorldWhenNeeded`). Nothing else freezes or speeds up time.
-- **Systems and the live sub are reached through `.Current`** (`GameFlow.Current`, `Submarine.Current`),
+- **Systems and the live sub are reached through `.Current`** (`GameFlow.Current`, `DiveDirector.Current`, `Submarine.Current`),
   set in their `OnEnable`, cleared in `OnDisable`. Shared data lives in assets (`InputReader`, `RunState`)
   dragged into an Inspector field. There is no `Game` class. Exception: a scene may have several `DiveExit`s,
   so they register in a static list instead and are asked through `DiveExit.IsInsideAny(point)`.
-- **Every screen decides its own visibility from `GameFlow.Current.GetPhase()`** (the pause menu from
-  `IsPaused()`). The list of which screen shows when is in GameFlow's header comment. Screens never change
-  the phase directly; they call a GameFlow request method (`StartDive()`, `ReturnToBase()`, `Resume()`,
-  `EndDiveEarly()`), which ignores requests that don't fit the current phase.
+- **Every screen decides its own visibility from `GameFlow.Current.GetPhase()`** (the pause pages from
+  `GetPausePage()`). The list of which screen shows when is in GameFlow's header comment. Screens never change
+  the phase or the page directly; they call a GameFlow request method (`StartDive()`, `ReturnToBase()`,
+  `Resume()`, `OpenPausePage()`, `ClosePausePage()`, `EndDiveEarly()`), which ignores requests that don't fit.
 - **Gameplay objects never search the scene** (`FindObjectOfType`, `GameObject.Find`).
   They get what they need from assets, `.Current`, physics contacts, or whoever spawned them.
 - **The Submarine is the only player-side Rigidbody**, so it receives all trigger contacts
@@ -211,10 +232,12 @@ Scene starts (Game scene: the base on the surface, the dive below it)
   every object's Awake + OnEnable   → GameFlow.Awake loads the Profile from the save file;
                                       Submarine.Current, GameFlow.Current are set; each DiveExit registers
   every object's Start              → GameFlow.Start: time scale back to 1, Menu keys on, fade in from black;
-                                      Skip Base ? start diving : EnterBase
+                                      Skip Base ? start diving : (first time since the game started ? EnterIntro : EnterBase)
                                       BaseScreen / Hud / ResultsScreen .Start: build their UI (they only READ the phase);
                                       BaseScreen puts the saved loadout on the sub, then shows it in the weapon slots
 
+  Intro       (once per game start) the intro popup (PauseMenu) over the shore view; base menus hidden; the Sub waits
+     │  START ───PauseMenu asks──► GameFlow.CloseIntro()
   AtBase      the Sub waits at the surface (no player control, no air used); BaseScreen open;
      │        camera on ShoreView / LoadoutView
      │  GO DIVING ───BaseScreen asks──► GameFlow.StartDive(): sub.StartRun() (full hull/air, picked weapons);
@@ -223,9 +246,14 @@ Scene starts (Game scene: the base on the surface, the dive below it)
      │        entrance, then straight down through it to a stop at the landing point;
      │        BaseScreen sees the phase, closes itself and switches its cameras off → blend to DiveCamera (zoom out)
      │  sub landed (or launch took too long) ──► sub.SetPlayerControl(true)
+     │    (when the controls page is due: only once the sub has stopped and the camera has finished blending)
   Diving      the player controls the Sub; Hud shows the RunState; (planned: the DiveDirector's rooms below, section 9)
+     │        (the first dive since the game started: the controls page opens first, paused; closing it starts the dive)
+     │        (the first stun since the game started: the extraction tips open, paused; GOT IT → back to the dive)
      │        Escape ⇄ paused: the world freezes, the player loses control, PauseMenu shows; the phase stays Diving
      │          RESUME (or Escape) → back to the dive;  END DIVE → EndDiveEarly() → straight to Results (EndedEarly)
+     │          CONTROLS / MAP → that page; its CLOSE (or Escape) → back to the menu
+     │        M ⇄ paused on the map (MapScreen); M, Escape or CLOSE → back to the dive
      │  GameFlow ends the dive when:  the sub is back inside a DiveExit (after having left it) → ReachedExit
      │                                sub.IsDestroyed() → RanOutOfOxygen() ? OutOfOxygen : HullDestroyed
   DiveEnding  the player loses control, the sub coasts to a stop; a short pause (endDelay) to see what happened
@@ -254,16 +282,14 @@ The sub has two slots (stun and extraction), each holding `Submarine.WeaponsPerS
 3. `Hud.uxml`: one `stun-N` and one `extraction-N` label per weapon.
 4. `Base.uxml`: one `stun-N-slot` and one `extraction-N-slot` button (with its picture and name) per weapon.
    The weapon blocks in `Base.uss` are sized for two weapons each: widen `.weapon-blocks` / `.weapon-block` for more.
-5. Weapon keys (Q, E, …): a `SelectWeaponN` action in `DepthsControls.inputactions`, a case in
-   `InputReader.GetWeaponPressedThisFrame()`, and its key name in `Hud.WeaponKeys` (the HUD shows it in front of the
-   weapon). If you rebind Q or E, change `Hud.WeaponKeys` too.
+No key changes: pressing a slot's key again steps to its next weapon, however many there are.
 
 ### Add a game phase
 1. `GamePhase` (in `GameFlow.cs`), with a comment saying what the phase means.
 2. `GameFlow`: an `Update…` method for it (called from `Update`) and a method in "Phase changes" that starts it.
-3. Check **every screen's visibility rule**: `BaseScreen.Update` (open only AtBase), `Hud.ShowOnlyDuringDive`
-   (hidden AtBase), `ResultsScreen.Update` (shown during Results and ReturningToBase), `PauseMenu.Update`
-   (shown while paused).
+3. Check **every screen's visibility rule**: `BaseScreen.Update` (open only AtBase, hidden during Intro),
+   `Hud.ShowOnlyDuringDive` (hidden during Intro and AtBase), `ResultsScreen.Update` (shown during Results and ReturningToBase), `PauseMenu.Update` and
+   `MapScreen.Update` (shown while paused, by `GetPausePage()`; PauseMenu's intro page by the phase).
    Update the list in GameFlow's header comment.
 4. If the phase must draw the fade, check `GameFlow.ShowFade` (it fades out only during ReturningToBase).
 5. Check `GameFlow.FreezeWorldWhenNeeded` (should the world be frozen in it?) and `GameFlow.Pause`
@@ -278,6 +304,12 @@ The sub has two slots (stun and extraction), each holding `Submarine.WeaponsPerS
    acts without time (e.g. spawning on a key press) keeps running while paused: read input only through the
    Sub map (it is off while paused), or check `GameFlow.Current.IsPaused()`.
 
+### Change or add a key
+1. The action and its binding in `DepthsControls.inputactions` (Unity rewrites `DepthsControls.cs` when you save it).
+2. A new action also needs a method in `InputReader` (like `MapPressedThisFrame()`), and whoever reads it.
+3. The controls page in `Pause.uxml` (marked `CHANGE CHECKLIST`): its keys are typed in by hand, so the page
+   shows the old key until you change its row. Same for E on the extraction tips page, just below it.
+
 ### Add a way for a dive to end
 1. A value in `DiveEndReason` (in `GameFlow.cs`, marked `CHANGE CHECKLIST`).
 2. Its check in `GameFlow.UpdateDiving()`, calling `EndDive(reason)`. If the fact belongs to the sub,
@@ -288,22 +320,27 @@ The sub has two slots (stun and extraction), each holding `Submarine.WeaponsPerS
 ### Add a screen (UI)
 1. A UXML/USS pair in `_Depth/UI/` and a script in `Scripts/UI/` with a header comment (Owns / Never does /
    visibility rule).
-2. Its visibility comes from `GameFlow.Current.GetPhase()` (or `IsPaused()`). If it needs to change what
+2. Its visibility comes from `GameFlow.Current.GetPhase()` (or `GetPausePage()`). If it needs to change what
    happens, add a request method to `GameFlow` (like `StartDive()`); the screen never changes the phase itself.
    A popup reuses `Popup.uss` (classes `popup-screen`, `popup-panel`, `popup-title`, `popup-line`, `popup-button`).
 3. Add it to the "How the others relate to it" list in GameFlow's header comment.
 4. UIDocument **Sort Order** below GameFlow's (the fade must cover every screen). Now: Hud and BaseScreen 0,
-   ResultsScreen and PauseMenu 5 (popups above the HUD; never shown together), GameFlow 10.
+   ResultsScreen, PauseMenu and MapScreen 5 (popups above the HUD; never shown together), GameFlow 10.
+   A new page of the pause (like the map) is a screen like this one that shows itself while `GetPausePage()` is
+   its page: add a `PausePage` value too, and a way to open it (a pause-menu button or a key in GameFlow).
 5. Make it a prefab in `_Depth/Prefabs/UI/` and put it in every scene that needs it.
 
 ### Rename or add a UI element that code uses
 The UXML `name` and the constant at the top of the screen's script must match (`Hud.cs`, `BaseScreen.cs`,
-`ResultsScreen.cs`, `PauseMenu.cs`, `GameFlow.cs` for `Fade.uxml`). Same for USS classes set from code (`slot--active` and `slot-weapon--selected` in `Hud.cs`).
+`ResultsScreen.cs`, `PauseMenu.cs`, `MapScreen.cs`, `GameFlow.cs` for `Fade.uxml`). Same for USS classes set from code (`slot--active` and `slot-weapon--selected` in `Hud.cs`, the `map-…` classes of `Map.uss` in `MapScreen.cs`).
 
 ### Add a scene with a sub (e.g. a test arena)
 1. The GameFlow prefab (tick **Skip Base** if the scene has no base), the Sub, a DiveCamera, the HUD,
    the ResultScreen prefab (or the dive can end but nothing offers RETURN TO BASE), the PauseMenu prefab
-   (or Escape freezes the game with no menu; Escape still resumes).
+   (or Escape freezes the game with no menu; Escape still resumes), the MapScreen prefab (or M and MAP freeze
+   the game with nothing shown; Escape still resumes). Untick GameFlow's **Show Controls At First
+   Dive** and **Show Extraction Tips At First Stun** if those popups shouldn't open every time you press Play there
+   (the intro never opens with Skip Base).
 2. A **DiveExit** at the zone's entrance, where the DiveDirector is (optional in test scenes: without one, only losing the sub ends a dive).
 3. Add the scene to **File > Build Profiles > Scene List**: the return-to-base reload uses the build index.
 
@@ -314,7 +351,16 @@ If you give the DiveCamera a priority, raise those two.
 ### Aim camera
 1. The Sub's `AimCamera` Priority must stay **above** the DiveCamera's, or aiming never zooms.
 2. The Brain's Custom Blends (`AimBlends`) find the cameras **by their GameObject names** (`DiveCamera`, `AimCamera`,
-   `LoadoutView`). Renaming any of them silently falls back to the 2 s Default Blend.
+   `LoadoutView`, `DoorCamera`). Renaming any of them silently falls back to the 2 s Default Blend. `DoorCamera`
+   is named in code (`CameraDirector.DoorCameraName`).
+
+### Camera between rooms
+1. A scene with a DiveDirector needs a **CameraDirector** on the same object, with the DiveCamera dragged into
+   **Dive Camera**. Without it the camera follows the sub past the walls, as before.
+2. Settings on the DiveCamera (lens, damping, screen shake) also apply to the DoorCameras: they are copied from
+   the DiveCamera when the game starts. Don't build a DoorCamera in the scene.
+3. The switch blend times are the `DiveCamera ↔ DoorCamera`, `DoorCamera → DoorCamera` (door to door) and
+   `AimCamera ↔ DoorCamera` entries in `AimBlends`.
 
 ### Change what's saved (the Profile)
 1. A field in `Profile.SaveData` (that is exactly what goes into the save file) and a way to read or change it
@@ -331,8 +377,9 @@ If you give the DiveCamera a priority, raise those two.
 ### Add a weapon
 1. A `WeaponData` asset in `_Depth/Data/Weapons` (Create > Depths > Weapon) with its own **Id** (e.g. `torpedo`;
    never reused, never changed once players have saves). `BaseScreen` logs an error for an empty or repeated Id.
-   Its **Kind** decides its slot: Stun (key 1, fires its Projectile Prefab) or Extraction (key 2, launches its
-   Claw Prefab).
+   Its **Kind** decides its slot: Stun (Q slot, fires its Projectile Prefab) or Extraction (E slot, launches its
+   Claw Prefab). An Extraction weapon can share `Claw.prefab`: its looks come from the asset (**Turret Empty
+   Sprite**, **Claw Sprite**, **Chain Sprite**, all drawn pointing down on the turret's canvas; each optional).
 2. Add it to the BaseScreen prefab's **Weapon Choices**: the weapon picker lists it for its slot, and the saved loadout
    is looked up in that list (a saved weapon missing from it is forgotten). Planned: `GameDatabase` replaces this list.
 3. Optional: put it in the Sub prefab's **Stun Weapons** or **Extraction Weapons** (the one matching its Kind), to be
@@ -343,11 +390,20 @@ If you give the DiveCamera a priority, raise those two.
 2. A class extending `TugPhaseRun` (a private class inside the first one is fine): it decides the creature's wanted
    speed and when the phase is finished, and holds everything the phase has to remember. Never store that on the
    asset: creatures share assets.
-3. Optional overrides: `OnDodge`, `GetWarning` (the red glow), `IsResting` (looks tired), `GetAcceleration`.
+3. Optional overrides: `OnDodge`, `GetWarning` (the glow), `GetWarningColor` (a new kind of move needs its own color,
+   so the player knows which answer to give), `IsResting` (looks tired), `GetAcceleration`, and `IsMovingFreely` +
+   `GetFreeVelocity` for a straight move that ignores the rope, and `HasAim` + `GetAimPoint` to ask the creature to
+   aim at a point (each species decides what that means for its body; see `ChargePhase`).
    A big moment gets a kick with `duel.ReportMoment`; a new kind of moment also needs a kick in `Claw.PlayMoment`.
+   Report `TugMoment.SurgeHit` when the player failed a move: it is the only way the creature's pull costs bar while
+   the player pulls. A failed move that doesn't move the core (a ram) takes bar directly with `duel.LoseBar`;
+   a reward for a correct answer (dazed after a missed charge) adds bar directly with `duel.GainBar`.
 4. A phase that asks for a dodge must wait until the dodge will be ready (`duel.GetDodgeCooldownLeft()`), so a correct
-   dodge is never blocked. See `DrummerPhase`.
+   dodge is never blocked. See `DrummerPhase`. A phase whose answer is plain swimming (`ChargePhase`) must give the
+   sub enough time to swim it, even at its slowest (up or down).
 5. An asset of it in `_Depth/Data/Extraction`, dragged into the **Phases** list of a `TugProfile`. `TugDuel` doesn't change.
+6. A move that needs a new kind of answer: add a sentence to the extraction tips paragraph in `Pause.uxml` (marked
+   `CHANGE CHECKLIST`). It describes the moves by behavior (pulls away, lunges), not by color.
 
 ### Tune a creature's duel
 1. Each creature's numbers are in a pair of assets in `_Depth/Data/Extraction` (e.g. `CrabTug` + `CrabDrummer`).
@@ -356,6 +412,8 @@ If you give the DiveCamera a priority, raise those two.
 2. **How many dodged surges win:** Distance To Win against Dodge Pull Speed × Dodge Pull Time. Steady Offset stays just
    above minus the claw's Pull Speed, so holding alone gains very little.
 3. **How fast letting go loses:** raise Let Go Speed together with Distance To Win (Crab 8 and 0, Worm 15 and 2 give about 3 s).
+   **How long the player has:** Time Limit. Time a perfect duel first and give about 1.5 times that, or the clock
+   punishes good play. 0 = no limit.
 4. **Personality:** Tug Size, Tug Time, Creature Acceleration, and the Tugs Before Surge range
    (equal numbers = a rhythm to learn, far apart = hard to predict).
 5. **Looks:** the Looks numbers in the `TugProfile`. They only move the art, never the fight. A body that needs its own
@@ -385,15 +443,21 @@ the arrays, `SetWeapon` must also write them into the RunState.
 | a new way for a dive to end | checklist "Add a way for a dive to end" above |
 | where the exit is, its size | the `DiveExit` object in the scene (position, **Size**) |
 | when the sub dies, how air drains | `Submarine` (`Hit`, `UpdateOxygen`, `DestroySub`) |
-| when the game can be paused | `GameFlow.Pause()` |
+| when the game can be paused | `GameFlow.OpenPausePage()` |
+| what Escape and M do, where closing a page goes | `GameFlow.UpdatePauseKeys()`, `GameFlow.ClosePausePage()` |
+| when the popups open by themselves (intro, controls, extraction tips), switching them off | `GameFlow`: `Start()`, `BeginDiving()` + `UpdateLaunching()`, `UpdateDiving()` (+ the tick boxes under "Popups that open by themselves") |
 | when the world is frozen | `GameFlow.FreezeWorldWhenNeeded()` |
-| the pause key | the **Menu** map in `DepthsControls.inputactions` |
+| the pause and map keys | the **Menu** map in `DepthsControls.inputactions` (then the controls page: checklist "Change or add a key") |
 | when the HUD / base menu / results popup is visible | that screen's visibility rule |
 | the base menus, weapon choices | `BaseScreen` + `Base.uxml` |
 | the results popup's text | `ResultsScreen` + `Results.uxml` |
 | when progress is saved | `GameFlow`, "Saved progress" section (`SaveLoadout` when the dive starts, `SaveBankedSalvage` when the results open) |
 | the save file's name, where it is, how it's read | `Profile` |
-| the pause menu's buttons and text | `PauseMenu` + `Pause.uxml` |
+| the pause menu's buttons and text, the controls page, the intro and extraction tips text | `PauseMenu` + `Pause.uxml` |
+| the map's brush (how far it reveals, how soft), its background, water and ink colors | the MapScreen prefab's Inspector |
+| how thick and wobbly the map's ink is | `MapScreen` constants (`InkWidth`, `SketchWidth`, `SketchWobble`, `SketchAlpha`) |
+| what the map shows, how it reveals | `MapScreen` (`BuildDrawing`, `DrawLevel`, `RevealAroundSub`) |
+| how the map looks | `Map.uss` |
 | how the popups look (both at once) | `Popup.uss` |
 | which enemies a room can get, and how often | that room's `RoomData` → **Enemy Combinations** |
 | how a room's enemy combination is picked | `DiveDirector.PickEnemies()` |
@@ -448,21 +512,28 @@ back toward the target.
 - Damping gives a slight delay; **Lookahead** shifts the view toward where the sub is heading.
 - Screen shake is **Cinemachine Impulse**: a **Cinemachine Impulse Listener** extension on the `DiveCamera` (and the
   Sub's `AimCamera`), and code sends the shakes (`Claw.Effects.cs`). A camera without a Listener ignores them.
-- Planned: `CinemachineConfiner2D` keeps the camera inside the current room, set by the `DiveDirector` (section 9).
+- Between rooms, a `CameraDirector` keeps the camera inside the sub's room and switches to a door view at doors
+  (section 9, "Camera between rooms"). It adds the `CinemachineConfiner2D` and the DoorCamera itself at start.
 
 ### Hull faces movement, one turret aims (team decision, may change)
 - The hull faces the direction the sub is actually moving sideways (velocity, not input): when
   reversing, it turns once the sub has slowed and starts moving the other way. A small speed
   threshold (`facingSpeedThreshold`) prevents flickering near standstill. Knockback can flip the
   hull, which is accepted. Only the hull sprite flips; collider and turret are untouched.
+- **Exception, on the rope:** while the player pulls (keys pointing at least a little away from the creature), the
+  hull faces away from the creature, so a yank back doesn't turn the sub around. Without keys it follows its
+  movement again, also when it's dragged toward the creature. While pulling, the hull and weapon art also shake
+  together, harder the more the rope pulls back (`pullShake`). Only the art moves, not the body or the turret
+  itself, so aiming, firing and the fight don't change.
 - One turret shows the weapon left click would fire (the active slot's selected weapon); the weapon art is not
   mirrored when aiming left.
 - Weapon sprites point down with the mount at the canvas center: turret at hull center, art angle -90°.
 
 ### Weapon slots: stun and extraction (team decision, may change)
 - The sub has **two slots**, stun and extraction, each with `Submarine.WeaponsPerSlot` (2) weapons.
-  - Keys **1 / 2** pick the **active slot** (1 = stun, 2 = extraction).
-  - **Q / E** pick the active slot's first / second weapon. Each slot remembers its own pick.
+  - **Q** is the stun slot's key, **E** the extraction slot's. The first press makes that slot active, with the
+    weapon it used last. Pressing the same key again switches to the slot's other weapon.
+    Each slot remembers its own pick.
   - **Left click** fires the active slot's selected weapon: a click fires a projectile (stun); the claw
     (extraction) is held and aimed, see below. Right click is reserved.
 - A weapon's slot is its `WeaponData.kind` (`Stun` or `Extraction`): one fact, so a weapon can't say it is one kind
@@ -470,14 +541,16 @@ back toward the target.
   weapon picker only offers weapons that fit.
 - `Submarine` holds one array per slot (`stunWeapons`, `extractionWeapons`), the selected index of each and the
   active slot, and writes all three into the `RunState` for the HUD.
-- Q / E ignore an empty place. The extraction weapon can't be changed while its claw is out (switching to the stun
-  slot is still allowed).
+- Switching weapons skips an empty place. The extraction weapon can't be changed while aiming or while its claw is
+  out (switching to the stun slot is still allowed).
 - The two stun weapons share one cooldown, so switching can't be used to fire faster. The claw has its own
   cooldown, and only one claw can be out at a time.
-- **Firing the claw is a commitment.** With the extraction slot active, hold left click for `aimHoldTime` (0.5 s):
-  an arc appears: a curved bracket around the aim (`WeaponData.aimArc` wide, 45°; `aimArcRadius` from the turret).
-  Moving the mouse aims inside the arc only; letting go fires. A shorter click does nothing, so a stray click never fires the claw.
-  Holding while the claw is still out starts the aim as soon as it is back.
+- **Firing the claw is a commitment.** With the extraction slot active, hold left click. Two times decide what happens:
+  - After `aimShowTime` (0.05 s) the camera zooms in and the arc appears: a curved bracket around the aim
+    (`WeaponData.aimArc` wide, 45°; `aimArcRadius` from the turret). Tiny on purpose, so aiming feels instant.
+  - Moving the mouse aims inside the arc only. Letting go fires, but only once the click was held for
+    `fireHoldTime` (0.25 s). Letting go sooner just ends the aim, so a stray click never fires the claw.
+  - Holding while the claw is still out starts the aim as soon as it is back.
 - **The shot is "committed"** (`Submarine.IsClawShotCommitted()`) from the start of aiming until the claw latches,
   or comes back empty: the sub only reaches `aimingSpeedFactor` (0.3) of its top speed and can't dodge. Normal
   controls come back the moment it latches (`Claw.HasLatched()`), because the tug of war needs them.
@@ -512,8 +585,21 @@ back toward the target.
 
 ### Extraction: stunned core → tug of war → creature flees (team design)
 - The harpoon/claw is the extraction slot's weapon (`WeaponData.kind = Extraction`), fired with left click while
-  that slot is active (key 2).
+  that slot is active (E).
   Only one claw can be out at a time.
+- Looks come from the weapon, so every extraction weapon shares `Claw.prefab`: the claw shows the weapon's
+  `clawSprite`, the turret its `turretEmptySprite` while the claw is out, and a `chainSprite` replaces the plain
+  line with chain pieces laid along the rope (one every `chainSpacing`, from `chainClawGap` behind the claw's grip).
+  Once the claw stops flying it turns (at a limited speed) to hang along the end of the rope, but never more than
+  90° from pointing straight away from the sub; the drawn rope always ends at the claw's back. All only looks.
+  A weapon without chain art can use a slice of its own tip as the rope (the Harpoon's shaft).
+- The rope is tied to the mouth of the empty barrel (`ropeStart` along the aim) and never drawn further in; the
+  chain ends exactly there (whole pieces from the claw, one last piece fitted to the mouth). The claw reels back to
+  where the loaded weapon draws it (`muzzleDistance`).
+  So while a claw is out the rope limits the turret (`Claw.LimitAim`): straight at the claw while the rope is tight
+  (always while flying and reeling), only as far as the slack allows otherwise. Q / E do nothing until it's back.
+  The duel still measures the rope from the sub's center; the drawn rope leaves out the piece inside the turret.
+- Drawing order, back to front: hull 0, rope 1, claw 2, carried core 3, weapon on the turret 4, sparks 5.
 - The flying claw passes **through** enemy bodies and reacts only to a **Core** (weak point: a child
   collider on the `Core` layer, no script). Stunned enemy's core = latch. Awake enemy's core, a wall,
   or `clawRange` reached = miss, reel back empty.
@@ -526,23 +612,40 @@ back toward the target.
 - **Creature speed along the rope = the player's pull + an offset.** The pull comes from the keys, not the sub's real
   speed, so pulling can change the rope's length. By default the offset is `steadyOffset`. `letGoSpeed` is taken off
   while the player isn't pulling, so letting go loses within about 3 seconds.
-- **The tug bar follows real movement:** how far the core moved along the rope while the rope is tight. It starts half
-  full. Full = core torn out, empty = the creature breaks free (`distanceToWin` each way). Walls count too.
+- **The tug bar follows real movement, but only new ground:** how far the core moved along the rope while the rope is
+  tight. It starts half full. Full = core torn out, empty = the creature breaks free (`distanceToWin` each way). Walls
+  count too. While the player pulls, the core slipping back costs nothing (the duel remembers how far it slipped), and
+  coming back to that old ground gains nothing. So the player is never punished for doing the right thing, and the
+  back and forth never earns free progress. Slipping back costs bar only while the player isn't pulling, or during a
+  missed surge (from `TugMoment.SurgeHit` until the creature eases off).
+- **Time limit:** a creature's `TugProfile` can give the player `timeLimit` seconds (0 = no limit). The clock never
+  pauses, and when it runs out the creature breaks free, the same as an empty bar. So the bar says how well the
+  player is doing, and the clock keeps the pressure on: a passive or sloppy duel runs out of time.
 - **Phases:** a creature's `TugProfile` lists its phases, played in order with `steadyTime` of steady pull between
   them. A phase decides how the creature moves until it ends, so adding one never changes `TugDuel`.
 - **Drummer phase:** small tugs bring the back and forth, and need no key. Then a surge: the creature glows red, a dodge
   in the last moment (`dodgeWindow`, any direction) pulls it in, and a miss or an early dodge lets the surge hit.
   Dodged surges are how the player wins (a Crab takes 2, a Worm 4), because holding alone gains very little. Tired
   ends the phase, only if the last surge was dodged. A surge waits until the dodge will be ready for its window.
+- **Charge phase:** the creature stops and glows purple while it aims at the sub, then its aim locks and it rams in a
+  straight line past that point, ignoring the rope (a free move: the only time the creature may swim toward the sub on a
+  slack rope). The answer is to get out of its line, not to pull: swimming is enough, a dodge makes it easy. A hit
+  shoves the sub and takes `hitCost` of the bar directly. A miss leaves it dazed: it barely fights while dragged in,
+  the bar fills by `dazedReward` on top, and its time only runs while the rope is tight. Both answers' kicks reuse
+  the dodge and surge kicks. A hit is real contact between the creature's colliders and the sub's. From the wind-up
+  on, the phase asks the creature to aim at its target (`HasAim`, `GetAimPoint`): the worm swims around like a snake and charges head first, the crab doesn't turn.
 - The dodge (Space) is a burst of speed on a cooldown, with no immunity. It only pulls the creature when it answers a
   surge: a free pull would let mashing win. Dodging away from the creature pulls it furthest, because the rope stays tight.
 - The rope is only looks (`Claw.Rope.cs`): it follows the real distance and never pulls anything. It doesn't collide
   with walls.
 - On success `Enemy.Extract()` returns `EnemyData.salvageAmount`; the enemy flees for
   `fleeDuration` seconds (no attacks, no stun) and is destroyed. The claw reels the salvage back
-  and calls `Submarine.AddSalvage()` on arrival.
-- Salvage is a single number in `RunState` (salvage types per zone come later); the HUD shows
-  the extraction meter while latched.
+  and calls `Submarine.AddSalvage()` on arrival. On the way back the claw holds the core's art
+  (`Claw` → Core Sprite, `Art/Projectiles/core`) at its tip: a child of the claw, only looks, gone with the claw.
+- Salvage is a single number in `RunState` (salvage types per zone come later); the HUD shows it top right as
+  the same core art plus the number (the image is set in `Hud.uss`, `.core-icon`), and
+  the extraction meter while latched, with the seconds left when the creature has a time limit
+  (blinking red in the last 3).
 
 ### Enemy species extend `Enemy` by overriding movement only
 - `Enemy` holds everything shared: AI states, stun meter, attacking, colors. Species override
@@ -558,11 +661,19 @@ back toward the target.
   Kinematic and are placed along the recorded path of the head (`trail`), `segmentSpacing` apart,
   like train cars. Any part's collider routes hits to the `Worm` through `GetComponentInParent`.
   Parts only rotate to face along the path; they are never flipped (team decision).
-- Worm on the rope: the trail is not used. The duel moves back and forth along one line, so the trail would fold back
-  on itself and the core would move against the duel. Instead the hooked part moves exactly as the duel wants, and
-  the other parts line up behind it with the head away from the sub. Its art swims like a snake (`PoseTugArt`), and
-  the rope's end swings along (`GetHookArtOffset`, drawn by the Claw through `Enemy.GetHookPosition`); the duel
-  still uses the real core. The trail restarts from where the parts are when the duel ends.
+- Worm on the rope is lined up: the trail is not used. The duel moves back and forth along one line, so the trail
+  would fold back on itself and the core would move against the duel. Instead the hooked part moves exactly as the
+  duel wants, and the other parts line up behind it with the head away from the sub. Its art swims like a snake
+  (`PoseTugArt`), and the rope's end swings along (`GetHookArtOffset`, drawn by the Claw through
+  `Enemy.GetHookPosition`); the duel still uses the real core.
+- Worm on the rope is swimming while the phase aims at a point (a charge) and for a big turn (over 90°): the head
+  swims a path, a short curve of fixed radius that runs without a corner into a straight line at the target, and the
+  body follows its trail, so it never spins around its middle. The path is planned again each step from the head, so
+  it follows a moving target (the sub during the wind-up) and keeps its shape for a still one. It swims the curve at a
+  fixed bend speed; on the line it takes the duel's speed when that points ahead (the charge) and creeps while it
+  still aims, so turn and charge flow as one move. Its speed always changes smoothly, and it can't swim backward. It
+  lines up again once it no longer aims and faces away from the sub. The turn moves the real core along the trail,
+  so it tugs the rope a little. The trail restarts from where the parts are when the duel ends.
 - Worm drawing order is set in code: the head keeps its Order in Layer, each following part is one
   lower. A Sorting Group on the root keeps all parts together relative to other objects.
 
@@ -588,7 +699,7 @@ back toward the target.
 
 ### Input
 - `DepthsControls.inputactions` defines only Depths' actions (map `Sub`: Move, Aim, PrimaryFire,
-  SecondaryFire, Dodge, SelectSlot1/2 = keys 1/2, SelectWeapon1/2 = Q/E; map `Menu`: Pause = Escape); Unity
+  SecondaryFire, Dodge, StunSlot = Q, ExtractionSlot = E; map `Menu`: Pause = Escape, Map = M); Unity
   generates the type-safe `DepthsControls` class.
 - `InputReader` (a ScriptableObject asset in `_Depth/Settings`) is the only class that touches the
   Input System. Scripts that need input get it through an Inspector field, set once in their prefab.
@@ -599,8 +710,8 @@ back toward the target.
   with domain reload disabled the asset's `OnEnable` never runs again. The `Submarine` switches input
   on only in `SetPlayerControl(true)` and off in `SetPlayerControl(false)`, `OnDisable` and when destroyed.
   Pausing takes control away through `GameFlow` (`SetPlayerControl(false)`).
-- The `Menu` map (Escape) is separate so it stays on while the `Sub` map is off. `GameFlow` switches it on
-  in `Start` (`EnableMenuInput`) and off in `OnDisable`, and polls `PausePressedThisFrame()`.
+- The `Menu` map (Escape, M) is separate so it stays on while the `Sub` map is off. `GameFlow` switches it on
+  in `Start` (`EnableMenuInput`) and off in `OnDisable`, and polls `PausePressedThisFrame()` and `MapPressedThisFrame()`.
 
 ### Base and dive share one scene (team decision)
 - The base is the surface of the world (water surface at y = 0): land, shore, the big sub, and the
@@ -641,7 +752,7 @@ back toward the target.
   player control, so it never acts on its own.
 - Screens only read the phase and ask: `BaseScreen` is open only AtBase and asks `StartDive()`; when the
   phase changes it closes itself and switches its cameras off (that is what starts the camera blend). The
-  `Hud` hides itself AtBase. GameFlow draws the fade itself (`Fade.uxml`), so fade timing and drawing
+  `Hud` hides itself during Intro and AtBase. GameFlow draws the fade itself (`Fade.uxml`), so fade timing and drawing
   can't drift apart.
 - Startup needs no tricks: Unity runs every `OnEnable` before any `Start`, so in `GameFlow.Start` the sub
   is already registered. Every scene load fades in from black.
@@ -681,6 +792,52 @@ back toward the target.
   END DIVE. END DIVE ends the dive with `DiveEndReason.EndedEarly` and opens the results popup **at once**
   (no `DiveEnding` pause: there's nothing to watch, and the world stays frozen the whole time). Salvage is kept.
 - Both popups share `Popup.uss`, so the pause menu and the results always look the same.
+- **Pages of the pause (menu, controls, map):** the controls and the map are pages of the pause, not new phases:
+  they freeze the world like the menu, so the player can read them safely mid-fight. `GameFlow` keeps which page
+  shows (`PausePage`; `IsPaused()` = the page isn't None) and the page the pause **started on**. Closing a page goes
+  back to that start page, and closing the start page resumes. So CONTROLS / MAP from the menu come back to the
+  menu, while the map opened with M (or the controls at the first dive) goes straight back to the dive. One rule
+  covers Escape, M and every CLOSE button.
+- **Popups that open by themselves (the tutorial):** three short popups, each **once per game start**, not per
+  dive: a static flag each survives the scene reload after each dive, and is reset when Play mode starts (domain
+  reload is off). Each has a tick box on GameFlow (header "Popups that open by themselves"), so developers can
+  switch them off.
+  - **Intro** (the goal: dive deep; stun creatures, extract their resources): before the base, as its own phase
+    (`GamePhase.Intro`), because pausing only exists during the dive. The base menus wait hidden behind it, with the
+    shore camera already on; START opens the base. Not shown with Skip Base.
+  - **Controls** (the keys): the first time the player takes over the sub. It waits until the launch has **come to
+    rest** (the sub stopped on the landing point, the camera done blending), so the page doesn't freeze the picture
+    mid-move. Without the page, the player takes over as soon as the sub reaches the landing (one smooth move).
+  - **Extraction tips** (switch to the claw, swim away to pull; then a short hint paragraph: it warns before it
+    fights back, a perfectly timed dodge when it pulls away, get out of its way when it lunges): a page of the pause
+    (`PausePage.ExtractionTips`), opened the first time any creature is stunned. GameFlow polls
+    `Enemy.AnyStunned()`; enemies register themselves in a list, like `DiveExit`.
+  - All three live in `Pause.uxml` / `PauseMenu` with the other popups (no extra screen to set up per scene). Text is
+    kept to a few words per line: players skip long text.
+  The tips say there are two moves and how to answer each, without naming them or the warning colors, so the player
+  still learns to read the creature. The keys on the controls page (and E on the tips) are typed into `Pause.uxml` by hand, so they read well
+  ("hold to aim the claw"); the price is checklist "Change or add a key".
+- **The map: drawn at the start, revealed by a brush** (team decision, like Dead Cells). Not room by room: when
+  the level is built, the `MapScreen` draws the whole level, then hides it under fog. The sub reveals it as it swims.
+- **The map is hand-drawn, not pixel art** (team decision: it must match the game's hand-drawn, inked look):
+  light ink on dark water. It's drawn with UI Toolkit's vector painter (`Painter2D`), once per dive, in three steps:
+  each room's box washed in the water color, each rock blob filled with the background color, then ink along the
+  walls. The rock outlines are **the real wall shapes** (`Room.GetRockOutlines`: the same points as each rock's
+  collider, so the map matches what the player sees). As in the game, each room inks only the part of its walls
+  inside its own box. A second, thinner, fainter line wanders around every ink line, like a pen going over it twice.
+  A capped door gets an ink line across its opening. Rooms with only greybox walls have no outlines and draw their
+  box instead.
+- **The fog:** every 1 × 1 unit cell of the level has a "revealed" amount (0 to 1). Every frame, also while the map is
+  closed, the sub raises it within **Reveal Radius**, with a soft edge (**Reveal Softness**); nothing is hidden
+  again. The fog is a small texture over the drawing, one pixel per cell in the background color, as see-through as
+  the cell is revealed. It's smoothed when scaled up, so its edge is soft, not blocky. A gold dot marks the sub.
+  - Why the drawing and the fog are separate: the drawing never changes during a dive, so it's painted once; only
+    the fog (a few hundred × a few hundred pixels) is refilled, each time the map opens.
+  - The whole level is fitted into the map area from the start, so revealed parts appear where they belong and the
+    map never rescales. The map area's size is set in `MapScreen` (not in `Map.uss`), so it can be placed the moment
+    the level is built instead of waiting for UI Toolkit to measure the area.
+  - The reveal lives in the `MapScreen` (one dive long: the scene reloads after it), because only the map uses it;
+    if another screen needs it (e.g. a minimap), move it to one shared place.
 - **How the freeze works:** `Time.timeScale = 0`. Unity then stops calling `FixedUpdate` (all movement and
   physics), `Time.deltaTime` is 0 (no air is used) and `Time.time` stands still, so every timestamp timer
   (cooldowns, invulnerability, stun) continues with the same time left. The Cinemachine camera holds still
@@ -736,9 +893,8 @@ team's OK.
 - **Hand-made rooms, connected differently every dive.** Each room is a prefab built by a designer. When a dive
   starts, the `DiveDirector` picks rooms from the zone's pool and connects them, door to door, below the base.
 - **One continuous world.** The rooms are spawned into the Game scene (base and dive already share one scene,
-  section 8), so the sub flies from room to room with no loading. A `CinemachineConfiner2D` keeps the camera
-  inside the room the sub is in. Crossing a door makes the camera move to the new room's bounds; how smooth that
-  feels must be tested.
+  section 8), so the sub flies from room to room with no loading. The camera never shows outside the walls; at a
+  door it switches to a view of both rooms (see "Camera between rooms" below).
 - **One zone for now, built to be reused.** The game will have several zones, but we have one artist. Every art
   and data choice below asks: can a later zone reuse this as it is, or with small changes?
 
@@ -878,7 +1034,13 @@ Variety comes from each room having several combinations, not from the game fill
   2. Gameplay: SpriteShape walls, solid props with colliders, enemies, the sub.
   3. Decoration: coral, bones, plants, glowing growths; no collider; in front of or behind the walls.
   4. Back wall: the same rock, darker, no collision, so the cave feels like a space and not a cut-out.
-  5. Background: 2–3 parallax layers of distant shapes fading into fog.
+  5. Background: 2–3 parallax layers of distant shapes fading into fog (`DiveBackground`). Each layer is grey shapes
+     on white that **repeat in both directions** (the dive goes down as well as sideways), so no tile may have a
+     horizon, floor or sky. In the shader every grey darker than a cutoff becomes **solid** rock and white
+     becomes see-through, so the art needs no alpha. The rock is always a darker shade of the water: distance is
+     shown by how much a layer blends into the water color (its fog), never by transparency, so layers don't
+     show through each other. The same layers serve every depth: `DiveBackground` darkens the water with depth,
+     and the far layers vanish into it first.
   6. Atmosphere (no art): darkness that grows with depth, the sub's headlight, glowing props (2D lights),
      marine-snow particles.
 - **Readability rule: only things the sub can hit have the black ink outline.** Decoration and background have
@@ -892,7 +1054,7 @@ The artist never draws rooms; they draw a **zone kit**, and designers build room
     512×512), optional corner pieces
   - back wall: the wall fill darkened with a colour tint (no new art)
   - props: about 5 large (wreck, giant skeleton, vent), 10 medium, 10 small scatter pieces
-  - background: 3 parallax layers that tile sideways
+  - background: 3 parallax layers that tile in both directions (2048 × 2048, Texture Type Default, Wrap Mode Repeat)
   - a door gate (shown while a room's doors are locked) and a door cap (seals a door the generator didn't
     connect), both matching the standard door width
   - particles: marine snow, bubbles (generic, reused everywhere)
@@ -956,6 +1118,37 @@ rest room), then cap every leftover door.
 - **Variety:** a room isn't reused within K rooms and respects its max uses.
 - **Branches:** how many, how long, and what's at their ends.
 - Not for now: scaling the curve by the player's experience (e.g. the Profile's deepest depth).
+
+### Camera between rooms (team decision)
+The camera never shows what's outside a room's walls, and the sub is always on screen.
+- **Room view:** the `DiveCamera` follows the sub, held inside the room the sub is in by a `CinemachineConfiner2D`
+  set to the room's box (`Room.GetCameraBounds()`). In the sea above the entrance it follows freely.
+  The confiner's **Oversize Window** is on: in a room exactly one screen wide or tall (a 32-wide shaft, an 18-tall
+  corridor) the camera has no room to move that way, and without it the confiner parks the camera in the middle of
+  the room, losing the sub. With it, the camera slides along the room's middle line.
+- **Door view:** a still `DoorCamera` centred on the door, showing half of each room. There are two DoorCameras
+  (copies of the DiveCamera, both named `DoorCamera`) that take turns, so a blend never starts from a camera that
+  was just moved to another door. If centring would show outside the walls (a door near a corner), it slides along
+  the wall until it fits; if the wall both rooms share is shorter than the view, it zooms in until it fits. Room prefabs need no changes for this. The entrance's top door has a
+  door view too (the sea side counts as open).
+- **The buffer:** each door view has two boxes inside it. Entering the **enter box** switches room view → door
+  view; leaving the bigger **leave box** switches to the room view of whichever room the sub is in. The gap between
+  them stops the camera switching back and forth. Every switch is a Cinemachine blend (2 s).
+  - *Across the door* (the way the sub passes), each box reaches a set distance from the door line, separately for
+    left/right doors and top/bottom doors (the view is 32 wide but only 18 tall). The leave distance stays well
+    inside the screen: the sub keeps moving while the blend to the room view plays, so leaving near the screen edge
+    would let it slip off screen before the camera catches up.
+  - *Along the wall*, each box is the door view shrunk by a margin, which keeps the sub on screen.
+  - Leaving a leave box while already inside another door's enter box (two doors close together) goes straight to
+    that door view.
+- **Aiming:** the Sub's `AimCamera` is held inside the room the sub is in, too.
+- **Fallback:** a sub that reaches another room without entering a door view (only possible at a door very near a
+  corner) switches straight to that room's view, which can jump.
+- **Who:** the `DiveDirector` knows the rooms and their door links (`GetDoorLinks`, `FindRoomAt`); the
+  `CameraDirector` decides the views, during Launching and Diving. The launch passes down through the entrance's top
+  door, so it blends through that door view into the entrance room like any other door, and the launch landing sits
+  below that door view's leave box, so the camera has settled in the room view when the player takes over.
+- *Proposed next, if the switches feel wrong in play:* tune the margins and blend times first.
 
 ### Open questions
 - Other room sizes besides 2×2 (the table above): yes, or 2×2 only?

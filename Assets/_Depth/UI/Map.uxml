@@ -1,0 +1,18 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- The map (M during the dive, or MAP in the pause menu). Structure only: the panel, title and buttons look
+         like every popup (Popup.uss); the map's own pieces are in Map.uss. Elements with a "name" are the ones
+         MapScreen.cs looks up; don't rename them without changing MapScreen.cs.
+         map-area starts empty: MapScreen.cs sets its size and adds the level's picture (revealed where the sub
+         has been) and a dot for the sub. -->
+    <Style src="Popup.uss" />
+    <Style src="Map.uss" />
+
+    <ui:VisualElement name="map-screen" class="popup-screen">
+        <ui:VisualElement class="popup-panel map-panel">
+            <ui:Label text="MAP" class="popup-title" />
+            <ui:VisualElement name="map-area" class="map-area" />
+            <ui:Button name="map-close-button" text="CLOSE" class="popup-button" />
+            <ui:Label text="M or Esc to close" class="popup-hint" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

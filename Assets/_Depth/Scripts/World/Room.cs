@@ -31,6 +31,7 @@ namespace Depths.World
     ///     into the SpriteShape walls.
     ///   - what's wrong with the room (FindProblems): shown in the Inspector and drawn red in the Scene view.
     ///   - spawning the enemies it's given (SpawnEnemies), one per spawn spot, as its children.
+    ///   - its camera bounds (GetCameraBounds): its box as a collider, made from Size while the game runs.
     /// Never does: choose its neighbours or its enemies (the DiveDirector does), or build its own walls (the
     /// editor tools do, before the game runs).
     ///
@@ -67,6 +68,12 @@ namespace Depths.World
         /// </summary>
         public const int LockedBorder = 2;
 
+        /// <summary>
+        /// The name of the room's child that holds the cave walls built by "Build cave walls" (RoomWallBuilder).
+        /// GetRockOutlines reads the walls from it.
+        /// </summary>
+        public const string WallsChildName = "Walls";
+
         // How far a door may be from an edge, or from a whole unit, and still count as on it (floating-point slack).
         private const float Tolerance = 0.01f;
 
@@ -102,6 +109,9 @@ namespace Depths.World
         // Which 1 × 1 cells are rock, row by row from the bottom-left: index = y * size.x + x.
         // Painted in the Scene view (RoomEditor), so it's hidden in the Inspector. Changing Size clears it.
         [SerializeField, HideInInspector] private bool[] rockCells = new bool[0];
+
+        // The room's box as a collider for the camera confiner; made by GetCameraBounds() when first asked for.
+        private BoxCollider2D cameraBounds;
 
         // ---------------------------------------------------------------- Unity events
 
@@ -170,6 +180,63 @@ namespace Depths.World
         public Rect GetBounds()
         {
             return new Rect(transform.position, (Vector2)size);
+        }
+
+        /// <summary>
+        /// The outlines of the room's rock, as built by "Build cave walls": one closed outline per rock blob, the
+        /// same smooth, bumpy shape as the wall you see and hit (read from each rock's PolygonCollider2D under the
+        /// Walls child). An outline may run up to one cell past the room's box, under the next room's rock.
+        /// Call it on a spawned room. The MapScreen uses it to draw the map.
+        ///
+        /// Example:  foreach (Vector2[] outline in room.GetRockOutlines()) { /* draw a line through the points */ }
+        /// </summary>
+        /// <returns>One array of world points per rock blob, in order around the blob. Empty if the room has no cave
+        /// walls (e.g. only greybox walls).</returns>
+        public List<Vector2[]> GetRockOutlines()
+        {
+            List<Vector2[]> outlines = new List<Vector2[]>();
+            Transform walls = transform.Find(WallsChildName);
+            if (walls == null)
+            {
+                return outlines;
+            }
+
+            foreach (PolygonCollider2D rock in walls.GetComponentsInChildren<PolygonCollider2D>())
+            {
+                for (int path = 0; path < rock.pathCount; path++)
+                {
+                    Vector2[] points = rock.GetPath(path);   // in the rock object's own space
+                    for (int i = 0; i < points.Length; i++)
+                    {
+                        points[i] = rock.transform.TransformPoint(points[i] + rock.offset);
+                    }
+                    outlines.Add(points);
+                }
+            }
+            return outlines;
+        }
+
+        /// <summary>
+        /// The room's box as a collider, for a CinemachineConfiner2D (keeps a camera inside the room). Made the first
+        /// time it's asked for, from Size, so room prefabs need nothing extra. The collider is switched OFF: it
+        /// never touches physics (no triggers, no bullets hitting it), but the confiner still reads its shape.
+        /// Call it on a spawned room, not on the prefab. The CameraDirector calls it.
+        ///
+        /// Example:  confiner.BoundingShape2D = room.GetCameraBounds();
+        /// </summary>
+        /// <returns>A disabled BoxCollider2D on a child named "CameraBounds", covering GetBounds().</returns>
+        public Collider2D GetCameraBounds()
+        {
+            if (cameraBounds == null)
+            {
+                GameObject child = new GameObject("CameraBounds");
+                child.transform.SetParent(transform, false);
+                cameraBounds = child.AddComponent<BoxCollider2D>();
+                cameraBounds.size = size;
+                cameraBounds.offset = (Vector2)size / 2f;   // the room's origin is its bottom-left corner
+                cameraBounds.enabled = false;
+            }
+            return cameraBounds;
         }
 
         /// <summary>

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Worm
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Enemies.EnemyData
   displayName: Worm
-  moveSpeed: 3.5
+  moveSpeed: 5
   acceleration: 20
   detectionRange: 10
   loseInterestRange: 25

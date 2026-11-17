@@ -67,3 +67,66 @@
 .popup-button:active {
     background-color: rgba(60, 64, 80, 0.95);
 }
+
+/* The END DIVE button: red outline, so it isn't clicked by mistake. */
+.popup-button--danger {
+    border-color: rgba(220, 90, 80, 0.6);
+}
+
+.popup-button--danger:hover {
+    border-color: rgb(235, 110, 100);
+}
+
+/* A small grey line under the buttons, e.g. "Esc to resume". */
+.popup-hint {
+    margin: 12px 0 0 0;
+    padding: 0;
+    color: rgb(150, 150, 150);
+    font-size: 14px;
+    -unity-text-align: middle-center;
+}
+
+/* ---------- The controls page (Pause.uxml) ---------- */
+
+/* A wider panel, for the list of keys. */
+.popup-panel--wide {
+    width: 640px;
+}
+
+/* One key: its name on the left, what it does on the right. */
+.key-row {
+    flex-direction: row;
+    margin: 0 0 8px 0;
+}
+
+.key-name {
+    width: 150px;
+    margin: 0;
+    padding: 0;
+    color: rgb(245, 184, 61);
+    font-size: 18px;
+    -unity-font-style: bold;
+}
+
+/* Long text wraps onto the next line instead of running out of the panel. */
+.key-action {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin: 0;
+    padding: 0;
+    color: rgb(235, 235, 235);
+    font-size: 18px;
+    white-space: normal;
+}
+
+/* ---------- The extraction tips (Pause.uxml) ---------- */
+
+/* A short paragraph told like a hint, under the key rows: full width, wraps, a little softer than the keys. */
+.popup-story {
+    margin: 10px 0 4px 0;
+    padding: 0;
+    color: rgb(210, 210, 210);
+    font-size: 18px;
+    -unity-font-style: italic;
+    white-space: normal;
+}

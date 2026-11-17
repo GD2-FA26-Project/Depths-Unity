@@ -28,10 +28,9 @@ namespace Depths.EditorTools
     /// </summary>
     public static class RoomWallBuilder
     {
-        /// <summary>
-        /// The name of the room's child that holds the built walls. Build replaces it.
-        /// </summary>
-        public const string WallsChildName = "Walls";
+        // The name of the room's child that holds the built walls (Build replaces it). It lives in Room, because the
+        // game reads the walls from there too (Room.GetRockOutlines, for the map).
+        private const string WallsChildName = Room.WallsChildName;
 
         private const string FillProfilePath = "Assets/_Depth/Art/Environment/Walls_Fill.asset";
         private const string InkProfilePath = "Assets/_Depth/Art/Environment/Walls_Ink.asset";

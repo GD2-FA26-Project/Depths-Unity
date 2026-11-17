@@ -1,0 +1,42 @@
+/* How the map looks (Map.uxml). The panel, title and buttons come from Popup.uss.
+   MapScreen.cs makes the drawing, the fog and the sub's dot and gives them the classes below.
+   The map's colors (background, water, ink) and the reveal brush are on the MapScreen prefab, not here:
+   the code paints with them. */
+
+/* The panel fits around the map area (its usual width comes from Popup.uss). */
+.map-panel {
+    width: auto;
+}
+
+/* The area the map is drawn in. Its size and background color are set by MapScreen.cs (MapAreaWidth,
+   MapAreaHeight, and Background Color on the prefab), which fits the whole level inside it. */
+.map-area {
+    overflow: hidden;
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+/* The level's ink drawing (painted by MapScreen.cs). Covers the whole map area. */
+.map-drawing {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+/* The fog over the parts not explored yet (a texture made by MapScreen.cs, which also sizes and places it). */
+.map-fog {
+    position: absolute;
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+/* Where the sub is: a gold dot (the HUD's gold). The translate centers it on the sub's position. */
+.map-sub {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-radius: 7px;
+    translate: -50% -50%;
+    background-color: rgb(245, 184, 61);
+}

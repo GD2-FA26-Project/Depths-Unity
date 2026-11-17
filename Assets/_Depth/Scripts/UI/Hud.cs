@@ -13,7 +13,7 @@ namespace Depths.UI
     /// Owns: showing the RunState's values (read every frame).
     /// Never does: change the game. It only reads the RunState and GameFlow's phase.
     ///
-    /// Visibility rule: hidden while GameFlow's phase is AtBase; shown from the launch on, also behind the
+    /// Visibility rule: hidden while GameFlow's phase is Intro or AtBase; shown from the launch on, also behind the
     /// results popup (the screen fade is drawn by GameFlow, not here).
     ///
     /// The layout is in _Depth/UI/Hud.uxml and its looks in Hud.uss. This script finds the elements
@@ -31,12 +31,13 @@ namespace Depths.UI
         private const string HudName = "hud";
         private const string HullLabelName = "hull-label";
         private const string HullFillName = "hull-fill";
-        private const string SalvageLabelName = "salvage-label";
+        private const string CoreLabelName = "core-label";       // the number next to the core art (the salvage)
         private const string DepthLabelName = "depth-label";
         private const string OxygenFillName = "oxygen-fill";
         private const string OxygenLabelName = "oxygen-label";
         private const string ExtractPanelName = "extract-panel";
         private const string ExtractFillName = "extract-fill";
+        private const string ExtractTimeName = "extract-time";
         private const string DodgeFillName = "dodge-fill";
         private const string StunSlotName = "stun-slot";
         private const string ExtractionSlotName = "extraction-slot";
@@ -47,21 +48,24 @@ namespace Depths.UI
         private const string ActiveSlotClass = "slot--active";
         private const string SelectedWeaponClass = "slot-weapon--selected";
 
-        // The key in front of each weapon's name: weapon 1 is picked with Q, weapon 2 with E.
-        private static readonly string[] WeaponKeys = { "Q", "E" };
-
         // The class Hud.uss uses to gray out the dodge bar until the dodge is ready again.
         private const string DodgeChargingClass = "bar-fill--dodge-charging";
+
+        // The class Hud.uss uses to turn the extraction time red, and when the time starts blinking with it.
+        private const string ExtractTimeUrgentClass = "extract-time--urgent";
+        private const float UrgentTime = 3f;      // seconds left
+        private const float BlinksPerSecond = 4f;
 
         private VisualElement hud;
         private Label hullLabel;
         private VisualElement hullFill;
-        private Label salvageLabel;
+        private Label coreLabel;
         private Label depthLabel;
         private VisualElement oxygenFill;
         private Label oxygenLabel;
         private VisualElement extractPanel;
         private VisualElement extractFill;
+        private Label extractTimeLabel;
         private VisualElement dodgeFill;
         private VisualElement stunSlot;
         private VisualElement extractionSlot;
@@ -79,12 +83,13 @@ namespace Depths.UI
             hud = root.Q<VisualElement>(HudName);
             hullLabel = root.Q<Label>(HullLabelName);
             hullFill = root.Q<VisualElement>(HullFillName);
-            salvageLabel = root.Q<Label>(SalvageLabelName);
+            coreLabel = root.Q<Label>(CoreLabelName);
             depthLabel = root.Q<Label>(DepthLabelName);
             oxygenFill = root.Q<VisualElement>(OxygenFillName);
             oxygenLabel = root.Q<Label>(OxygenLabelName);
             extractPanel = root.Q<VisualElement>(ExtractPanelName);
             extractFill = root.Q<VisualElement>(ExtractFillName);
+            extractTimeLabel = root.Q<Label>(ExtractTimeName);
             dodgeFill = root.Q<VisualElement>(DodgeFillName);
 
             stunSlot = root.Q<VisualElement>(StunSlotName);
@@ -120,10 +125,11 @@ namespace Depths.UI
 
         // ---------------------------------------------------------------- Each part of the HUD
 
-        // Visibility rule: hidden at the base, shown from the launch on.
+        // Visibility rule: hidden during the intro and at the base, shown from the launch on.
         private void ShowOnlyDuringDive()
         {
-            if (GameFlow.Current.GetPhase() == GamePhase.AtBase)
+            GamePhase phase = GameFlow.Current.GetPhase();
+            if (phase == GamePhase.Intro || phase == GamePhase.AtBase)
             {
                 hud.style.display = DisplayStyle.None;
             }
@@ -140,10 +146,11 @@ namespace Depths.UI
             hullFill.style.width = Length.Percent(percent);
         }
 
+        // Salvage is shown as the core art (drawn by Hud.uss) and just the number.
         private void ShowSalvageAndDepth()
         {
-            salvageLabel.text = "Salvage: " + run.Salvage;
-            depthLabel.text = "Depth: " + Mathf.FloorToInt(run.Depth) + " m";
+            coreLabel.text = run.Salvage.ToString();
+            depthLabel.text = Mathf.FloorToInt(run.Depth) + " m"; // "Depth:" is fixed text in Hud.uxml
         }
 
         private void ShowOxygen()
@@ -161,7 +168,7 @@ namespace Depths.UI
                 run.ActiveSlot == WeaponKind.Extraction);
         }
 
-        // The active slot is highlighted. Each weapon of the slot shows its key and name; the selected one is highlighted.
+        // The active slot is highlighted. Each weapon of the slot shows its name; the selected one is highlighted.
         private void ShowSlot(VisualElement slot, Label[] labels, WeaponData[] weapons, int selected, bool isActive)
         {
             slot.EnableInClassList(ActiveSlotClass, isActive);
@@ -176,18 +183,18 @@ namespace Depths.UI
 
                 if (weapon != null)
                 {
-                    labels[i].text = WeaponKeys[i] + "  " + weapon.displayName;
+                    labels[i].text = weapon.displayName;
                 }
                 else
                 {
-                    labels[i].text = WeaponKeys[i] + "  -"; // Empty.
+                    labels[i].text = "-"; // Empty.
                 }
 
                 labels[i].EnableInClassList(SelectedWeaponClass, i == selected);
             }
         }
 
-        // The meter is only shown while the claw is latched (progress 0 to 1; -1 = not latched).
+        // The meter is only shown while the claw is latched (progress 0 to 1; -1 = not latched), with the time left.
         private void ShowExtraction()
         {
             if (run.ExtractProgress < 0f)
@@ -198,6 +205,25 @@ namespace Depths.UI
 
             extractPanel.style.display = DisplayStyle.Flex;
             extractFill.style.width = Length.Percent(run.ExtractProgress * 100f);
+            ShowExtractionTime();
+        }
+
+        // Time left in whole seconds, rounded up, so it reads 0 only when time is up. Hidden without a time limit
+        // (-1). Blinks red in the last seconds.
+        private void ShowExtractionTime()
+        {
+            if (run.ExtractTimeLeft < 0f)
+            {
+                extractTimeLabel.style.display = DisplayStyle.None;
+                return;
+            }
+
+            extractTimeLabel.style.display = DisplayStyle.Flex;
+            extractTimeLabel.text = Mathf.CeilToInt(run.ExtractTimeLeft).ToString();
+
+            bool urgent = run.ExtractTimeLeft <= UrgentTime;
+            bool blinkOn = Mathf.Repeat(Time.time * BlinksPerSecond, 1f) < 0.5f;
+            extractTimeLabel.EnableInClassList(ExtractTimeUrgentClass, urgent && blinkOn);
         }
 
         // The bar refills after a dodge, and is grayed out until the dodge is ready again.

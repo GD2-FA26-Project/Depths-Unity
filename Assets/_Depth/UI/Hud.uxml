@@ -1,65 +1,62 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
-    <!-- The dive HUD. Structure only: how it looks is in Hud.uss, the values are filled in by Hud.cs.
-         Elements with a "name" are the ones Hud.cs looks up; don't rename them without changing Hud.cs. -->
-    <Style src="Hud.uss" />
-
-    <ui:VisualElement name="hud" class="hud" picking-mode="Ignore">
-
-        <!-- Top: hull (left), salvage and depth (right) -->
-        <ui:VisualElement class="row row--top" picking-mode="Ignore">
+    <Style src="project://database/Assets/_Depth/UI/Hud.uss?fileID=7433441132597879392&amp;guid=809b862c9c6761a4e8bee5052781ae60&amp;type=3#Hud"/>
+    <ui:VisualElement name="hud" picking-mode="Ignore" class="hud">
+        <ui:VisualElement picking-mode="Ignore" class="row row--top">
             <ui:VisualElement class="panel hull-panel">
-                <ui:Label name="hull-label" text="HULL 100%" class="panel-title" />
+                <ui:Label name="hull-label" text="HULL 100%" class="panel-title"/>
                 <ui:VisualElement class="bar">
-                    <ui:VisualElement name="hull-fill" class="bar-fill bar-fill--hull" />
+                    <ui:VisualElement name="hull-fill" class="bar-fill bar-fill--hull"/>
                 </ui:VisualElement>
             </ui:VisualElement>
-
             <ui:VisualElement class="panel">
-                <ui:Label name="salvage-label" text="Salvage: 0" />
-                <ui:Label name="depth-label" text="Depth: 0 m" />
+                <ui:VisualElement class="stat-row">
+                    <ui:VisualElement class="stat-key stat-key--icon">
+                        <ui:VisualElement class="core-icon" style="margin-left: 9px; margin-right: 9px; margin-top: 0; margin-bottom: 0;"/>
+                        <ui:Label text=":" class="stat-colon"/>
+                    </ui:VisualElement>
+                    <ui:Label name="core-label" text="0" class="stat-value"/>
+                </ui:VisualElement>
+                <ui:VisualElement class="stat-row">
+                    <ui:Label text="Depth:" class="stat-key"/>
+                    <ui:Label name="depth-label" text="0 m" class="stat-value"/>
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
-
-        <!-- Middle: extraction meter, only visible while the claw is latched -->
         <ui:VisualElement name="extract-panel" class="panel extract-panel">
-            <ui:Label text="EXTRACTING - PULL AWAY!" class="panel-title" />
+            <ui:VisualElement class="extract-title-row">
+                <ui:Label text="EXTRACTING - PULL AWAY!" class="panel-title"/>
+                <ui:Label name="extract-time" text="0" class="panel-title extract-time"/>
+            </ui:VisualElement>
             <ui:VisualElement class="bar">
-                <ui:VisualElement name="extract-fill" class="bar-fill bar-fill--extract" />
+                <ui:VisualElement name="extract-fill" class="bar-fill bar-fill--extract"/>
             </ui:VisualElement>
         </ui:VisualElement>
-
-        <!-- Bottom: dodge bar and the two weapon slots (left), oxygen (right).
-             One stun-N and one extraction-N label per weapon in a slot (Submarine.WeaponsPerSlot).
-             Changing that number: see the change checklist in ARCHITECTURE.md. -->
-
-        <ui:VisualElement class="row row--bottom" picking-mode="Ignore">
-            <ui:VisualElement class="slots" picking-mode="Ignore">
+        <ui:VisualElement picking-mode="Ignore" class="row row--bottom">
+            <ui:VisualElement picking-mode="Ignore" class="slots">
                 <ui:VisualElement class="panel dodge-panel">
-                    <ui:Label text="DODGE" class="panel-title" />
+                    <ui:Label text="DODGE" class="panel-title"/>
                     <ui:VisualElement class="bar">
-                        <ui:VisualElement name="dodge-fill" class="bar-fill bar-fill--dodge" />
+                        <ui:VisualElement name="dodge-fill" class="bar-fill bar-fill--dodge"/>
                     </ui:VisualElement>
                 </ui:VisualElement>
                 <ui:VisualElement name="extraction-slot" class="panel slot">
-                    <ui:Label text="2  EXTRACTION" class="panel-title" />
-                    <ui:Label name="extraction-0" text="-" class="slot-weapon" />
-                    <ui:Label name="extraction-1" text="-" class="slot-weapon" />
+                    <ui:Label text="E  EXTRACTION" class="panel-title"/>
+                    <ui:Label name="extraction-0" text="-" class="slot-weapon"/>
+                    <ui:Label name="extraction-1" text="-" class="slot-weapon"/>
                 </ui:VisualElement>
                 <ui:VisualElement name="stun-slot" class="panel slot">
-                    <ui:Label text="1  STUN" class="panel-title" />
-                    <ui:Label name="stun-0" text="-" class="slot-weapon" />
-                    <ui:Label name="stun-1" text="-" class="slot-weapon" />
+                    <ui:Label text="Q  STUN" class="panel-title"/>
+                    <ui:Label name="stun-0" text="-" class="slot-weapon"/>
+                    <ui:Label name="stun-1" text="-" class="slot-weapon"/>
                 </ui:VisualElement>
             </ui:VisualElement>
-
             <ui:VisualElement class="panel oxygen-panel">
-                <ui:Label text="OXYGEN" class="panel-title" />
+                <ui:Label text="OXYGEN" class="panel-title"/>
                 <ui:VisualElement class="oxygen-bar">
-                    <ui:VisualElement name="oxygen-fill" class="oxygen-fill" />
+                    <ui:VisualElement name="oxygen-fill" class="oxygen-fill"/>
                 </ui:VisualElement>
-                <ui:Label name="oxygen-label" text="100%" />
+                <ui:Label name="oxygen-label" text="100%"/>
             </ui:VisualElement>
         </ui:VisualElement>
-
     </ui:VisualElement>
 </ui:UXML>

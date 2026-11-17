@@ -15,7 +15,7 @@ namespace Depths.Core
     public class InputReader : ScriptableObject
     {
         // The actions defined in DepthsControls.inputactions: the Sub map (Move, Aim, PrimaryFire, SecondaryFire,
-        // Dodge, slot keys, weapon keys) and the Menu map (Pause). Each map is switched on and off on its own.
+        // Dodge, slot keys Q/E) and the Menu map (Pause, Map). Each map is switched on and off on its own.
         private DepthsControls controls;
 
         // Runs automatically when the asset is loaded: creates the controls (once).
@@ -53,8 +53,8 @@ namespace Depths.Core
         }
 
         /// <summary>
-        /// Turns on the menu keys (Escape to pause). They are separate from the sub controls and stay on
-        /// while the game is paused, so Escape still works after the sub controls are switched off.
+        /// Turns on the menu keys (Escape to pause, M for the map). They are separate from the sub controls and stay
+        /// on while the game is paused, so Escape and M still work after the sub controls are switched off.
         ///
         /// Must be called each time Play mode starts (same reason as EnableGameplayInput). GameFlow does it in Start.
         /// Example:  input.EnableMenuInput();
@@ -86,6 +86,21 @@ namespace Depths.Core
         public bool PausePressedThisFrame()
         {
             return controls.Menu.Pause.WasPressedThisFrame();
+        }
+
+        /// <summary>
+        /// Was the map key (M) pressed down this frame? Works while the game is paused too,
+        /// because it belongs to the menu keys, not the sub controls.
+        ///
+        /// Call this from Update only (see PrimaryFirePressedThisFrame for why).
+        /// Example:  if (input.MapPressedThisFrame()) { /* open the map, or close it if it's open */ }
+        /// </summary>
+        /// <returns>
+        /// True only on the single frame the key went down. False while the menu keys are off.
+        /// </returns>
+        public bool MapPressedThisFrame()
+        {
+            return controls.Menu.Map.WasPressedThisFrame();
         }
 
         /// <summary>
@@ -194,47 +209,23 @@ namespace Depths.Core
         }
 
         /// <summary>
-        /// Which slot key (1 or 2) was pressed down this frame? Key 1 makes the stun slot active, key 2 the
-        /// extraction slot.
+        /// Which slot key (Q or E) was pressed down this frame? Q is the stun slot, E the extraction slot.
+        /// The sub then switches to that slot, or to the slot's other weapon if that slot is already in use.
         ///
         /// Call this from Update only (see PrimaryFirePressedThisFrame for why).
         /// Example:  int slot = input.GetSlotPressedThisFrame();  if (slot == 1) { /* extraction slot */ }
         /// </summary>
         /// <returns>
-        /// 0 if key 1 was pressed, 1 if key 2 was pressed (numbers start at 0, like array indexes).
+        /// 0 if Q was pressed, 1 if E was pressed (numbers start at 0, like array indexes).
         /// -1 if no slot key was pressed this frame.
         /// </returns>
         public int GetSlotPressedThisFrame()
         {
-            if (controls.Sub.SelectSlot1.WasPressedThisFrame())
+            if (controls.Sub.StunSlot.WasPressedThisFrame())
             {
                 return 0;
             }
-            if (controls.Sub.SelectSlot2.WasPressedThisFrame())
-            {
-                return 1;
-            }
-            return -1;
-        }
-
-        /// <summary>
-        /// Which weapon key (Q or E) was pressed down this frame? Q picks the active slot's first weapon,
-        /// E its second.
-        ///
-        /// Call this from Update only (see PrimaryFirePressedThisFrame for why).
-        /// Example:  int weapon = input.GetWeaponPressedThisFrame();  if (weapon != -1) SelectWeapon(weapon);
-        /// </summary>
-        /// <returns>
-        /// 0 if Q was pressed, 1 if E was pressed (numbers start at 0, like array indexes).
-        /// -1 if no weapon key was pressed this frame.
-        /// </returns>
-        public int GetWeaponPressedThisFrame()
-        {
-            if (controls.Sub.SelectWeapon1.WasPressedThisFrame())
-            {
-                return 0;
-            }
-            if (controls.Sub.SelectWeapon2.WasPressedThisFrame())
+            if (controls.Sub.ExtractionSlot.WasPressedThisFrame())
             {
                 return 1;
             }

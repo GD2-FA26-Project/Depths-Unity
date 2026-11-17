@@ -29,7 +29,7 @@ namespace Depths.Combat
         // How far from the center the sparks start, in units.
         private const float SparkRadius = 0.1f;
 
-        // Sparks are drawn above the creatures and the sub (which uses 0 and 1).
+        // Sparks are drawn above everything else of the fight (see the drawing order in Claw.cs).
         private const int SparkSortingOrder = 5;
 
         // Sets up the screen shake. Explosion hits at once and then rings out, like an impact. It starts
@@ -73,6 +73,16 @@ namespace Depths.Combat
                 kick = surgeKick;
                 direction = towardCreature;
             }
+            else if (moment == TugMoment.ChargeMissed)
+            {
+                kick = dodgeKick;
+                direction = towardCreature;    // It is past the sub now: the picture follows it.
+            }
+            else if (moment == TugMoment.ChargeHit)
+            {
+                kick = surgeKick;
+                direction = -towardCreature;   // Rammed: thrown away from it.
+            }
             else if (moment == TugMoment.CoreOut)
             {
                 kick = coreOutKick;
@@ -89,15 +99,16 @@ namespace Depths.Combat
             PlayFlashes(moment, kick);
         }
 
-        // Each moment shows who just gained: green sparks for a good dodge, gold for the core, the sub for a surge.
+        // Each moment shows who just gained: green sparks for a correct answer (a dodged surge, a missed charge),
+        // gold for the core, the sub's hull for a failed one.
         private void PlayFlashes(TugMoment moment, float kick)
         {
-            if (moment == TugMoment.SurgeDodged)
+            if (moment == TugMoment.SurgeDodged || moment == TugMoment.ChargeMissed)
             {
                 latchedEnemy.PlayTugFlash(DodgeColor);
                 PlaySparks(DodgeColor, kick);
             }
-            else if (moment == TugMoment.SurgeHit)
+            else if (moment == TugMoment.SurgeHit || moment == TugMoment.ChargeHit)
             {
                 sub.FlashHull(SurgeColor);
             }

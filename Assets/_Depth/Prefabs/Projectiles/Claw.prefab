@@ -146,7 +146,7 @@ LineRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: -1
+  m_SortingOrder: 1
   m_MaskInteraction: 0
   m_Positions:
   - {x: 0, y: 0, z: 0}
@@ -224,6 +224,9 @@ MonoBehaviour:
   coreLayers:
     serializedVersion: 2
     m_Bits: 4096
+  coreSprite: {fileID: -2255356125184915743, guid: a261e5185b1bc2f47844dcbfc04beea7, type: 3}
+  coreSize: 1
+  coreTipOffset: 0.25
   ropeSink: 0.6
   ropeSideDrag: 6
   ropeAlongDrag: 0.9
@@ -231,6 +234,15 @@ MonoBehaviour:
   ropeWake: 0.6
   ropeThinnestWidth: 0.4
   ropeHum: 0.02
+  screenShake: 0.35
+  latchKick: 0.2
+  dodgeKick: 0.5
+  surgeKick: 0.8
+  coreOutKick: 1
+  breakFreeKick: 0.5
+  maxSparks: 30
+  sparkSpeed: 6
+  sparkSize: 0.12
 --- !u!1 &8348490792341669989
 GameObject:
   m_ObjectHideFlags: 0
@@ -310,7 +322,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 2
   m_MaskInteraction: 0
   m_Sprite: {fileID: 7482667652216324306, guid: 75f5f34dc1b5347e0b8351032682f224, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}

@@ -15,11 +15,17 @@ MonoBehaviour:
   id: 3
   displayName: Hook
   turretSprite: {fileID: 21300000, guid: 3526c6b67179cd9499d5486a7eefe2f0, type: 3}
+  turretEmptySprite: {fileID: 21300000, guid: 1930fa4d5d73674409cb0ab9458d2ec1, type: 3}
+  clawSprite: {fileID: 21300000, guid: 2c737324c061ae94bb510a3e675d1092, type: 3}
+  chainSprite: {fileID: 21300000, guid: 9cff922a6fa779248aef0b32aa61ebc2, type: 3}
+  chainSpacing: 0.68
+  chainClawGap: 0.3
+  ropeStart: 0.8
   kind: 1
   projectilePrefab: {fileID: 0}
   clawPrefab: {fileID: 7754333627790714852, guid: a4ac503cbbb2ead44bfeb120e1db2a7c, type: 3}
   fireCooldown: 0.6
-  muzzleDistance: 1
+  muzzleDistance: 1.08
   projectileSpeed: 14
   projectileLifetime: 2
   stun: 25

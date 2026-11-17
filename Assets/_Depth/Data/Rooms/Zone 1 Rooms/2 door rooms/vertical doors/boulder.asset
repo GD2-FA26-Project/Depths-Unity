@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 817d9a42d9bf5904fa2d0b184b636b91, type: 3}
+  m_Name: boulder
+  m_EditorClassIdentifier: Assembly-CSharp::Depths.World.RoomData
+  prefab: {fileID: 6984731320379699381, guid: ad0383bfce5574c03840d3080f9c95c6, type: 3}
+  type: 1
+  weight: 1
+  maxUsesPerDive: 2
+  enemyCombinations:
+  - name: worm left, crab right
+    weight: 1
+    enemies:
+    - {fileID: 5859856283732659571, guid: 3ba3f7a21bc53e047addc5b54664ead4, type: 3}
+    - {fileID: 4770705196932563386, guid: a65a1a15c2e642c40a0a35f519fdb1e2, type: 3}
+    - {fileID: 7847340239868251135, guid: c94b5c6a803a9dc479008cb7de557ace, type: 3}

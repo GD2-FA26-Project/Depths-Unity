@@ -15,7 +15,8 @@ namespace Depths.Enemies
     ///   - Extraction: while stunned, the claw can latch onto its core; the tug of war decides whether it
     ///                 gives salvage and flees, or breaks free.
     ///   - Visuals:    the sprites turn more yellow as the meter fills, and blue while stunned. On the rope the
-    ///                 art shakes under strain, swells and turns red when a move is coming, sags when tired,
+    ///                 art shakes under strain, swells and takes the move's warning color when a move is coming
+    ///                 (red = surge), sags when tired,
     ///                 and rattles and flashes at the big moments.
     /// All numbers come from its EnemyData asset, the looks on the rope from its TugProfile.
     ///
@@ -68,12 +69,12 @@ namespace Depths.Enemies
 
         private static readonly Color StunnedColor = new Color(0.45f, 0.75f, 1f);
         private static readonly Color AlmostStunnedColor = new Color(1f, 0.9f, 0.3f);
-        private static readonly Color TugWarningColor = new Color(1f, 0.15f, 0.1f);
         private static readonly Color TugTiredTint = new Color(0.6f, 0.6f, 0.7f);
 
         /// <summary>The body that moves and chases (for a worm: the head).</summary>
         protected Rigidbody2D body;
 
+        private Collider2D[] colliders;          // every part's collider, core included
         private SpriteRenderer[] spriteRenderers;
         private Color[] normalColors;
         private Transform[] visuals;             // the art objects: only these shake, so the core and rope stay put
@@ -86,7 +87,8 @@ namespace Depths.Enemies
         private float nextAttackTime;
         private float fleeTimer;
         private Vector2 fleeDirection;
-        private float tugWarning;     // 0 = no move coming, 1 = fully red
+        private float tugWarning;     // 0 = no move coming, 1 = fully in the warning color
+        private Color tugWarningColor;
         private float tugStrain;      // 0 = slack rope, 1 = full load
         private bool tugResting;      // the creature is tired right now
         private float tugTiredness;   // eases toward tugResting: 0 = fighting, 1 = tired
@@ -97,12 +99,17 @@ namespace Depths.Enemies
         private bool tugLooksShown;   // the art has been moved and must be put back after the duel
         private float shakeSeed;      // so two creatures don't shake in step
 
+        // Every switched-on enemy in the scene (for AnyStunned). Each one adds itself in OnEnable and removes
+        // itself in OnDisable.
+        private static readonly List<Enemy> enabledEnemies = new List<Enemy>();
+
         // ---------------------------------------------------------------- Unity events
 
         protected virtual void Awake()
         {
             // The first Rigidbody2D found: on this object (crab) or the first child (worm head).
             body = GetComponentInChildren<Rigidbody2D>();
+            colliders = GetComponentsInChildren<Collider2D>();
 
             // All sprites, so multi-part enemies change color as a whole.
             spriteRenderers = GetComponentsInChildren<SpriteRenderer>();
@@ -114,6 +121,17 @@ namespace Depths.Enemies
 
             FindVisuals();
             shakeSeed = Random.value * 100f;
+        }
+
+        protected virtual void OnEnable()
+        {
+            enabledEnemies.Add(this);
+        }
+
+        // Also runs when Play mode exits, so the list never keeps enemies from an old Play session.
+        protected virtual void OnDisable()
+        {
+            enabledEnemies.Remove(this);
         }
 
         // Thinking and moving go in FixedUpdate, in step with physics.
@@ -141,7 +159,7 @@ namespace Depths.Enemies
         }
 
         // Everything the player sees goes in Update.
-        private void Update()
+        protected virtual void Update()
         {
             UpdateColor();
             UpdateTugLooks();
@@ -163,9 +181,13 @@ namespace Depths.Enemies
                 return; // Already helpless, on the rope, or already extracted: no more stun.
             }
 
+            Debug.Log(
+    $"Hit! stunMeter={stunMeter} threshold={data.stunThreshold}"
+);
             stunMeter += hit.Stun;
             if (stunMeter >= data.stunThreshold)
             {
+                Debug.Log("THRESHOLD REACHED");
                 BecomeStunned();
             }
             else if (state == State.Idle)
@@ -202,12 +224,54 @@ namespace Depths.Enemies
         }
 
         /// <summary>
+        /// Whether any enemy in the scene is stunned right now. GameFlow checks it every frame while diving,
+        /// to open the extraction tips the first time the player stuns one.
+        ///
+        /// Example:  if (Enemy.AnyStunned()) { /* explain the claw */ }
+        /// </summary>
+        /// <returns>true if at least one switched-on enemy is stunned; false otherwise.</returns>
+        public static bool AnyStunned()
+        {
+            foreach (Enemy enemy in enabledEnemies)
+            {
+                if (enemy.state == State.Stunned)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
         /// Is this enemy stunned right now? Only stunned enemies can be latched onto by the claw.
         /// </summary>
         /// <returns>True while stunned.</returns>
         public bool IsStunned()
         {
+            Debug.Log(gameObject.name + " State: " + state);
+            Debug.Log(
+$"[{name}] InstanceID={GetEntityId()} State={state}"
+ );
             return state == State.Stunned;
+        }
+
+        /// <summary>
+        /// Is any part of this enemy touching that collider? As of the last physics step.
+        ///
+        /// Example (in TugDuel):  enemy.IsTouching(subCollider)
+        /// </summary>
+        /// <param name="other">The collider to check, e.g. the sub's.</param>
+        /// <returns>True while they touch.</returns>
+        public bool IsTouching(Collider2D other)
+        {
+            for (int i = 0; i < colliders.Length; i++)
+            {
+                if (colliders[i].IsTouching(other))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>
@@ -237,26 +301,31 @@ namespace Depths.Enemies
         /// <summary>
         /// Moves this enemy during a tug of war. Called by the TugDuel from FixedUpdate, every physics step.
         ///
-        /// Example (in TugDuel):  enemy.MoveInTug(awayFromCore * creatureSpeed);
+        /// Example (in TugDuel):  enemy.MoveInTug(awayFromCore * creatureSpeed, aiming, aimPoint);
         /// </summary>
         /// <param name="velocity">The velocity the duel wants, in units per second.</param>
-        public void MoveInTug(Vector2 velocity)
+        /// <param name="aiming">Does the playing phase want the creature to aim at a point (e.g. a charge)?
+        /// False = no wish: the species faces its own way.</param>
+        /// <param name="aimPoint">Where it aims, in world space. Only used while aiming is true.</param>
+        public void MoveInTug(Vector2 velocity, bool aiming, Vector2 aimPoint)
         {
-            TugMovement(velocity);
+            TugMovement(velocity, aiming, aimPoint);
         }
 
         /// <summary>
         /// Sets how the creature looks during a tug of war. Only looks: nothing here changes the fight.
         /// Called by the TugDuel, every physics step.
         ///
-        /// Example (in TugDuel):  enemy.ShowTugLooks(warning, GetRopeLoad(), resting);
+        /// Example (in TugDuel):  enemy.ShowTugLooks(warning, warningColor, GetRopeLoad(), resting);
         /// </summary>
-        /// <param name="warning">0 = no move coming, 1 = a move is about to hit: fully red and swollen.</param>
+        /// <param name="warning">0 = no move coming, 1 = a move is about to hit: fully colored and swollen.</param>
+        /// <param name="warningColor">The color of the move that is coming: red for a surge, another for a charge.</param>
         /// <param name="strain">How hard the rope is pulling: 0 = slack, 1 = full load, shaking the most.</param>
         /// <param name="resting">True while the creature is tired: it stops shaking and sags.</param>
-        public void ShowTugLooks(float warning, float strain, bool resting)
+        public void ShowTugLooks(float warning, Color warningColor, float strain, bool resting)
         {
             tugWarning = warning;
+            tugWarningColor = warningColor;
             tugStrain = strain;
             tugResting = resting;
         }
@@ -356,6 +425,12 @@ namespace Depths.Enemies
 
         private void UpdateStunned()
         {
+
+            Debug.Log("UPDATE STUNNED RUNNING");
+            Debug.Log(
+            $"[{name}] InstanceID={GetEntityId()} State={state}"
+             );
+
             // Helpless and limp: drifts slowly to a stop (not with its own acceleration).
             body.linearVelocity = Vector2.MoveTowards(body.linearVelocity, Vector2.zero,
                 StunnedDrag * Time.fixedDeltaTime);
@@ -363,6 +438,7 @@ namespace Depths.Enemies
             stunTimer -= Time.fixedDeltaTime;
             if (stunTimer <= 0f)
             {
+               // Debug.Log("STUN TIMER EXPIRED");
                 state = State.Chase; // Wakes up angry. Goes back to Idle if the sub is far away.
             }
         }
@@ -403,10 +479,12 @@ namespace Depths.Enemies
 
         /// <summary>
         /// How the enemy moves on the rope. Default: its body takes exactly the velocity the duel wants,
-        /// and walls stop it as usual.
+        /// and walls stop it as usual. It doesn't turn, so it ignores the aim.
         /// </summary>
         /// <param name="velocity">The velocity the duel wants, in units per second.</param>
-        protected virtual void TugMovement(Vector2 velocity)
+        /// <param name="aiming">Does the phase want it to aim at a point?</param>
+        /// <param name="aimPoint">Where it aims, in world space. Only used while aiming is true.</param>
+        protected virtual void TugMovement(Vector2 velocity, bool aiming, Vector2 aimPoint)
         {
             body.linearVelocity = velocity;
         }
@@ -481,6 +559,13 @@ namespace Depths.Enemies
             return state == State.Tugged;
         }
 
+        /// <summary>Has this enemy's core been extracted? It is leaving and will disappear.</summary>
+        /// <returns>True from Extract until it is destroyed.</returns>
+        protected bool IsFleeing()
+        {
+            return state == State.Fleeing;
+        }
+
         /// <summary>The core the claw holds, for species whose art moves around it (e.g. Worm).</summary>
         /// <returns>The core, or null when not in a tug of war.</returns>
         protected Transform GetTugCore()
@@ -506,9 +591,16 @@ namespace Depths.Enemies
 
         private void BecomeStunned()
         {
+            Debug.Log($"BECOME STUNNED CALLED ON {name}");
+            Debug.Log(
+$"[{name}] InstanceID={GetEntityId()} State={state}"
+ );
+
             state = State.Stunned;
             stunTimer = data.stunDuration;
             stunMeter = 0f;
+
+            Debug.Log($"NEW STATE = {state}");
         }
 
         // The meter slowly drains when the enemy isn't being hit, so stray shots don't add up forever.
@@ -524,7 +616,7 @@ namespace Depths.Enemies
         // ---------------------------------------------------------------- Visuals
 
         // Placeholder feedback until we have real effects: yellow-ish as the meter fills, blue when stunned,
-        // red when a move is coming on the rope, normal colors while fleeing.
+        // the move's warning color when a move is coming on the rope, normal colors while fleeing.
         private void UpdateColor()
         {
             float fill = stunMeter / data.stunThreshold;  // 0 = empty, 1 = full
@@ -539,7 +631,7 @@ namespace Depths.Enemies
                 else if (state == State.Tugged)
                 {
                     Color tugColor = Color.Lerp(normalColors[i], normalColors[i] * TugTiredTint, tugTiredness);
-                    tugColor = Color.Lerp(tugColor, TugWarningColor, tugWarning);
+                    tugColor = Color.Lerp(tugColor, tugWarningColor, tugWarning);
                     spriteRenderers[i].color = Color.Lerp(tugColor, flashColor, flashAmount);
                 }
                 else if (state == State.Fleeing)

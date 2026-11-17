@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ae5d3e3b0e53f6c44a906ae274b88a3f, type: 3}
+  m_Name: Coral
+  m_EditorClassIdentifier: Assembly-CSharp::Depths.Enemies.EnemyData
+  displayName: Coral
+  moveSpeed: 0
+  acceleration: 0
+  detectionRange: 8
+  loseInterestRange: 12
+  contactDamage: 15
+  contactPush: 6
+  attackCooldown: 1
+  stunThreshold: 25
+  stunDuration: 60
+  stunDecayPerSecond: 15
+  salvageAmount: 3
+  fleeDuration: 5
+  tugProfile: {fileID: 11400000, guid: e418fd2771cc2f342a3432dd69cd0741, type: 2} 
+  coralFireRate: 3
+  coralAimErrorDegrees: 15
+  coralProjectileDamage: 10
+ 

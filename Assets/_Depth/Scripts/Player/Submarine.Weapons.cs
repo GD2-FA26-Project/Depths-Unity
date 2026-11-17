@@ -1,21 +1,25 @@
 using Depths.Combat;
+using Depths.World;
+using Unity.Cinemachine;
 using UnityEngine;
 
 namespace Depths.Player
 {
     // PART OF THE SUBMARINE CLASS (start reading in Submarine.cs: the overview and every field are there).
     //
-    // Aiming:  the turret rotates to point at the mouse cursor.
+    // Aiming:  the turret rotates to point at the mouse cursor. While a claw is out its rope is tied to the end of
+    //          the weapon, so the claw limits the turret (Claw.LimitAim): straight at the claw while the rope is
+    //          tight, only as far as the slack allows otherwise. Q / E do nothing until the claw is back.
     // Weapons: two slots, stun and extraction, each holding WeaponsPerSlot weapons.
     //          Which slot a weapon belongs in is its WeaponKind.
-    //            - keys 1/2 pick the active slot (1 = stun, 2 = extraction)
-    //            - Q/E pick the active slot's first/second weapon (each slot remembers its own pick)
+    //            - Q = stun slot, E = extraction slot. The first press switches to that slot, with the weapon
+    //              last used there; pressing the same key again switches to the slot's other weapon.
     //            - left click fires the active slot's selected weapon:
     //                stun slot:       a click fires a projectile.
-    //                extraction slot: hold left click for aimHoldTime to start aiming. The camera zooms in and
-    //                                 an arc (a curved bracket) appears around the aim; the claw can only be
-    //                                 aimed inside it. Let go to fire. A shorter click does nothing.
-    //                                 Only one claw out at a time.
+    //                extraction slot: after holding left click for aimShowTime (a moment), the camera zooms in
+    //                                 and an arc (a curved bracket) appears around the aim; the claw can only be
+    //                                 aimed inside it. Let go to fire, but only after holding for fireHoldTime:
+    //                                 letting go sooner just cancels. Only one claw out at a time.
     //          The turret shows the weapon left click would fire.
     // Claw shot: from the start of aiming until the claw latches (or comes back empty), the shot is
     //          "committed": Movement.cs then slows the sub and blocks the dodge (IsClawShotCommitted).
@@ -24,6 +28,9 @@ namespace Depths.Player
     {
         // How many straight pieces the aiming arc is drawn with. More = smoother.
         private const int AimArcSegments = 16;
+
+        // While a claw is out, how fast the rope swings the turret round, in degrees per second.
+        private const float RopeTurretTurnSpeed = 540f;
 
         // ---------------------------------------------------------------- Public API
 
@@ -40,6 +47,29 @@ namespace Depths.Player
         public Vector2 GetAimDirection()
         {
             return aimDirection;
+        }
+
+        /// <summary>
+        /// Keeps the aim camera (the zoomed view while aiming) inside these bounds, so aiming near a wall doesn't
+        /// show past it. The CameraDirector calls this whenever the sub enters another room.
+        ///
+        /// Example:  sub.SetCameraBounds(room.GetCameraBounds());
+        /// </summary>
+        /// <param name="bounds">The room's camera bounds (Room.GetCameraBounds()), or null to not limit it (the sea).</param>
+        public void SetCameraBounds(Collider2D bounds)
+        {
+            if (aimCamera == null)
+            {
+                return;
+            }
+            CinemachineConfiner2D confiner = aimCamera.GetComponent<CinemachineConfiner2D>();
+            if (confiner == null)
+            {
+                confiner = aimCamera.gameObject.AddComponent<CinemachineConfiner2D>();
+            }
+            confiner.BoundingShape2D = bounds;
+            confiner.OversizeWindow = CameraDirector.MakeOversizeWindow(aimCamera.Lens.OrthographicSize);
+            confiner.InvalidateBoundingShapeCache();   // without this it keeps using the old room
         }
 
         /// <summary>
@@ -121,18 +151,29 @@ namespace Depths.Player
             // 1. Where is the mouse in the game world?
             Vector2 mouseWorld = mainCamera.ScreenToWorldPoint(input.GetAimScreenPosition());
 
-            // 2. Which direction is that from the turret?
+            Vector2 previousAim = aimDirection;
+
+            // 2. Which direction is that from the turret? (Mouse exactly on the turret: keep the previous direction.)
             Vector2 toMouse = mouseWorld - (Vector2)turret.position;
-            if (toMouse.sqrMagnitude < 0.0001f)
+            if (toMouse.sqrMagnitude >= 0.0001f)
             {
-                return; // Mouse is exactly on the turret: keep the previous direction.
+                aimDirection = toMouse.normalized;
             }
-            aimDirection = toMouse.normalized;
 
             // While the claw is being aimed, it can only point inside the arc.
             if (isAiming)
             {
                 aimDirection = ClampToAimArc(aimDirection);
+            }
+
+            // While a claw is out, its rope is tied to the end of the weapon: the rope decides how far the turret
+            // can turn (straight at the claw while it is tight). The turret swings there at a limited speed, like
+            // something heavy pulled round by a rope, instead of jumping.
+            if (activeClaw != null)
+            {
+                Vector2 allowed = activeClaw.LimitAim(aimDirection, turret.position);
+                float maxTurn = RopeTurretTurnSpeed * Mathf.Deg2Rad * Time.deltaTime;
+                aimDirection = Vector3.RotateTowards(previousAim, allowed, maxTurn, 0f).normalized;
             }
 
             // 3. Rotate the turret. Subtract weaponArtAngle so art drawn pointing down
@@ -153,17 +194,11 @@ namespace Depths.Player
             int pressedSlot = input.GetSlotPressedThisFrame();
             if (pressedSlot == 0)
             {
-                SelectSlot(WeaponKind.Stun);
+                PressSlotKey(WeaponKind.Stun);
             }
             else if (pressedSlot == 1)
             {
-                SelectSlot(WeaponKind.Extraction);
-            }
-
-            int pressedWeapon = input.GetWeaponPressedThisFrame();
-            if (pressedWeapon != -1)
-            {
-                SelectWeapon(pressedWeapon);
+                PressSlotKey(WeaponKind.Extraction);
             }
 
             if (activeSlot == WeaponKind.Stun)
@@ -176,6 +211,11 @@ namespace Depths.Player
             else
             {
                 UpdateClawShot();
+            }
+
+            if (activeClaw == null && hookAudioSource.isPlaying) //stops the hook reel sound
+            {
+                hookAudioSource.Stop();
             }
         }
 
@@ -217,32 +257,49 @@ namespace Depths.Player
             return GetWeapon(activeSlot, GetSelectedIndex(activeSlot));
         }
 
-        // Keys 1/2: makes a slot the active one. It keeps the weapon that was last picked in it.
-        private void SelectSlot(WeaponKind slot)
+        // Q / E: in another slot, switches to this slot (with the weapon last used in it).
+        // Already in this slot: switches to the slot's other weapon.
+        // Not while a claw is out: its rope is tied to the extraction weapon, so that weapon stays on the turret.
+        private void PressSlotKey(WeaponKind slot)
         {
-            if (slot != activeSlot)
-            {
-                StopAiming(); // Leaving the extraction slot drops a held aim.
-            }
-            activeSlot = slot;
-            ShowSelection();
-        }
-
-        // Q/E: picks a weapon of the active slot. Ignored if that place is empty, and in the extraction slot
-        // while aiming or while its claw is out (the claw belongs to the selected extraction weapon).
-        private void SelectWeapon(int index)
-        {
-            if (GetWeapon(activeSlot, index) == null)
+            if (activeClaw != null)
             {
                 return;
             }
+
+            if (slot != activeSlot)
+            {
+                StopAiming(); // Leaving the extraction slot drops a held aim.
+                activeSlot = slot;
+                ShowSelection();
+                return;
+            }
+
+            SwitchToNextWeapon();
+        }
+
+        // Switches to the next weapon of the active slot that isn't empty (with 2 per slot: the other one).
+        // Stays on the current weapon if the others are empty. Not in the extraction slot while aiming or while
+        // its claw is out: the claw belongs to the selected extraction weapon.
+        private void SwitchToNextWeapon()
+        {
             if (activeSlot == WeaponKind.Extraction && (isAiming || activeClaw != null))
             {
                 return;
             }
 
-            SetSelectedIndex(activeSlot, index);
-            ShowSelection();
+            WeaponData[] weapons = GetSlot(activeSlot);
+            int current = GetSelectedIndex(activeSlot);
+            for (int step = 1; step < weapons.Length; step++)
+            {
+                int next = (current + step) % weapons.Length;
+                if (weapons[next] != null)
+                {
+                    SetSelectedIndex(activeSlot, next);
+                    ShowSelection();
+                    return;
+                }
+            }
         }
 
         // The first weapon of each slot, with the stun slot active. When the sub is created and when a dive starts.
@@ -262,15 +319,7 @@ namespace Depths.Player
             run.SelectedStunWeapon = selectedStunWeapon;
             run.SelectedExtractionWeapon = selectedExtractionWeapon;
 
-            WeaponData weapon = GetActiveWeapon();
-            if (weapon != null)
-            {
-                weaponRenderer.sprite = weapon.turretSprite;
-            }
-            else
-            {
-                weaponRenderer.sprite = null; // Empty: nothing on the turret.
-            }
+            UpdateTurretArt();                 // Submarine.Visuals.cs
         }
 
         // Fires the selected stun weapon's projectile from the end of the barrel, if it is ready.
@@ -288,14 +337,19 @@ namespace Depths.Player
                 return;
             }
             nextStunFireTime = Time.time + weapon.fireCooldown;
-
+            
+            PlaySound(StunSound, 0.05f); //Stun weapon sound effect
+            
             Projectile projectile = Instantiate(weapon.projectilePrefab, GetMuzzlePosition(weapon), GetMuzzleRotation());
             projectile.Launch(aimDirection, weapon);
         }
 
         // ---------------------------------------------------------------- Claw shot (extraction slot)
 
-        // Hold left click to aim, let go to fire. Runs every frame while the extraction slot is active.
+        // Hold left click to aim, let go to fire. Two times, so the aim feels instant but a stray click never fires:
+        //   - aimShowTime:  after this short hold the zoom and the arc appear (aiming starts).
+        //   - fireHoldTime: letting go fires only if left click was held at least this long; sooner just cancels.
+        // Runs every frame while the extraction slot is active.
         private void UpdateClawShot()
         {
             if (input.PrimaryFirePressedThisFrame())
@@ -309,17 +363,17 @@ namespace Depths.Player
 
             if (input.PrimaryFireReleasedThisFrame() || !input.PrimaryFireHeld())
             {
-                if (isAiming)
+                if (isAiming && Time.time - aimHoldStartTime >= fireHoldTime)
                 {
                     FireClaw();
                 }
-                StopAiming(); // A click shorter than aimHoldTime ends here without firing.
+                StopAiming(); // A click shorter than fireHoldTime ends here without firing.
                 return;
             }
 
-            // Held long enough: start aiming. If the claw isn't ready yet (still out, or cooling down),
+            // Held for a moment: start aiming. If the claw isn't ready yet (still out, or cooling down),
             // aiming starts as soon as it is, as long as the button stays held.
-            if (!isAiming && Time.time - aimHoldStartTime >= aimHoldTime && IsClawReady())
+            if (!isAiming && Time.time - aimHoldStartTime >= aimShowTime && IsClawReady())
             {
                 StartAiming();
             }
@@ -411,7 +465,12 @@ namespace Depths.Player
             WeaponData weapon = GetActiveWeapon();
             nextExtractionFireTime = Time.time + weapon.fireCooldown;
 
+            
             activeClaw = Instantiate(weapon.clawPrefab, GetMuzzlePosition(weapon), GetMuzzleRotation());
+
+            hookAudioSource.clip = hookSound;
+            hookAudioSource.Play(); //plays the shoock reel sound
+
             activeClaw.Launch(this, aimDirection, weapon);
         }
 

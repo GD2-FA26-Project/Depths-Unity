@@ -56,7 +56,7 @@ namespace Depths.Progression
         /// </summary>
         public WeaponData[] ExtractionWeapons { get; private set; }
 
-        /// <summary>Which slot is active (keys 1/2): the one whose selected weapon left click fires.</summary>
+        /// <summary>Which slot is active (Q / E): the one whose selected weapon left click fires.</summary>
         public WeaponKind ActiveSlot { get; set; }
 
         /// <summary>Which stun weapon is selected: an index into StunWeapons (Q = 0, E = 1).</summary>
@@ -67,6 +67,12 @@ namespace Depths.Progression
 
         /// <summary>Progress of the current extraction, 0 to 1. -1 when the claw is not latched.</summary>
         public float ExtractProgress { get; set; }
+
+        /// <summary>
+        /// Seconds left in the current extraction before the creature breaks free.
+        /// -1 when the claw is not latched, or when the creature has no time limit.
+        /// </summary>
+        public float ExtractTimeLeft { get; set; }
 
         /// <summary>How ready the dodge is, 0 to 1. 0 = just used, 1 = ready.</summary>
         public float DodgeCharge { get; set; }
@@ -98,6 +104,7 @@ namespace Depths.Progression
             SelectedStunWeapon = 0;
             SelectedExtractionWeapon = 0;
             ExtractProgress = -1f;
+            ExtractTimeLeft = -1f;
             DodgeCharge = 1f;
         }
     }
