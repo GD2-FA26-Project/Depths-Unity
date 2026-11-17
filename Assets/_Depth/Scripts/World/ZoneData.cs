@@ -4,8 +4,9 @@ using UnityEngine;
 namespace Depths.World
 {
     /// <summary>
-    /// The definition of one zone (one depth band of the trench): which rooms it's built from and how long a
-    /// dive through it is. Each zone is one asset (e.g. ShallowReef.asset) in _Depth/Data/Zones.
+    /// The definition of one zone (one depth band of the trench): which rooms it's built from, how long a dive
+    /// through it is (rooms) and how deep it goes (metres). Each zone is one asset (e.g. ShallowReef.asset) in
+    /// _Depth/Data/Zones.
     ///
     /// The DiveDirector reads it to build the level. Planned: the zone's enemies, difficulty curve, pacing rules
     /// and art kit (wall textures, colour ramp, lights) live here too.
@@ -30,13 +31,29 @@ namespace Depths.World
         public List<RoomData> rooms = new List<RoomData>();
 
         [Header("Main path")]
-        [Tooltip("The fewest rooms between the entrance and the end room.")]
+        [Tooltip("The fewest rooms between the entrance and the end room. With the depth range, this also decides how " +
+                 "much of the path goes sideways: more rooms for the same depth = more sideways moves.")]
         [Min(1)]
         public int minPathRooms = 5;
 
         [Tooltip("The most rooms between the entrance and the end room.")]
         [Min(1)]
         public int maxPathRooms = 8;
+
+        [Tooltip("The most rooms side by side on the main path (a row going left or right). 1 = the path only goes down.")]
+        [Min(1)]
+        public int maxRoomsInARow = 3;
+
+        [Header("Depth")]
+        [Tooltip("How deep the end room must be, at least: metres from the entrance's top door (where the sub dives in) " +
+                 "down to the end room's top door. 0 = any depth.")]
+        [Min(0f)]
+        public float minEndDepth = 0f;
+
+        [Tooltip("How deep the end room may be, at most (metres, measured like Min End Depth). Keep the range at least " +
+                 "one room tall (about 36 m), or most layouts miss it. 1000 = any depth.")]
+        [Min(0f)]
+        public float maxEndDepth = 1000f;
 
         [Header("Doors")]
         [Tooltip("Seals a door that wasn't connected to another room. Drawn for a door on a BOTTOM edge: its pivot at the " +

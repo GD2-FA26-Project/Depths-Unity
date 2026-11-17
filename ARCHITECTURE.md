@@ -115,7 +115,8 @@ Scripts/
 │   ├── RoomData.cs           [data] one room's tuning: prefab, type, weight, max uses, enemy combinations
 │   │                         (EnemyCombination lives here too) (planned: tier, depth window)
 │   ├── Pickup.cs             (planned) things the sub collects: oxygen, repair (salvage comes back on the claw)
-│   └── ZoneData.cs           [data] one zone: entrance, end room, room pool, path length, door cap
+│   └── ZoneData.cs           [data] one zone: entrance, end room, room pool, path length, depth range, rooms in a
+│                             row, door cap
 │                             (planned: enemies, art kit, difficulty curve, pacing rules)
 │
 ├── Editor/                   EDITOR TOOLS: only in the Unity editor, never in the game
@@ -461,6 +462,9 @@ the arrays, `SetWeapon` must also write them into the RunState.
 | how the popups look (both at once) | `Popup.uss` |
 | which enemies a room can get, and how often | that room's `RoomData` → **Enemy Combinations** |
 | how a room's enemy combination is picked | `DiveDirector.PickEnemies()` |
+| how deep a zone goes, how long its path is, its longest row of rooms | the `ZoneData` asset → **Depth**, **Main path** |
+| how a dive's route is planned (how many moves go down or sideways) | `DiveDirector.PlanRoute()`, `GetDownMoveRange()` |
+| which room may fill a move of the route | `DiveDirector.AttachRoom()`, `Fits()` |
 
 ## 6. Size and organization of large classes
 
@@ -1078,18 +1082,39 @@ The artist never draws rooms; they draw a **zone kit**, and designers build room
 3. Every door is connected or capped.
 4. There is always a path from the entrance to the end (a tree guarantees it).
 5. The main path heads downward: it never leaves a room through its top door, and no room reaches above the
-   entrance's top, so it can't run into the base. (A room may be *entered* through its top door.)
+   entrance's top, so it can't run into the base. (A room may be *entered* through its top door.) It leaves the
+   entrance and enters the end room going down.
 6. Every dive has a **seed**, so a broken layout can be reproduced ("seed 4821").
-7. When a room doesn't fit, try another room or another door. A path room must keep a way on (a free door that
-   isn't on top), so the path can't run into a dead end. If the plan still gets stuck, start over with the next
-   seed (up to 20 seeds).
+7. **The end room lands inside the zone's depth range**, and the main path never has more than the zone's
+   **Max Rooms In A Row** side by side.
+8. When a room doesn't fit, try another room or another door. If the plan still gets stuck, or misses the depth
+   range, start over with the next seed (up to 200 seeds: planning spawns nothing, so it's cheap).
 
 **Order:** build the **main path** (entrance → end or boss), add short **side branches** (ending in a treasure or
 rest room), then cap every leftover door.
 
 **How the `DiveDirector` builds a level (built: main path, caps; planned: side branches):**
 - It builds in `Start`, so the level is ready below the base before the sub dives. Each dive reloads the scene,
-  so each dive gets a new level. The Console logs the seed; typing it into **Seed** replays that layout.
+  so each dive gets a new level. The Console logs the seed, the depth and the route (e.g. `seed 4821: 10 rooms,
+  end room 196 m deep, route ↓ → → ↓ ↓ ← ↓ ...`); typing the seed into **Seed** replays that layout.
+- **Route first, rooms after (decision).** The main path's moves are decided before any room is picked:
+  1. **Route:** one move per path room plus one into the end room, each ↓, ← or →. The first and last are ↓. The
+     zone's depth range decides how many moves go down (each about one average room height); the room count
+     decides how many go sideways. Sideways moves are dropped at random between two down moves, at most
+     Max Rooms In A Row − 1 together, all the same way.
+  2. **Follow it:** for each move, a room is picked by Weight among those with the door to come in **and** a door
+     for the next move, lined up, and kept if it fits.
+  3. **Check the depth:** room heights vary (corridors 18 m, shafts 54 m), so the end room can still miss the
+     range; then the next seed is tried. In Zone 1 about a third of seeds hit on the first try.
+  - **Why:** the old way (pick a free door at random each step, no plan) made depth pure chance: Zone 1 dives
+    ended anywhere from about 20 m to 380 m deep, whatever the room count, and about 1 dive in 5 had 5 or more
+    rooms in a row (a room with only side doors forces the path on sideways). Depth is what the game is about
+    (zones are depth bands; upgrades unlock by depth), so it must be a setting, not luck.
+  - **Room count and depth together decide which rooms get used.** A room fills a *spot* on the route, and the
+    spot decides which doors it needs: down → down, down → side, side → down or side → side. A steep zone
+    (much depth, few rooms) has almost no side → side spots, so rooms with only side doors become rare; a flat
+    one starves rooms with only top and bottom doors. Rooms with all four doors fit every spot and are picked the
+    most. When tuning a zone, check the spread of rooms it gets, and build rooms for the spots it needs.
 - **Plan first, spawn after.** The plan works only with the prefabs' shapes (`GetSize`, `GetDoorOffset`), so a
   failed attempt costs nothing. Only a finished plan is spawned (rooms as children of the `DiveDirector`).
 - Between planning and spawning, it picks each room's enemy combination (see "A room's enemies" above); after
@@ -1104,7 +1129,11 @@ rest room), then cap every leftover door.
   door and swim around the level. The sea floor around the entrance must be solid (level art in the Game scene).
 
 **The learning curve (tuned in `ZoneData`, in the Inspector):**
-- **Path length:** minimum and maximum rooms on the main path.
+- **Path length:** minimum and maximum rooms on the main path. This limits how long a player spends in the zone.
+- **Depth range:** how deep the end room must be, in metres below the entrance's top door. With the path length,
+  it sets how steep the zone is (see "Route first" above). The `DiveDirector` warns in the Console when some
+  path lengths can't reach the range.
+- **Max Rooms In A Row:** the longest row of rooms side by side.
 - **Difficulty curve:** an `AnimationCurve` from progress (0 → 1) to how hard the rooms should be. The main knob:
   designers drag the curve. It steers which `RoomData` versions are picked (see "Room fit"); the enemies in each
   room come from its hand-made combinations.

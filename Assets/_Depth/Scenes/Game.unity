@@ -1219,7 +1219,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 20, y: -250, z: 0}
-  m_LocalScale: {x: 500, y: 500, z: 1}
+  m_LocalScale: {x: 1000, y: 500, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1577800325}
@@ -1515,7 +1515,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Depths.World.DiveDirector
   zone: {fileID: 11400000, guid: ebdaf6872efc74131bb45f3993bbe64d, type: 2}
-  seed: 32
+  seed: 0
 --- !u!114 &1953522091
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1829,7 +1829,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8148613937988248241, guid: a65a1a15c2e642c40a0a35f519fdb1e2, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1944,10 +1944,6 @@ PrefabInstance:
     - target: {fileID: 6241797701806033429, guid: 58927fdf05ab5204398447823cff1def, type: 3}
       propertyPath: m_Name
       value: GameFlow
-      objectReference: {fileID: 0}
-    - target: {fileID: 8087803942590890609, guid: 58927fdf05ab5204398447823cff1def, type: 3}
-      propertyPath: skipBase
-      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

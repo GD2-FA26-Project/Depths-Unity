@@ -354,8 +354,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Enemies.Coral
   data: {fileID: 11400000, guid: 5a571136ac05e4e4788d9d713eb9a3b1, type: 2}
   bulletPrefab: {fileID: 6867969746283390020, guid: c3fe57defa67f5d41a1c92acd274be1a, type: 3}
-  fireRate: 3
-  aimErrorDegrees: 18
   holdTime: 1
   audioSource: {fileID: 1143754861063647038}
   shootSound: {fileID: 8300000, guid: 2f7cdd111c72b544ca18aa181b40ccdb, type: 3}
@@ -382,7 +380,7 @@ AudioSource:
   Priority: 128
   DopplerLevel: 1
   MinDistance: 1
-  MaxDistance: 500
+  MaxDistance: 12.767347
   Pan2D: 0
   rolloffMode: 0
   BypassEffects: 0

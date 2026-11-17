@@ -29,8 +29,9 @@ namespace Depths.World
     ///   - the layout: which rooms, where, and which doors connect. Every layout comes from a SEED, so the same
     ///     seed always builds the same level (the Console says which seed each dive used).
     ///   - the rules every layout follows: doors pair Left ↔ Right and Bottom ↔ Top; rooms never overlap; no room
-    ///     reaches above the entrance; the main path never leaves a room through its top door; every door that
-    ///     isn't connected gets the zone's door cap.
+    ///     reaches above the entrance; the main path never leaves a room through its top door; it leaves the entrance
+    ///     and enters the end room going down; the end room's depth is inside the zone's depth range; at most the
+    ///     zone's Max Rooms In A Row side by side; every door that isn't connected gets the zone's door cap.
     ///   - each room's enemies: one of the Enemy Combinations in its RoomData, picked by Weight. They come from
     ///     the same seed, so replaying a seed gives the same enemies too.
     ///   - answering questions about the built level: which rooms it has (GetRooms), which doors connect them
@@ -40,19 +41,26 @@ namespace Depths.World
     ///
     /// How a level is built (in Start, so it's ready before the sub dives):
     ///   1. PLAN (nothing spawned yet; the shapes are read from the room prefabs):
-    ///      the entrance goes where this object is (its top door here), then the main path: from the newest room,
-    ///      take a free door, pick a room with a matching door (by Weight), line the two doors up, keep it if it
-    ///      fits; and finally the end room. If the plan gets stuck, try again with the next seed.
+    ///      a. the entrance goes where this object is (its top door here).
+    ///      b. ROUTE: decide the main path's moves before picking any room, e.g. ↓ → → ↓ ↓ ← ↓ ↓ (one move per path
+    ///         room, plus one into the end room). The depth range decides how many moves go down; the room count
+    ///         decides how many go sideways.
+    ///      c. FOLLOW the route: for each move, leave the newest room through a door on that side, pick a room
+    ///         (by Weight) that has the door to come in AND a door for the next move, line the two doors up, keep
+    ///         it if it fits. The last move goes into the end room.
+    ///      d. CHECK DEPTH: room heights vary, so the end room can still miss the depth range. Then, or if the
+    ///         plan got stuck, try again with the next seed.
     ///   2. PICK ENEMIES for every planned room (only once a plan worked, so the layout of a seed never changes).
     ///   3. SPAWN the planned rooms (as children of this object), cap their unconnected doors, and hand each room
     ///      its enemies (Room.SpawnEnemies). A room's name in the Hierarchy says which combination it got.
     ///
     /// To change...
-    ///   - which rooms, how long the path is, the door cap:   the ZoneData asset
-    ///   - which enemies a room can get, and how often:       the room's RoomData (Enemy Combinations)
-    ///   - the rules of a layout:                             PlanLayout(), AttachRoom(), Fits()
-    ///   - how enemies are picked:                            PickEnemies()
-    ///   - replay a dive's layout:                            copy its seed from the Console into Seed
+    ///   - which rooms, path length, depth range, rows:  the ZoneData asset
+    ///   - which enemies a room can get, and how often:  the room's RoomData (Enemy Combinations)
+    ///   - how the route is planned:                     PlanRoute(), GetDownMoveRange()
+    ///   - which room may go where:                      AttachRoom(), Fits()
+    ///   - how enemies are picked:                       PickEnemies()
+    ///   - replay a dive's layout:                       copy its seed from the Console into Seed
     ///
     /// Setup: ONE per scene with a dive. Place it where the entrance room's top door should be: just below the sea
     /// where the sub dives in (it draws that door as a yellow line in the Scene view). No rotation, scale 1 (the rooms
@@ -68,8 +76,9 @@ namespace Depths.World
                  "copy a seed from the Console to replay that dive.")]
         [SerializeField] private int seed;
 
-        // How many seeds in a row to try before giving up (a plan can get stuck when no room fits anywhere).
-        private const int MaxAttempts = 20;
+        // How many seeds in a row to try before giving up. A plan can get stuck when no room fits, or miss the
+        // depth range; planning is cheap (nothing is spawned), so trying many seeds costs almost nothing.
+        private const int MaxAttempts = 200;
 
         /// <summary>
         /// The scene's DiveDirector, or null if the scene has none (e.g. a test room without a dive).
@@ -100,6 +109,13 @@ namespace Depths.World
 
         // The connected doors of the layout being planned.
         private readonly List<PlannedLink> plannedLinks = new List<PlannedLink>();
+
+        // The route of the layout being planned (PlanRoute): for each room of the main path, the entrance first,
+        // which side the path leaves it through (Bottom, Left or Right, never Top). The last move goes into the end room.
+        private readonly List<DoorSide> route = new List<DoorSide>();
+
+        // How deep the planned end room is: metres from the entrance's top door down to the end room's top door.
+        private float endDepth;
 
         // The spawned rooms (same order as 'layout') and their connected doors. Filled by SpawnLayout().
         private readonly List<Room> rooms = new List<Room>();
@@ -148,12 +164,13 @@ namespace Depths.World
                 {
                     PickEnemies();
                     SpawnLayout();
-                    Debug.Log($"Dive built from seed {trySeed}: {layout.Count} rooms.", this);
+                    Debug.Log($"Dive built from seed {trySeed}: {layout.Count} rooms, end room {endDepth:0} m deep, " +
+                              $"route {GetRouteText()}.", this);
                     return;
                 }
             }
             Debug.LogError($"DiveDirector: no layout found with seeds {firstSeed} to {firstSeed + MaxAttempts - 1}. " +
-                           "The zone may need more rooms, or rooms with more doors.", this);
+                           "The zone may need more rooms, rooms with more doors, or a wider depth range.", this);
         }
 
         // Draws where the entrance's top door goes (yellow line), in the Scene view only.
@@ -213,7 +230,8 @@ namespace Depths.World
 
         // ---------------------------------------------------------------- Plan
 
-        // Plans a whole layout with this seed (nothing is spawned). Returns false if it got stuck.
+        // Plans a whole layout with this seed (nothing is spawned).
+        // Returns false if it got stuck, or if the end room missed the zone's depth range.
         private bool PlanLayout(int planSeed)
         {
             random = new System.Random(planSeed);
@@ -221,7 +239,7 @@ namespace Depths.World
             plannedLinks.Clear();
             timesUsed.Clear();
 
-            // The entrance: its top door where this object is.
+            // a. The entrance: its top door where this object is.
             Room entrancePrefab = zone.entranceRoom.prefab;
             int seaDoor = FindDoor(entrancePrefab, DoorSide.Top);
             PlannedRoom entrance = NewPlannedRoom(zone.entranceRoom, (Vector2)transform.position - entrancePrefab.GetDoorOffset(seaDoor));
@@ -230,33 +248,128 @@ namespace Depths.World
             AddPlannedLink(0, seaDoor, -1);
             ceilingY = entrance.corner.y + entrancePrefab.GetSize().y;
 
-            // The main path: each room attached to the one before it.
+            // b. The route.
             int pathRooms = random.Next(zone.minPathRooms, zone.maxPathRooms + 1);
-            PlannedRoom newest = entrance;
-            for (int i = 0; i < pathRooms; i++)
+            if (!PlanRoute(pathRooms))
             {
-                newest = AttachRoom(newest, usableRooms, true);
+                return false;
+            }
+
+            // c. Follow it: one room per move, each attached to the one before. The last move goes into the end room.
+            List<RoomData> endOnly = new List<RoomData>();
+            endOnly.Add(zone.endRoom);
+            PlannedRoom newest = entrance;
+            for (int move = 0; move < route.Count; move++)
+            {
+                bool isLastMove = move == route.Count - 1;
+                newest = AttachRoom(newest, move, isLastMove ? endOnly : usableRooms);
                 if (newest == null)
                 {
                     return false;
                 }
             }
 
-            // The end room closes the path.
-            List<RoomData> endOnly = new List<RoomData>();
-            endOnly.Add(zone.endRoom);
-            return AttachRoom(newest, endOnly, false) != null;
+            // d. Check the depth: from the entrance's top door (this object) to the end room's top edge.
+            endDepth = transform.position.y - (newest.corner.y + newest.data.prefab.GetSize().y);
+            return endDepth >= zone.minEndDepth && endDepth <= zone.maxEndDepth;
         }
 
-        // Attaches one of the candidates to a free door of 'from' (never its top door) and adds it to the layout.
-        // mustContinue: the new room needs another free door (not on top) for the path to go on.
-        // Returns the new room, or null if no candidate fits at any free door.
-        private PlannedRoom AttachRoom(PlannedRoom from, List<RoomData> candidates, bool mustContinue)
+        // Plans the main path's route ('route'): one move per path room, plus one into the end room.
+        //   - The first move (out of the entrance) and the last (into the end room) go down.
+        //   - How many moves go down comes from the depth range (GetDownMoveRange); the rest go sideways.
+        //   - The sideways moves are dropped at random into the gaps between two down moves, at most
+        //     Max Rooms In A Row - 1 per gap. All the moves in one gap go the same way (left or right), since a
+        //     room can't be left through the side it was entered.
+        // Example with 8 path rooms (9 moves), 5 of them down:  ↓ → → ↓ ↓ ← ↓ ← ↓
+        // Returns false if this many rooms can't reach the depth range (with the zone's limit on rooms in a row).
+        private bool PlanRoute(int pathRooms)
         {
+            route.Clear();
+            int moves = pathRooms + 1;
+            int fewestDowns;
+            int mostDowns;
+            GetDownMoveRange(moves, out fewestDowns, out mostDowns);
+            if (fewestDowns > mostDowns)
+            {
+                return false;
+            }
+
+            int downs = random.Next(fewestDowns, mostDowns + 1);
+            int sideways = moves - downs;
+            int gaps = downs - 1;
+            int mostPerGap = zone.maxRoomsInARow - 1;
+
+            // Drop each sideways move into a random gap that still has space.
+            int[] sidewaysInGap = new int[gaps];
+            for (int i = 0; i < sideways; i++)
+            {
+                List<int> openGaps = new List<int>();
+                for (int gap = 0; gap < gaps; gap++)
+                {
+                    if (sidewaysInGap[gap] < mostPerGap)
+                    {
+                        openGaps.Add(gap);
+                    }
+                }
+                sidewaysInGap[openGaps[random.Next(openGaps.Count)]]++;
+            }
+
+            // Write the moves: down, then each gap's sideways moves followed by a down.
+            route.Add(DoorSide.Bottom);
+            for (int gap = 0; gap < gaps; gap++)
+            {
+                DoorSide direction = random.Next(2) == 0 ? DoorSide.Left : DoorSide.Right;
+                for (int i = 0; i < sidewaysInGap[gap]; i++)
+                {
+                    route.Add(direction);
+                }
+                route.Add(DoorSide.Bottom);
+            }
+            return true;
+        }
+
+        // How many of a route's moves may go down, for a route with this many moves.
+        //   - Depth: each down move drops about one average room height (of the zone's rooms), so the range is
+        //     roughly Min End Depth / height to Max End Depth / height. Rough on purpose: the depth check after
+        //     planning (PlanLayout, step d) catches the misses.
+        //   - At least 2 (out of the entrance, into the end room) and at most every move.
+        //   - Enough downs that the sideways moves fit between them (Max Rooms In A Row).
+        // fewest > most means a route with this many moves can't work.
+        private void GetDownMoveRange(int moves, out int fewest, out int most)
+        {
+            float height = GetAverageRoomHeight();
+            int mostPerGap = zone.maxRoomsInARow - 1;
+            int fewestForRows = Mathf.CeilToInt((moves + mostPerGap) / (float)(mostPerGap + 1));
+
+            fewest = Mathf.Max(2, Mathf.FloorToInt(zone.minEndDepth / height));
+            fewest = Mathf.Max(fewest, fewestForRows);
+            most = Mathf.Min(moves, Mathf.CeilToInt(zone.maxEndDepth / height));
+        }
+
+        // The average height of the zone's usable rooms, in units (metres).
+        private float GetAverageRoomHeight()
+        {
+            float total = 0f;
+            foreach (RoomData room in usableRooms)
+            {
+                total += room.prefab.GetSize().y;
+            }
+            return total / usableRooms.Count;
+        }
+
+        // Follows move 'move' of the route: leaves 'from' through a free door on that move's side and attaches one
+        // of the candidates there, then adds it to the layout. Unless it's the last move (into the end room), the
+        // new room also needs a door on the NEXT move's side, so the route can go on.
+        // Returns the new room, or null if no candidate fits at any door on that side.
+        private PlannedRoom AttachRoom(PlannedRoom from, int move, List<RoomData> candidates)
+        {
+            DoorSide exitSide = route[move];
+            bool hasNextMove = move + 1 < route.Count;
+
             List<int> exits = new List<int>();
             for (int door = 0; door < from.doorConnected.Length; door++)
             {
-                if (!from.doorConnected[door] && from.data.prefab.GetDoorSide(door) != DoorSide.Top)
+                if (!from.doorConnected[door] && from.data.prefab.GetDoorSide(door) == exitSide)
                 {
                     exits.Add(door);
                 }
@@ -266,7 +379,7 @@ namespace Depths.World
             foreach (int exit in exits)
             {
                 Vector2 doorPosition = from.corner + from.data.prefab.GetDoorOffset(exit);
-                DoorSide neededSide = Room.OppositeSide(from.data.prefab.GetDoorSide(exit));
+                DoorSide neededSide = Room.OppositeSide(exitSide);
 
                 // Try the candidates in a weighted-random order until one fits. Weight 0 = never.
                 List<RoomData> options = new List<RoomData>();
@@ -285,15 +398,15 @@ namespace Depths.World
                     {
                         continue;
                     }
+                    if (hasNextMove && FindDoors(pick.prefab, route[move + 1]).Count == 0)
+                    {
+                        continue; // no door for the next move
+                    }
 
                     List<int> entries = FindDoors(pick.prefab, neededSide);
                     Shuffle(entries);
                     foreach (int entry in entries)
                     {
-                        if (mustContinue && !HasWayOn(pick.prefab, entry))
-                        {
-                            continue;
-                        }
                         Vector2 corner = doorPosition - pick.prefab.GetDoorOffset(entry);
                         if (!Fits(corner, pick.prefab.GetSize()))
                         {
@@ -432,9 +545,21 @@ namespace Depths.World
             bool entranceOk = IsRoomUsable(zone.entranceRoom, "Entrance Room");
             bool endOk = IsRoomUsable(zone.endRoom, "End Room");
             bool ok = entranceOk && endOk;
-            if (entranceOk &&FindDoors(zone.entranceRoom.prefab, DoorSide.Top).Count == 0)
+            if (entranceOk && FindDoors(zone.entranceRoom.prefab, DoorSide.Top).Count == 0)
             {
                 Debug.LogError($"DiveDirector: the entrance room {zone.entranceRoom.name} needs a door on its top edge (to the sea).", this);
+                ok = false;
+            }
+            if (entranceOk && FindDoors(zone.entranceRoom.prefab, DoorSide.Bottom).Count == 0)
+            {
+                Debug.LogError($"DiveDirector: the entrance room {zone.entranceRoom.name} needs a door on its bottom edge " +
+                               "(the main path leaves it going down).", this);
+                ok = false;
+            }
+            if (endOk && FindDoors(zone.endRoom.prefab, DoorSide.Top).Count == 0)
+            {
+                Debug.LogError($"DiveDirector: the end room {zone.endRoom.name} needs a door on its top edge " +
+                               "(the main path enters it going down).", this);
                 ok = false;
             }
 
@@ -456,11 +581,54 @@ namespace Depths.World
                 Debug.LogError($"DiveDirector: the zone {zone.name} has Min Path Rooms above Max Path Rooms.", this);
                 ok = false;
             }
+            if (zone.minEndDepth > zone.maxEndDepth)
+            {
+                Debug.LogError($"DiveDirector: the zone {zone.name} has Min End Depth above Max End Depth.", this);
+                ok = false;
+            }
+            else if (usableRooms.Count > 0 && zone.minPathRooms <= zone.maxPathRooms)
+            {
+                ok = CheckRoomsFitDepth() && ok;
+            }
             if (zone.doorCapPrefab == null)
             {
                 Debug.LogWarning($"DiveDirector: the zone {zone.name} has no Door Cap Prefab: unconnected doors stay open.", this);
             }
             return ok;
+        }
+
+        // Checks that the path's room counts can reach the zone's depth range (see GetDownMoveRange): too few rooms
+        // can't go deep enough; too many can't stay shallow enough without breaking Max Rooms In A Row.
+        // Logs an error (and returns false) if no room count works, a warning if only some do.
+        private bool CheckRoomsFitDepth()
+        {
+            List<int> badCounts = new List<int>();
+            for (int pathRooms = zone.minPathRooms; pathRooms <= zone.maxPathRooms; pathRooms++)
+            {
+                int fewestDowns;
+                int mostDowns;
+                GetDownMoveRange(pathRooms + 1, out fewestDowns, out mostDowns);
+                if (fewestDowns > mostDowns)
+                {
+                    badCounts.Add(pathRooms);
+                }
+            }
+
+            int countsInRange = zone.maxPathRooms - zone.minPathRooms + 1;
+            string advice = $"Change Min/Max Path Rooms, Max Rooms In A Row ({zone.maxRoomsInARow}) or the depth range " +
+                            $"({zone.minEndDepth:0}–{zone.maxEndDepth:0} m). An average room is " +
+                            $"{GetAverageRoomHeight():0} m tall.";
+            if (badCounts.Count == countsInRange)
+            {
+                Debug.LogError($"DiveDirector: in the zone {zone.name}, no path length can reach the depth range. {advice}", this);
+                return false;
+            }
+            if (badCounts.Count > 0)
+            {
+                Debug.LogWarning($"DiveDirector: in the zone {zone.name}, dives with {string.Join(", ", badCounts)} path " +
+                                 $"rooms can't reach the depth range, so they never happen. {advice}", this);
+            }
+            return true;
         }
 
         // Whether a RoomData can be used: it exists and has no problems (it has a prefab, the prefab is fine, the
@@ -523,17 +691,26 @@ namespace Depths.World
             return doors;
         }
 
-        // Whether the room has another door (not on top) to leave through, after coming in through 'entry'.
-        private static bool HasWayOn(Room room, int entry)
+        // The planned route as arrows for the Console, e.g. "↓ → → ↓ ↓ ← ↓".
+        private string GetRouteText()
         {
-            for (int door = 0; door < room.GetDoorCount(); door++)
+            List<string> arrows = new List<string>();
+            foreach (DoorSide move in route)
             {
-                if (door != entry && room.GetDoorSide(door) != DoorSide.Top)
+                if (move == DoorSide.Left)
                 {
-                    return true;
+                    arrows.Add("←");
+                }
+                else if (move == DoorSide.Right)
+                {
+                    arrows.Add("→");
+                }
+                else
+                {
+                    arrows.Add("↓");
                 }
             }
-            return false;
+            return string.Join(" ", arrows);
         }
 
         private int GetTimesUsed(RoomData room)
