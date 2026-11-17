@@ -2,11 +2,15 @@ using UnityEngine;
 
 namespace Depths.Combat
 {
-    /// <summary>The big moments of a tug of war. Each one gets a kick: the creature rattles and the screen shakes.</summary>
+    /// <summary>
+    /// The big moments of a tug of war. Each one gets a kick: the creature rattles and the screen shakes.
+    /// Except SurgeShine: it only plays the shine, because nothing kicks during a warning.
+    /// </summary>
     public enum TugMoment
     {
         None,
         Latched,      // the claw caught the core
+        SurgeShine,   // a surge's dodge window opens in a moment: the shine on the core, the player's cue to dodge
         SurgeDodged,  // a correct dodge: the creature is dragged in
         SurgeHit,     // a missed surge: the creature drags the sub. Its slipping back costs bar, see TugDuel.ReportMoment
         ChargeMissed, // the player got out of a charge's line: the creature thunders past

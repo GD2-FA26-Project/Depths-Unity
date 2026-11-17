@@ -6,7 +6,8 @@ namespace Depths.Player
     // PART OF THE SUBMARINE CLASS (start reading in Submarine.cs: the overview and every field are there).
     //
     // Visuals: what the player sees of the sub, and nothing that changes how it plays.
-    //   - The hull art faces the direction the sub is actually moving, and blinks after a hit.
+    //   - The hull art faces the direction the sub is actually moving, and blinks after a hit. Everything under the
+    //     hull art (the lights) is mirrored with it.
     //   - On the rope, while the player pulls: the hull faces away from the creature, and the hull and weapon art
     //     shake harder the more the rope pulls back.
     //   - The hull can flash a color for a moment, when something big hits the sub.
@@ -106,6 +107,47 @@ namespace Depths.Player
                 hullRenderer.flipX = false;  // Moving right: face right.
             }
             // Nearly still sideways (idle, or only moving up/down): keep facing the same way.
+        }
+
+        // Remembers where everything under the hull art sits while the sub faces right. Called once by Awake.
+        private void RememberHullAttachments()
+        {
+            Transform[] all = hullRenderer.GetComponentsInChildren<Transform>(true);
+            hullAttachments = new Transform[all.Length - 1];       // all[0] is the hull art itself
+            attachmentRestPositions = new Vector3[hullAttachments.Length];
+            attachmentRestRotations = new Quaternion[hullAttachments.Length];
+            for (int i = 0; i < hullAttachments.Length; i++)
+            {
+                hullAttachments[i] = all[i + 1];
+                attachmentRestPositions[i] = hullAttachments[i].localPosition;
+                attachmentRestRotations[i] = hullAttachments[i].localRotation;
+            }
+        }
+
+        // Flipping the hull sprite only flips its picture, so everything under it is mirrored here: left and right
+        // swap, and each one turns the mirrored way. A 2D spot light can't be flipped with a negative scale (it only
+        // reads its rotation), so this is how its cone turns around. Only when the facing changes, so it doesn't
+        // fight anything else that moves them.
+        private void MirrorHullAttachments()
+        {
+            if (hullRenderer.flipX == attachmentsMirrored)
+            {
+                return;
+            }
+            attachmentsMirrored = hullRenderer.flipX;
+
+            for (int i = 0; i < hullAttachments.Length; i++)
+            {
+                Vector3 position = attachmentRestPositions[i];
+                Quaternion rotation = attachmentRestRotations[i];
+                if (attachmentsMirrored)
+                {
+                    position.x = -position.x;
+                    rotation = new Quaternion(rotation.x, -rotation.y, -rotation.z, rotation.w); // mirror left-right
+                }
+                hullAttachments[i].localPosition = position;
+                hullAttachments[i].localRotation = rotation;
+            }
         }
 
         // While the player pulls on the rope, the hull and weapon art shake together: harder the more the rope

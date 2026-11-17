@@ -16,13 +16,16 @@ MonoBehaviour:
   moveSpeed: 5
   acceleration: 20
   detectionRange: 10
-  loseInterestRange: 25
+  loseInterestRange: 30
   contactDamage: 20
   contactPush: 8
   attackCooldown: 1
-  stunThreshold: 10
+  stunThreshold: 80
   stunDuration: 10
-  stunDecayPerSecond: 20
+  stunDecayPerSecond: 8
   salvageAmount: 8
   fleeDuration: 5
   tugProfile: {fileID: 11400000, guid: fce62baac8ab4e8e9014b337424440db, type: 2}
+  coralFireRate: 3
+  coralAimErrorDegrees: 15
+  coralProjectileDamage: 10

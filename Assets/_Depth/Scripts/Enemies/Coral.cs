@@ -7,7 +7,9 @@ namespace Depths.Enemies
     /// <summary>
     /// A coral turret, stuck to the rock. Shoots at the sub during a dive.
     ///   - Stuck:      its position is always frozen, even while stunned. Hits stun it but never move it.
-    ///   - Shooting:   fires a bullet at the sub every Fire Rate seconds, with some random aim error.
+    ///   - Shooting:   fires a bullet at the sub every Fire Rate seconds, with some random aim error, but only
+    ///                 while it has noticed the sub: from Detection Range (or being shot) until the sub is past
+    ///                 Lose Interest Range (both in its EnemyData). So corals in other rooms stay quiet.
     ///                 Never while stunned, on the rope, or after its core was extracted.
     ///   - Extraction: when the claw latches on, the coral holds still until the player has dragged for
     ///                 Hold Time seconds. Then it comes loose and follows the rope with no pull of its own
@@ -64,7 +66,9 @@ namespace Depths.Enemies
         {
             base.Update();
 
-            if (IsStunned() || IsTugged() || IsFleeing())
+            // Only shoots once it has noticed the sub (within Detection Range, or after being shot), and stops when
+            // the sub is past Lose Interest Range. Never while stunned, on the rope or extracted.
+            if (!HasNoticedSub())
             {
                 return;
             }

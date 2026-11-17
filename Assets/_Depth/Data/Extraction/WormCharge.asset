@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Combat.ChargePhase
   windUpTime: 0.7
   lockedTime: 0.6
-  chargeSpeed: 12
+  chargeSpeed: 16
   overshoot: 3.5
   hitPush: 6
   hitCost: 0.15

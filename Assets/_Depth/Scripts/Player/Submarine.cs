@@ -158,7 +158,8 @@ namespace Depths.Player
         [SerializeField] private float maxOxygen = 120f;
 
         [Header("Visuals")]
-        [Tooltip("The hull art. Drawn facing right; flipped when the sub faces left.")]
+        [Tooltip("The hull art. Drawn facing right; flipped when the sub faces left. Everything under it (e.g. the " +
+                 "lights) is set up for facing right too, and is mirrored with it.")]
         [SerializeField] private SpriteRenderer hullRenderer;
 
         [Tooltip("The hull only turns around once it moves sideways faster than this (units per second). " +
@@ -223,6 +224,10 @@ namespace Depths.Player
         private float hullFlashAmount;               // Visuals; 0 = no flash, 1 = a flash just started
         private Vector3 hullRestPosition;            // Visuals; where the hull art sits when it isn't shaking
         private Vector3 weaponRestPosition;          // Visuals; the same for the weapon art, on the turret
+        private Transform[] hullAttachments;         // Visuals; everything under the hull art (the lights), mirrored with it
+        private Vector3[] attachmentRestPositions;   // Visuals; where each sits when the sub faces right
+        private Quaternion[] attachmentRestRotations; // Visuals; how each is turned when the sub faces right
+        private bool attachmentsMirrored;            // Visuals; true while they are set up for facing left
         private bool isDestroyed;                    // Health; checked everywhere
         private bool ranOutOfOxygen;                 // Health; why it was destroyed: true = air, false = hull
         private bool playerControl;                  // this file; starts false: the sub only moves once SetPlayerControl(true) is called
@@ -246,8 +251,9 @@ namespace Depths.Player
             normalHullColor = hullRenderer.color;
             hullRestPosition = hullRenderer.transform.localPosition;
             weaponRestPosition = weaponRenderer.transform.localPosition;
+            RememberHullAttachments();         // Submarine.Visuals.cs
 
-            CheckWeaponSetup();                // Submarine.Weapons.cs
+            CheckWeaponSetup();               // Submarine.Weapons.cs
             ResetWeaponSelection();            // Submarine.Weapons.cs; shows the first stun weapon on the turret
             StopAiming();                      // Submarine.Weapons.cs; hides the aiming arc
         }
@@ -297,7 +303,8 @@ namespace Depths.Player
             UpdateOxygen();                    // Submarine.Health.cs
             UpdateRunDisplayValues();          // Submarine.Visuals.cs
             UpdateFacing();                    // Submarine.Visuals.cs
-            UpdateTurretArt();                 // Submarine.Visuals.cs
+            MirrorHullAttachments();           // Submarine.Visuals.cs; after facing, so the lights turn with the hull
+            UpdateTurretArt();                // Submarine.Visuals.cs
             UpdatePullShake();                 // Submarine.Visuals.cs
             UpdateHullFlash();                 // Submarine.Visuals.cs
             UpdateDamageBlink();               // Submarine.Visuals.cs

@@ -417,6 +417,9 @@ If you give the DiveCamera a priority, raise those two.
    punishes good play. 0 = no limit.
 4. **Personality:** Tug Size, Tug Time, Creature Acceleration, and the Tugs Before Surge range
    (equal numbers = a rhythm to learn, far apart = hard to predict).
+   **Surge timing:** Dodge Window at least 0.45 (0.5 recommended), or slow reactions to the shine miss it. Warning Time
+   minus Dodge Window is how long the red glow builds before the window; keep it at 0.15 or more so the shine
+   comes after the glow starts. Raise both together to keep the glow the same.
 5. **Looks:** the Looks numbers in the `TugProfile`. They only move the art, never the fight. A body that needs its own
    moves overrides `PoseTugArt` in its species script, like the worm's swing (its numbers are on the Worm prefab,
    under **Worm on the rope**); its Looks numbers then do nothing.
@@ -524,6 +527,8 @@ back toward the target.
   reversing, it turns once the sub has slowed and starts moving the other way. A small speed
   threshold (`facingSpeedThreshold`) prevents flickering near standstill. Knockback can flip the
   hull, which is accepted. Only the hull sprite flips; collider and turret are untouched.
+  Everything under the hull art (the lights) is built for facing right and mirrored in code when it flips: x
+  position and angle. A 2D spot light reads only its rotation, so a negative scale can't turn its cone around.
 - **Exception, on the rope:** while the player pulls (keys pointing at least a little away from the creature), the
   hull faces away from the creature, so a yank back doesn't turn the sub around. Without keys it follows its
   movement again, also when it's dragged toward the creature. While pulling, the hull and weapon art also shake
@@ -629,6 +634,11 @@ back toward the target.
   them. A phase decides how the creature moves until it ends, so adding one never changes `TugDuel`.
 - **Drummer phase:** small tugs bring the back and forth, and need no key. Then a surge: the creature glows red, a dodge
   in the last moment (`dodgeWindow`, any direction) pulls it in, and a miss or an early dodge lets the surge hit.
+  The cue to dodge is a shine on the creature (`TugMoment.SurgeShine`, played by `Enemy.PlayTugShine` on a
+  switched-off child named **Surge Shine**, placed and sized by hand on each prefab because each species' art differs). It is timed
+  from the window, not from the glow: it plays 0.15 s before the window opens (`ShineBeforeWindow`), because nobody
+  presses sooner than about 0.2 s after seeing it, and a new player can take up to about 0.6 s. So a player who reacts
+  to the shine always lands in the window, as long as `dodgeWindow` is at least 0.45.
   Dodged surges are how the player wins (a Crab takes 2, a Worm 4), because holding alone gains very little. Tired
   ends the phase, only if the last surge was dodged. A surge waits until the dodge will be ready for its window.
 - **Charge phase:** the creature stops and glows purple while it aims at the sub, then its aim locks and it rams in a
@@ -1044,7 +1054,9 @@ Variety comes from each room having several combinations, not from the game fill
      becomes see-through, so the art needs no alpha. The rock is always a darker shade of the water: distance is
      shown by how much a layer blends into the water color (its fog), never by transparency, so layers don't
      show through each other. The same layers serve every depth: `DiveBackground` darkens the water with depth,
-     and the far layers vanish into it first.
+     and the far layers vanish into it first. The water and the layers are lit by the 2D lights like the walls
+     (the shader's Universal2D pass), scaled by `waterLight` and each layer's `lightAmount` (far layers low), so the
+     sub's lamps light what is close. At Global Light intensity 1 the colors are exactly as set.
   6. Atmosphere (no art): darkness that grows with depth, the sub's headlight, glowing props (2D lights),
      marine-snow particles.
 - **Readability rule: only things the sub can hit have the black ink outline.** Decoration and background have

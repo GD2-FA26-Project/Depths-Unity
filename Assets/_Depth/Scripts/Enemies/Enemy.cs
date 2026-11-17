@@ -17,7 +17,8 @@ namespace Depths.Enemies
     ///   - Visuals:    the sprites turn more yellow as the meter fills, and blue while stunned. On the rope the
     ///                 art shakes under strain, swells and takes the move's warning color when a move is coming
     ///                 (red = surge), sags when tired,
-    ///                 and rattles and flashes at the big moments.
+    ///                 and rattles and flashes at the big moments. Just before a surge's dodge window it plays
+    ///                 its Surge Shine once: the player's cue to dodge.
     /// All numbers come from its EnemyData asset, the looks on the rope from its TugProfile.
     ///
     /// Species that MOVE differently (e.g. Worm) extend this class and override the movement hooks:
@@ -28,6 +29,10 @@ namespace Depths.Enemies
     /// (Gravity Scale 0, Freeze Rotation Z, Interpolate) and a collider (not a trigger), either on
     /// this object or on its first child. The art on child objects named Visuals (found automatically).
     /// Weak point: a child object on the Core layer with a small collider, placed where the core is drawn.
+    /// Surge cue (creatures with a Drummer phase): drag Prefabs/Projectiles/shine_effect_0000 in as a child, name it
+    /// Surge Shine (found automatically), move and scale it until it sits well on the art, and switch it off.
+    /// Put it under a Visuals object, so it moves with the drawn art (shakes, swells, and swings with a worm's body).
+    /// Without one there is no shine.
     /// </summary>
     public class Enemy : MonoBehaviour, IHittable
     {
@@ -49,6 +54,9 @@ namespace Depths.Enemies
 
         // The name of the child objects that hold the art.
         private const string VisualsName = "Visuals";
+
+        // The name of the switched-off child that plays the surge cue (see the prefab setup above).
+        private const string SurgeShineName = "Surge Shine";
 
         // How fast the art shakes on the rope. Higher = a faster shiver.
         private const float TugShakeSpeed = 30f;
@@ -98,6 +106,9 @@ namespace Depths.Enemies
         private Color flashColor;
         private bool tugLooksShown;   // the art has been moved and must be put back after the duel
         private float shakeSeed;      // so two creatures don't shake in step
+        private GameObject surgeShine;   // the Surge Shine child, or null if the prefab has none
+        private float shineLength;       // seconds its animation runs
+        private float shineTimeLeft;     // seconds until it switches off again, 0 = not playing
 
         // Every switched-on enemy in the scene (for AnyStunned). Each one adds itself in OnEnable and removes
         // itself in OnDisable.
@@ -111,6 +122,8 @@ namespace Depths.Enemies
             body = GetComponentInChildren<Rigidbody2D>();
             colliders = GetComponentsInChildren<Collider2D>();
 
+            FindSurgeShine(); // First, so it is switched off and the color changes below leave it alone.
+
             // All sprites, so multi-part enemies change color as a whole.
             spriteRenderers = GetComponentsInChildren<SpriteRenderer>();
             normalColors = new Color[spriteRenderers.Length];
@@ -119,6 +132,7 @@ namespace Depths.Enemies
                 normalColors[i] = spriteRenderers[i].color;
             }
 
+            DrawShineOnTop();
             FindVisuals();
             shakeSeed = Random.value * 100f;
         }
@@ -163,6 +177,7 @@ namespace Depths.Enemies
         {
             UpdateColor();
             UpdateTugLooks();
+            UpdateShine();
         }
 
         // ---------------------------------------------------------------- Public API
@@ -353,6 +368,24 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
         {
             flashColor = color;
             flashAmount = 1f;
+        }
+
+        /// <summary>
+        /// Plays the Surge Shine child once, from its first frame: the player's cue to dodge a surge. It switches
+        /// itself off when its animation ends. Does nothing if the prefab has no Surge Shine.
+        ///
+        /// Example (in Claw):  latchedEnemy.PlayTugShine();
+        /// </summary>
+        public void PlayTugShine()
+        {
+            if (surgeShine == null)
+            {
+                return;
+            }
+
+            surgeShine.SetActive(false); // Switching it off and on restarts its animation.
+            surgeShine.SetActive(true);
+            shineTimeLeft = shineLength;
         }
 
         /// <summary>
@@ -559,6 +592,18 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
             return state == State.Tugged;
         }
 
+        /// <summary>
+        /// Has this enemy noticed the sub? From when the sub comes within Detection Range (or the enemy is shot)
+        /// until the sub is farther than Lose Interest Range. Not while stunned, on the rope or fleeing.
+        ///
+        /// Example:  if (HasNoticedSub()) { Shoot(); }
+        /// </summary>
+        /// <returns>True while it is after the sub.</returns>
+        protected bool HasNoticedSub()
+        {
+            return state == State.Chase;
+        }
+
         /// <summary>Has this enemy's core been extracted? It is leaving and will disappear.</summary>
         /// <returns>True from Extract until it is destroyed.</returns>
         protected bool IsFleeing()
@@ -691,6 +736,70 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
             }
 
             PoseTugArt(tugged, tugWarning, tugStrain, tugTiredness, kickAmount);
+        }
+
+        // Finds the Surge Shine child (it is switched off, so it must look at inactive children too), switches it
+        // off in case it was left on, and reads how long its animation runs.
+        private void FindSurgeShine()
+        {
+            foreach (Transform child in GetComponentsInChildren<Transform>(true))
+            {
+                if (child.name == SurgeShineName)
+                {
+                    surgeShine = child.gameObject;
+                    break;
+                }
+            }
+            if (surgeShine == null)
+            {
+                return;
+            }
+
+            surgeShine.SetActive(false);
+            shineLength = 1f; // Without an animation: shown for a second.
+            Animator animator = surgeShine.GetComponent<Animator>();
+            if (animator != null && animator.runtimeAnimatorController != null)
+            {
+                shineLength = 0f;
+                foreach (AnimationClip clip in animator.runtimeAnimatorController.animationClips)
+                {
+                    shineLength = Mathf.Max(shineLength, clip.length);
+                }
+            }
+        }
+
+        // The shine is drawn in front of every part of the creature, whatever order the art uses.
+        private void DrawShineOnTop()
+        {
+            if (surgeShine == null)
+            {
+                return;
+            }
+
+            int frontOrder = 0;
+            for (int i = 0; i < spriteRenderers.Length; i++)
+            {
+                frontOrder = Mathf.Max(frontOrder, spriteRenderers[i].sortingOrder);
+            }
+            foreach (SpriteRenderer shineRenderer in surgeShine.GetComponentsInChildren<SpriteRenderer>(true))
+            {
+                shineRenderer.sortingOrder = frontOrder + 1;
+            }
+        }
+
+        // Switches the shine off once its animation has played.
+        private void UpdateShine()
+        {
+            if (shineTimeLeft <= 0f)
+            {
+                return;
+            }
+
+            shineTimeLeft -= Time.deltaTime;
+            if (shineTimeLeft <= 0f)
+            {
+                surgeShine.SetActive(false);
+            }
         }
 
         // A smooth wobble in both directions, up to the given distance.

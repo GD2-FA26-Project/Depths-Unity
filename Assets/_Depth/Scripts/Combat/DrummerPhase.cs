@@ -9,7 +9,13 @@ namespace Depths.Combat
     ///
     ///   - Small tug: the creature pulls harder, then eases off. Brings the back and forth; no key to press.
     ///   - Surge:     the creature glows red. A dodge in the last moment (Dodge Window) pulls it in. A miss,
-    ///                or a dodge pressed too early, lets the surge hit.
+    ///                or a dodge pressed too early, lets the surge hit. The shine on the core is the cue to dodge:
+    ///                it plays ShineBeforeWindow before the window opens, so a player who presses as soon as they
+    ///                see it lands in the window.
+    ///
+    ///   Surge timing, from the first glow (Crab: Warning Time 0.8, Dodge Window 0.5):
+    ///     0.0 glow starts ─── 0.15 SHINE ─── 0.3 window opens (glow full) ─────────── 0.8 SURGE hits
+    ///                          └ presses land 0.2 to 0.6 s after the shine ┘  = inside 0.3 to 0.8
     ///   - Tired:     ends the phase, only if the player dodged the last surge. Otherwise the phase just ends.
     /// A surge waits until the player's dodge will be ready for its window, so a correct dodge is never blocked.
     ///
@@ -22,6 +28,11 @@ namespace Depths.Combat
         // How quickly the creature reaches its speed in a surge or a dodge pull, in units per second, per second.
         // High on purpose: both must feel sudden.
         private const float SuddenAcceleration = 40f;
+
+        // How long before the dodge window opens the shine plays, in seconds. Human reaction, not a creature number:
+        // nobody presses Space sooner than about 0.2 s after seeing the shine (reaction plus a frame or two of the
+        // game), so 0.15 never makes a fast player too early. The window's other end is Dodge Window after it opens.
+        private const float ShineBeforeWindow = 0.15f;
 
         private enum Move
         {
@@ -60,11 +71,14 @@ namespace Depths.Combat
         [Tooltip("Creature speed = the player's pull + this offset while it glows red, in units per second.")]
         public float warningOffset = -3f;
 
-        [Tooltip("Seconds from the first glow until the surge hits, Dodge Window included.")]
-        public float warningTime = 0.7f;
+        [Tooltip("Seconds from the first glow until the surge hits, Dodge Window included. Raise it together with " +
+                 "Dodge Window, so the glow still has time to build up before the shine.")]
+        public float warningTime = 0.8f;
 
-        [Tooltip("The last seconds of the warning, when a dodge counts. An earlier dodge is a miss.")]
-        public float dodgeWindow = 0.3f;
+        [Tooltip("The last seconds of the warning, when a dodge counts. An earlier dodge is a miss. The shine plays " +
+                 "0.15 s before it opens, so a press lands up to 0.15 + this after the shine. Keep it at 0.45 or more: " +
+                 "a new player presses up to about 0.6 s after the shine. 0.5 lets almost everyone react in time.")]
+        public float dodgeWindow = 0.5f;
 
         [Tooltip("How fast a surge drags the creature away, in units per second. The player's pull doesn't matter.")]
         public float surgeSpeed = 6f;
@@ -107,6 +121,7 @@ namespace Depths.Combat
             private int surgesLeft;         // including the one coming up or playing now
             private bool hardTug;           // tugs take turns: harder, softer, harder...
             private bool pressedTooEarly;   // this warning's dodge came before the window
+            private bool shineShown;        // this warning's shine has played
             private bool finished;
 
             public Run(DrummerPhase phase, TugDuel duel) : base(duel)
@@ -119,6 +134,11 @@ namespace Depths.Combat
             public override void Step()
             {
                 moveTimeLeft -= Time.fixedDeltaTime;
+                if (move == Move.Warning && !shineShown && moveTimeLeft <= phase.dodgeWindow + ShineBeforeWindow)
+                {
+                    shineShown = true;
+                    duel.ReportMoment(TugMoment.SurgeShine);
+                }
                 if (moveTimeLeft > 0f)
                 {
                     return;
@@ -241,6 +261,7 @@ namespace Depths.Combat
                 else
                 {
                     pressedTooEarly = false;
+                    shineShown = false;
                     StartMove(Move.Warning, phase.warningTime);
                 }
             }

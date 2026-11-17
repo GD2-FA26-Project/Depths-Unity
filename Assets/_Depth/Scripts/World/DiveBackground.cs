@@ -42,6 +42,11 @@ namespace Depths.World
         [Tooltip("The depth where this layer has vanished into the water (0 = the sea surface, 1 = Deepest Y), so " +
                  "the far layers disappear into the dark first. Above 1 = never vanishes.")]
         public float fadeOutDepth = 1.2f;
+
+        [Tooltip("How much the 2D lights (the sub's lamps) light this layer. 0 = not at all, 1 = as much as the walls. " +
+                 "Far layers low, so the lamps seem to reach only what is close.")]
+        [Range(0f, 1f)]
+        public float lightAmount = 1f;
     }
 
     /// <summary>
@@ -58,6 +63,9 @@ namespace Depths.World
     ///     How far away a layer looks is its Fog: far layers are nearly the water color, near layers close to
     ///     Rock Shade. Past its Fade Out Depth a layer's fog goes up to 1, so the deep sea gets emptier with the
     ///     same art.
+    ///   - how the lights reach it: the water and the layers are lit by the 2D lights (the sub's lamps) like the
+    ///     walls, scaled by Water Light and each layer's Light Amount. The Global Light at intensity 1 leaves the
+    ///     colors above exactly as they are; a lamp brightens them where it shines.
     /// Depth = 0 at Surface Y, 1 at Deepest Y. Nothing is drawn above Surface Y (the sky and the base stay as they are).
     /// Never does: anything with rooms or gameplay; it only reads the camera.
     ///
@@ -66,6 +74,7 @@ namespace Depths.World
     ///   - how fast it gets dark:                 Water Color, Deepest Y
     ///   - how dark the rock is against the water: Rock Shade, and each layer's Fog
     ///   - how a layer turns grey into shapes:    _Depth/Shaders/BackgroundLayer.shader
+    ///   - how much the sub's lamps light it:     Water Light, and each layer's Light Amount
     ///
     /// Setup: add it to the Main Camera (the one with the CinemachineBrain). Adding it fills in the three test
     /// layers from _Depth/Art/Environment and the shader. The textures must be imported as Texture Type Default,
@@ -95,6 +104,11 @@ namespace Depths.World
                  "the water. Lower = more contrast.")]
         [Range(0f, 1f)]
         [SerializeField] private float rockShade = 0.35f;
+
+        [Tooltip("How much the 2D lights (the sub's lamps) light the water itself: a lamp's beam shows in the water. " +
+                 "0 = not at all, 1 = as much as the walls.")]
+        [Range(0f, 1f)]
+        [SerializeField] private float waterLight = 1f;
 
         [Header("Drawing")]
         [Tooltip("The Order in Layer of the water; the layers follow (+1 each). It must be above the scene's old " +
@@ -204,9 +218,9 @@ namespace Depths.World
             // The far art is very pale (its shapes are 0.95-0.99 grey), so its cutoff sits closer to white.
             layers = new BackgroundLayer[]
             {
-                MakeLayer("Far", folder + "01-far-layer-2048.png", 0.1f, 0.8f, 0.985f, 0f, 0.55f),
-                MakeLayer("Mid", folder + "02-mid-layer-2048.png", 0.3f, 0.55f, 0.96f, 0.3f, 0.8f),
-                MakeLayer("Near-back", folder + "03-near-back-layer-2048.png", 0.6f, 0.35f, 0.96f, 0f, 1.2f),
+                MakeLayer("Far", folder + "01-far-layer-2048.png", 0.1f, 0.8f, 0.985f, 0f, 0.55f, 0.3f),
+                MakeLayer("Mid", folder + "02-mid-layer-2048.png", 0.3f, 0.55f, 0.96f, 0.3f, 0.8f, 0.6f),
+                MakeLayer("Near-back", folder + "03-near-back-layer-2048.png", 0.6f, 0.35f, 0.96f, 0f, 1.2f, 1f),
             };
 #endif
         }
@@ -239,6 +253,7 @@ namespace Depths.World
             waterRenderer.transform.localScale = new Vector3(width, height, 1f);
             waterMaterial.SetColor("_Color", water);
             waterMaterial.SetFloat("_SurfaceY", surfaceY);
+            waterMaterial.SetFloat("_LightAmount", waterLight);
 
             for (int i = 0; i < layerRenderers.Length; i++)
             {
@@ -265,6 +280,7 @@ namespace Depths.World
                 material.SetFloat("_Softness", EdgeSoftness);
                 material.SetFloat("_Detail", layer.detail);
                 material.SetFloat("_SurfaceY", surfaceY);
+                material.SetFloat("_LightAmount", layer.lightAmount);
             }
         }
 
@@ -298,7 +314,7 @@ namespace Depths.World
 
 #if UNITY_EDITOR
         private static BackgroundLayer MakeLayer(string name, string texturePath, float followWorld, float fog,
-                                                 float shapeCutoff, float detail, float fadeOutDepth)
+                                                 float shapeCutoff, float detail, float fadeOutDepth, float lightAmount)
         {
             BackgroundLayer layer = new BackgroundLayer();
             layer.name = name;
@@ -308,6 +324,7 @@ namespace Depths.World
             layer.shapeCutoff = shapeCutoff;
             layer.detail = detail;
             layer.fadeOutDepth = fadeOutDepth;
+            layer.lightAmount = lightAmount;
             return layer;
         }
 #endif

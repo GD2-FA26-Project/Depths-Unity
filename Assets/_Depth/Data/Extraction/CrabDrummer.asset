@@ -20,11 +20,11 @@ MonoBehaviour:
   minSurges: 2
   maxSurges: 2
   warningOffset: -3
-  warningTime: 0.7
-  dodgeWindow: 0.3
+  warningTime: 0.8
+  dodgeWindow: 0.5
   surgeSpeed: 6
   surgeTime: 0.45
   dodgePullSpeed: 5
   dodgePullTime: 0.5
-  tiredTime: 1.5
+  tiredTime: 2.5
   tiredOffset: -1

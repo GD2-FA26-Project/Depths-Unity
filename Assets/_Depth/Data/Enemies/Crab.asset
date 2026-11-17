@@ -15,14 +15,14 @@ MonoBehaviour:
   displayName: Crab
   moveSpeed: 2.5
   acceleration: 6
-  detectionRange: 8
-  loseInterestRange: 12
+  detectionRange: 12
+  loseInterestRange: 16
   contactDamage: 15
   contactPush: 6
   attackCooldown: 1
-  stunThreshold: 5
-  stunDuration: 3
-  stunDecayPerSecond: 15
+  stunThreshold: 50
+  stunDuration: 10
+  stunDecayPerSecond: 5
   salvageAmount: 3
   fleeDuration: 5
   tugProfile: {fileID: 11400000, guid: bb2a6a330fae4a43b156aea5c858572d, type: 2}

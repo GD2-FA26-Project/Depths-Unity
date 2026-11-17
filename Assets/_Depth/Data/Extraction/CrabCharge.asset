@@ -21,4 +21,4 @@ MonoBehaviour:
   recoverTime: 0.6
   dazedTime: 1.2
   dazedOffset: 0
-  dazedReward: 0.15
+  dazedReward: 0.06

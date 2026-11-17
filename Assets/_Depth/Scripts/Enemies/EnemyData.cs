@@ -24,10 +24,11 @@ namespace Depths.Enemies
         public float acceleration = 6f;
 
         [Header("Senses")]
-        [Tooltip("Starts chasing when the sub comes this close, in units.")]
+        [Tooltip("Starts chasing (a coral: starts shooting) when the sub comes this close, in units.")]
         public float detectionRange = 8f;
 
-        [Tooltip("Gives up the chase when the sub gets this far away, in units. Should be larger than Detection Range.")]
+        [Tooltip("Gives up the chase (a coral: stops shooting) when the sub gets this far away, in units. " +
+                 "Should be larger than Detection Range.")]
         public float loseInterestRange = 12f;
 
         [Header("Attack")]

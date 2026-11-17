@@ -8,6 +8,8 @@ namespace Depths.Combat
     // The kicks: what the player feels at the big moments of a tug of war. The creature rattles, and the
     // whole picture is thrown in the direction of the pull and rings out. On top of that come flashes and sparks.
     // Only looks: nothing here changes the fight. Nothing kicks during a warning, so the player can read the timing.
+    // One cue plays during a warning instead: the creature's Surge Shine (Enemy.PlayTugShine), which tells the
+    // player to dodge now.
     //
     // The screen shake needs a Cinemachine Impulse Listener on the DiveCamera. Without one there is simply no shake.
     public partial class Claw
@@ -51,6 +53,11 @@ namespace Depths.Combat
         {
             if (moment == TugMoment.None)
             {
+                return;
+            }
+            if (moment == TugMoment.SurgeShine)
+            {
+                latchedEnemy.PlayTugShine(); // A cue, not a kick: nothing shakes during a warning.
                 return;
             }
 

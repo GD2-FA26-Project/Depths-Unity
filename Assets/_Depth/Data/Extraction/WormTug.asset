@@ -16,6 +16,7 @@ MonoBehaviour:
   creatureAcceleration: 10
   phases:
   - {fileID: 11400000, guid: af98840f30344e789890bc17836136ef, type: 2}
+  - {fileID: 11400000, guid: bf0bf9f91d5c4ad0aca434a31bc2464e, type: 2}
   steadyTime: 2
   distanceToWin: 15
   letGoSpeed: 2
