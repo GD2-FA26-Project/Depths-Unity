@@ -29,6 +29,14 @@ namespace Depths.Enemies
         [Tooltip("Seconds the player must drag on the rope before the coral comes loose. Placeholder: tune it.")]
         [SerializeField] private float holdTime = 1f;
 
+        [Header("Audio")]
+        [SerializeField] private AudioSource audioSource;
+
+        [SerializeField] private AudioClip shootSound;
+
+        [SerializeField] private float shootVolume = 0.4f;
+
+
         // Below this speed toward the sub, the rope isn't really dragging the coral.
         private const float DragSpeedMin = 0.01f;
 
@@ -156,6 +164,8 @@ namespace Depths.Enemies
                 aimErrorDegrees
             );
 
+            PlaySound(shootSound, shootVolume); //Plays the coral shooting sound
+
             // Convert angle into a shooting direction.
             Vector2 shootDirection = new Vector2(
                 Mathf.Cos(aimAngle * Mathf.Deg2Rad),
@@ -188,5 +198,14 @@ namespace Depths.Enemies
                 }
             }
         }
+
+        private void PlaySound(AudioClip clip, float volume = 1f)
+        {
+            if (audioSource != null && clip != null)
+            {
+                audioSource.PlayOneShot(clip, volume);
+            }
+        }
+
     }
 }
