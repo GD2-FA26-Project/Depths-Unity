@@ -13,7 +13,17 @@ MonoBehaviour:
   m_Name: intestine
   m_EditorClassIdentifier: Assembly-CSharp::Depths.World.RoomData
   prefab: {fileID: 2505480715318018937, guid: 3aa069cb3419f4a8480261c0e1a62c8a, type: 3}
-  type: 1
+  type: 2
   weight: 1
   maxUsesPerDive: 2
-  enemyCombinations: []
+  enemyCombinations:
+  - name: two corals
+    weight: 1
+    enemies:
+    - {fileID: 2716349876349284171, guid: 86c4c32586916664a8e7da3664d08df1, type: 3}
+    - {fileID: 2716349876349284171, guid: 86c4c32586916664a8e7da3664d08df1, type: 3}
+  - name: two crabs
+    weight: 1
+    enemies:
+    - {fileID: 4770705196932563386, guid: a65a1a15c2e642c40a0a35f519fdb1e2, type: 3}
+    - {fileID: 4770705196932563386, guid: a65a1a15c2e642c40a0a35f519fdb1e2, type: 3}

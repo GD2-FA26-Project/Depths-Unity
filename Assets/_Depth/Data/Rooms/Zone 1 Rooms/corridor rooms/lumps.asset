@@ -13,7 +13,11 @@ MonoBehaviour:
   m_Name: lumps
   m_EditorClassIdentifier: Assembly-CSharp::Depths.World.RoomData
   prefab: {fileID: 6254560620747421268, guid: dfab3e214784c4f26845d1c1202fa63d, type: 3}
-  type: 1
+  type: 3
   weight: 1
   maxUsesPerDive: 2
-  enemyCombinations: []
+  enemyCombinations:
+  - name: worm
+    weight: 1
+    enemies:
+    - {fileID: 5859856283732659571, guid: 3ba3f7a21bc53e047addc5b54664ead4, type: 3}
