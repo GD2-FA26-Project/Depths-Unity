@@ -45,91 +45,95 @@ namespace Depths.Enemies {
 
         void Start()
         {
-            armLaunchCooldown = armLaunchTime;
+            // armLaunchCooldown = armLaunchTime;
 
-            armHomeLocal = new Vector3[arms.Count];
-            for (int i = 0; i < arms.Count; i++)
-            {
-                armHomeLocal[i] = pivot.InverseTransformPoint(arms[i].position);
-            }
+            // armHomeLocal = new Vector3[arms.Count];
+            // for (int i = 0; i < arms.Count; i++)
+            // {
+            //     armHomeLocal[i] = pivot.InverseTransformPoint(arms[i].position);
+            // }
         }
 
         protected override void FixedUpdate()
         {
-            chasedThisStep = false;
+            // chasedThisStep = false;
             base.FixedUpdate();
 
-            // The base class only calls ChaseMovement while chasing. If we were mid-thrust or mid-retract
-            // and the chase ended, send the blade home and go back to spinning instead of freezing.
-            if (!chasedThisStep && currBladeState != BladeState.Spin)
-            {
-                ResetBlades();
-            }
+            // // The base class only calls ChaseMovement while chasing. If we were mid-thrust or mid-retract
+            // // and the chase ended, send the blade home and go back to spinning instead of freezing.
+            // if (!chasedThisStep && currBladeState != BladeState.Spin)
+            // {
+            //     ResetBlades();
+            // }
         }
 
         protected override void ChaseMovement(Vector2 toSub)
         {
-            chasedThisStep = true;
+            base.ChaseMovement(toSub);
+            pivot.Rotate(Vector3.forward * rotationSpeed * Time.deltaTime);
 
-            if (currBladeState == BladeState.Spin)
-            {
-                base.ChaseMovement(toSub);
-                pivot.Rotate(Vector3.forward * rotationSpeed * Time.deltaTime);
-                armLaunchCooldown -= Time.deltaTime;
-                if (armLaunchCooldown <= 0 && arms.Count > 0)
-                {
-                    currBladeState = BladeState.Thrust;
-                    // toSub is the full vector to the sub, so this is the sub's actual position.
-                    lastKnownSubPos = body.position + toSub;
+            // chasedThisStep = true;
 
-                    closestBladeIndex = 0;
-                    closestBladeToSub = arms[0];
-                    float closestSqrDist = (lastKnownSubPos - arms[0].position).sqrMagnitude;
-                    for (int i = 1; i < arms.Count; i++)
-                    {
-                        float sqrDist = (lastKnownSubPos - arms[i].position).sqrMagnitude;
-                        if (sqrDist < closestSqrDist)
-                        {
-                            closestSqrDist = sqrDist;
-                            closestBladeIndex = i;
-                            closestBladeToSub = arms[i];
-                        }
-                    }
-                }
-            }
-            else if (currBladeState == BladeState.Thrust)
-            {
-                Vector2 newPos = Vector2.MoveTowards(closestBladeToSub.position, lastKnownSubPos,
-                    bladeThrustSpeed * Time.deltaTime);
-                closestBladeToSub.MovePosition(newPos);
-                if ((newPos - lastKnownSubPos).sqrMagnitude < 0.0001f)
-                {
-                    currBladeState = BladeState.Retract;
-                }
-            }
-            else if (currBladeState == BladeState.Retract)
-            {
-                Vector2 home = pivot.TransformPoint(armHomeLocal[closestBladeIndex]);
-                Vector2 newPos = Vector2.MoveTowards(closestBladeToSub.position, home,
-                    bladeThrustSpeed * Time.deltaTime);
-                closestBladeToSub.MovePosition(newPos);
-                if ((newPos - home).sqrMagnitude < 0.0001f)
-                {
-                    currBladeState = BladeState.Spin;
-                    armLaunchCooldown = armLaunchTime;
-                }
-            }
-        }
+        //     if (currBladeState == BladeState.Spin)
+        //     {
+        //         base.ChaseMovement(toSub);
+        //         pivot.Rotate(Vector3.forward * rotationSpeed * Time.deltaTime);
+        //         armLaunchCooldown -= Time.deltaTime;
+        //         if (armLaunchCooldown <= 0 && arms.Count > 0)
+        //         {
+        //             currBladeState = BladeState.Thrust;
+        //             // toSub is the full vector to the sub, so this is the sub's actual position.
+        //             lastKnownSubPos = body.position + toSub;
 
-        // Snaps the launched blade back to its resting spot and goes back to spinning.
-        private void ResetBlades()
-        {
-            if (closestBladeToSub != null)
-            {
-                closestBladeToSub.MovePosition(pivot.TransformPoint(armHomeLocal[closestBladeIndex]));
-            }
-            currBladeState = BladeState.Spin;
-            armLaunchCooldown = armLaunchTime;
+        //             closestBladeIndex = 0;
+        //             closestBladeToSub = arms[0];
+        //             float closestSqrDist = (lastKnownSubPos - arms[0].position).sqrMagnitude;
+        //             for (int i = 1; i < arms.Count; i++)
+        //             {
+        //                 float sqrDist = (lastKnownSubPos - arms[i].position).sqrMagnitude;
+        //                 if (sqrDist < closestSqrDist)
+        //                 {
+        //                     closestSqrDist = sqrDist;
+        //                     closestBladeIndex = i;
+        //                     closestBladeToSub = arms[i];
+        //                 }
+        //             }
+        //         }
+        //     }
+        //     else if (currBladeState == BladeState.Thrust)
+        //     {
+        //         Vector2 newPos = Vector2.MoveTowards(closestBladeToSub.position, lastKnownSubPos,
+        //             bladeThrustSpeed * Time.deltaTime);
+        //         closestBladeToSub.MovePosition(newPos);
+        //         if ((newPos - lastKnownSubPos).sqrMagnitude < 0.0001f)
+        //         {
+        //             currBladeState = BladeState.Retract;
+        //         }
+        //     }
+        //     else if (currBladeState == BladeState.Retract)
+        //     {
+        //         Vector2 home = pivot.TransformPoint(armHomeLocal[closestBladeIndex]);
+        //         Vector2 newPos = Vector2.MoveTowards(closestBladeToSub.position, home,
+        //             bladeThrustSpeed * Time.deltaTime);
+        //         closestBladeToSub.MovePosition(newPos);
+        //         if ((newPos - home).sqrMagnitude < 0.0001f)
+        //         {
+        //             currBladeState = BladeState.Spin;
+        //             armLaunchCooldown = armLaunchTime;
+        //         }
+        //     }
+        // }
+
+        // // Snaps the launched blade back to its resting spot and goes back to spinning.
+        // private void ResetBlades()
+        // {
+        //     if (closestBladeToSub != null)
+        //     {
+        //         closestBladeToSub.MovePosition(pivot.TransformPoint(armHomeLocal[closestBladeIndex]));
+        //     }
+        //     currBladeState = BladeState.Spin;
+        //     armLaunchCooldown = armLaunchTime;
+        // }
         }
     }
 }
