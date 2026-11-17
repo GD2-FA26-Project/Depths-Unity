@@ -54,6 +54,8 @@ namespace Depths.Player
             body.linearVelocity += hit.Push;
             run.Hull = Mathf.Max(run.Hull - hit.Damage, 0f);
             invulnerableUntil = Time.time + invulnerableTime;
+            
+            PlaySound(hitSound, 0.03f); //Plays sound effect when hit
 
             if (run.Hull <= 0f)
             {
@@ -95,6 +97,8 @@ namespace Depths.Player
             isDestroyed = true;
             StopAiming();                      // Submarine.Weapons.cs
             input.DisableGameplayInput();
+
+            PlaySound(deathsound, 1f); //Plays sound effect when dies
 
             body.simulated = false;          // No more collisions or movement.
             hullRenderer.enabled = false;    // Placeholder for an explosion effect.

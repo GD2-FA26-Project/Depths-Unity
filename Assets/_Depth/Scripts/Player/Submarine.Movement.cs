@@ -126,6 +126,8 @@ namespace Depths.Player
 
             body.linearVelocity = velocity;
             accelerationBoost = 1f; // Used up: a boost only lasts one physics step.
+
+            UpdateEngineSound(); //Plays the engine sound
         }
 
         // Moves one axis of the velocity a small step toward the speed the player wants.
@@ -196,6 +198,8 @@ namespace Depths.Player
                 return; // No dodging out of a claw shot. (Not while latched: the tug of war needs the dodge.)
             }
 
+            PlaySound(boostSound, 0.1f); // Plays boost sound effect
+            
             nextDodgeTime = Time.time + dodgeCooldown;
             dodgeCount++;
             body.linearVelocity += GetDodgeDirection() * dodgeSpeed;

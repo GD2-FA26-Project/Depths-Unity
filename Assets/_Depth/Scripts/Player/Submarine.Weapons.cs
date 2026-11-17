@@ -212,6 +212,11 @@ namespace Depths.Player
             {
                 UpdateClawShot();
             }
+
+            if (activeClaw == null && hookAudioSource.isPlaying) //stops the hook reel sound
+            {
+                hookAudioSource.Stop();
+            }
         }
 
         // The array that holds a slot's weapons.
@@ -332,7 +337,9 @@ namespace Depths.Player
                 return;
             }
             nextStunFireTime = Time.time + weapon.fireCooldown;
-
+            
+            PlaySound(StunSound, 0.05f); //Stun weapon sound effect
+            
             Projectile projectile = Instantiate(weapon.projectilePrefab, GetMuzzlePosition(weapon), GetMuzzleRotation());
             projectile.Launch(aimDirection, weapon);
         }
@@ -458,7 +465,12 @@ namespace Depths.Player
             WeaponData weapon = GetActiveWeapon();
             nextExtractionFireTime = Time.time + weapon.fireCooldown;
 
+            
             activeClaw = Instantiate(weapon.clawPrefab, GetMuzzlePosition(weapon), GetMuzzleRotation());
+
+            hookAudioSource.clip = hookSound;
+            hookAudioSource.Play(); //plays the shoock reel sound
+
             activeClaw.Launch(this, aimDirection, weapon);
         }
 

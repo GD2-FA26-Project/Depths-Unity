@@ -169,6 +169,29 @@ namespace Depths.Player
                  "A looser rope shakes it less. 0 = no shake.")]
         [SerializeField] private float pullShake = 0.06f;
 
+        [Header("Audio Non-Constant")]
+        [SerializeField] private AudioSource sfxSource;
+
+        [Tooltip("Sound when sub is hit by an entity.")]
+        [SerializeField] private AudioClip hitSound;
+        [Tooltip("Sound when the sub shoots the stun weapon.")]
+        [SerializeField] private AudioClip StunSound;
+        [Tooltip("Sound when the sub uses the boost.")]
+        [SerializeField] private AudioClip boostSound;
+        [Tooltip("Sound when the sub dies.")]
+        [SerializeField] private AudioClip deathsound;
+
+        [Header("Movement Audio")]
+        [SerializeField] private AudioSource engineSource;
+        [Tooltip("Sound when the sub moves .")]
+        [SerializeField] private AudioClip movementSound;
+
+        [Header("Hook Reel Audio")]
+        [SerializeField] private AudioSource hookAudioSource;
+        [Tooltip("Sound when the sub shoots the hook.")]
+        [SerializeField] private AudioClip hookSound;
+
+
         /// <summary>
         /// The player's sub that is currently in the scene, or null if there is none.
         /// Enemies use it to know whom to chase; GameFlow and the BaseScreen use it to find the sub.
@@ -399,5 +422,40 @@ namespace Depths.Player
             }
             return autoSteering;
         }
+
+        //Method to play the given sound effects
+        private void PlaySound(AudioClip clip, float volume)
+        {
+            if (sfxSource != null && clip != null)
+            {
+                sfxSource.PlayOneShot(clip, volume);
+            }
+        }
+
+        //Method to play the constant engine sound
+        private void UpdateEngineSound()
+        {
+            engineSource.clip = movementSound;
+
+            float speed = body.linearVelocity.magnitude;
+
+            if (!engineSource.isPlaying)
+            {
+                engineSource.Play();
+            }
+
+            float targetVolume = Mathf.Clamp01(speed / horizontalMaxSpeed) * 0.01f;
+            engineSource.volume = Mathf.MoveTowards(
+                engineSource.volume,
+                targetVolume,
+                Time.fixedDeltaTime
+            );
+
+            engineSource.pitch = Mathf.Lerp(
+                0.8f,
+                1.3f,
+                speed / horizontalMaxSpeed
+            );
+        }
     }
-}
+    }
