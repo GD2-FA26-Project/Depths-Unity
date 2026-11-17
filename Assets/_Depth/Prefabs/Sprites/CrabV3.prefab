@@ -55,7 +55,7 @@ MonoBehaviour:
   - {fileID: 4766127303123284288}
   - {fileID: 4384165475252225478}
   - {fileID: 2456924412937731966}
-  bladeThrsustSpeed: 30
+  bladeThrustSpeed: 30
 --- !u!50 &6961519450487709127
 Rigidbody2D:
   serializedVersion: 5
@@ -192,7 +192,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7183345193231017294, guid: 199473a0790834af2bf1389054a06aaf, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 7
+      value: 4
       objectReference: {fileID: 0}
     - target: {fileID: 7183345193231017294, guid: 199473a0790834af2bf1389054a06aaf, type: 3}
       propertyPath: m_LocalPosition.y
@@ -263,7 +263,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7183345193231017294, guid: 199473a0790834af2bf1389054a06aaf, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -7
+      value: -4
       objectReference: {fileID: 0}
     - target: {fileID: 7183345193231017294, guid: 199473a0790834af2bf1389054a06aaf, type: 3}
       propertyPath: m_LocalPosition.z
@@ -326,7 +326,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7183345193231017294, guid: 199473a0790834af2bf1389054a06aaf, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -7
+      value: -4
       objectReference: {fileID: 0}
     - target: {fileID: 7183345193231017294, guid: 199473a0790834af2bf1389054a06aaf, type: 3}
       propertyPath: m_LocalPosition.y
@@ -397,7 +397,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7183345193231017294, guid: 199473a0790834af2bf1389054a06aaf, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 6
+      value: 4
       objectReference: {fileID: 0}
     - target: {fileID: 7183345193231017294, guid: 199473a0790834af2bf1389054a06aaf, type: 3}
       propertyPath: m_LocalPosition.z
