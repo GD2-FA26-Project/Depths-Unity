@@ -17,7 +17,7 @@ MonoBehaviour:
   weight: 1
   maxUsesPerDive: 2
   enemyCombinations:
-  - name: worm left crab right
+  - name: worm left, crab right
     weight: 1
     enemies:
     - {fileID: 5859856283732659571, guid: 3ba3f7a21bc53e047addc5b54664ead4, type: 3}

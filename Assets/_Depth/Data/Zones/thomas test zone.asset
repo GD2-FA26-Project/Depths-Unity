@@ -16,7 +16,7 @@ MonoBehaviour:
   entranceRoom: {fileID: 11400000, guid: 0f56638d99d25428388c4243f4fb6276, type: 2}
   endRoom: {fileID: 11400000, guid: 52cee85e61bdf484f88fb64f27d5fd20, type: 2}
   rooms:
-  - {fileID: 11400000, guid: f8a8ba98c36af4e7aa5205a7cb6728f1, type: 2}
+  - {fileID: 11400000, guid: c5c455a4e44074dbdb6dfb13d1277675, type: 2}
   minPathRooms: 1
   maxPathRooms: 1
   doorCapPrefab: {fileID: 7191172487656010818, guid: a8ebb075c21511d4b9f4e62bff782fa4, type: 3}

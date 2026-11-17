@@ -16,4 +16,9 @@ MonoBehaviour:
   type: 1
   weight: 1
   maxUsesPerDive: 2
-  enemyCombinations: []
+  enemyCombinations:
+  - name: two coral
+    weight: 1
+    enemies:
+    - {fileID: 7847340239868251135, guid: c94b5c6a803a9dc479008cb7de557ace, type: 3}
+    - {fileID: 7847340239868251135, guid: c94b5c6a803a9dc479008cb7de557ace, type: 3}
