@@ -99,6 +99,10 @@ namespace Depths.Enemies
         private bool tugLooksShown;   // the art has been moved and must be put back after the duel
         private float shakeSeed;      // so two creatures don't shake in step
 
+        // Every switched-on enemy in the scene (for AnyStunned). Each one adds itself in OnEnable and removes
+        // itself in OnDisable.
+        private static readonly List<Enemy> enabledEnemies = new List<Enemy>();
+
         // ---------------------------------------------------------------- Unity events
 
         protected virtual void Awake()
@@ -117,6 +121,17 @@ namespace Depths.Enemies
 
             FindVisuals();
             shakeSeed = Random.value * 100f;
+        }
+
+        protected virtual void OnEnable()
+        {
+            enabledEnemies.Add(this);
+        }
+
+        // Also runs when Play mode exits, so the list never keeps enemies from an old Play session.
+        protected virtual void OnDisable()
+        {
+            enabledEnemies.Remove(this);
         }
 
         // Thinking and moving go in FixedUpdate, in step with physics.
@@ -206,6 +221,25 @@ namespace Depths.Enemies
             });
 
             RecoilAfterAttack(pushDirection);
+        }
+
+        /// <summary>
+        /// Whether any enemy in the scene is stunned right now. GameFlow checks it every frame while diving,
+        /// to open the extraction tips the first time the player stuns one.
+        ///
+        /// Example:  if (Enemy.AnyStunned()) { /* explain the claw */ }
+        /// </summary>
+        /// <returns>true if at least one switched-on enemy is stunned; false otherwise.</returns>
+        public static bool AnyStunned()
+        {
+            foreach (Enemy enemy in enabledEnemies)
+            {
+                if (enemy.state == State.Stunned)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>

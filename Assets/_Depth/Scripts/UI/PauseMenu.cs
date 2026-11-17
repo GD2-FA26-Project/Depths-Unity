@@ -5,7 +5,8 @@ using UnityEngine.UIElements;
 namespace Depths.UI
 {
     /// <summary>
-    /// THE PAUSE MENU: the popup while the game is paused (Escape during the dive), and the controls page.
+    /// THE PAUSE MENU: the popup while the game is paused (Escape during the dive), the controls page, and the
+    /// popups GameFlow opens by itself (the intro, the extraction tips).
     ///   Pause menu page:
     ///     - RESUME:    back to the dive, everything exactly where it was (Escape does the same).
     ///     - CONTROLS:  opens the controls page.
@@ -13,17 +14,23 @@ namespace Depths.UI
     ///     - END DIVE:  ends the dive here and opens the results popup; the salvage is kept.
     ///   Controls page: the list of every key. CLOSE (or Escape) goes back to the menu, or to the dive when the page
     ///     opened by itself (GameFlow opens it the first time the player takes over the sub).
+    ///   Extraction tips page: how to extract from a stunned creature. GameFlow opens it (paused) the first time the
+    ///     player stuns one. GOT IT (or Escape) goes back to the dive.
+    ///   Intro page: the game's goal, before the base. Not a pause (the phase is Intro), but the same kind of popup,
+    ///     so it lives here. START opens the base.
     ///
-    /// Owns: showing the pause menu page and the controls page, and their buttons.
+    /// Owns: showing these pages, and their buttons.
     /// Never does: pause, resume, switch pages or end anything itself. GameFlow handles the keys, the freeze and
-    ///       which page shows; the buttons only ASK GameFlow (Resume, OpenPausePage, ClosePausePage, EndDiveEarly).
+    ///       which page shows; the buttons only ASK GameFlow (Resume, OpenPausePage, ClosePausePage, EndDiveEarly,
+    ///       CloseIntro).
     ///
-    /// Visibility rule: the menu page while GameFlow.Current.GetPausePage() is Menu, the controls page while it is
-    /// Controls (pausing is not a phase: the phase stays Diving).
+    /// Visibility rule: each pause page while GameFlow.Current.GetPausePage() is its page (Menu, Controls,
+    /// ExtractionTips; pausing is not a phase: the phase stays Diving). The intro page while the phase is Intro.
     ///
     /// To change...
-    ///   - the buttons, the list of keys:  _Depth/UI/Pause.uxml (the keys are typed in by hand: see "Change or add
-    ///                                     a key" in ARCHITECTURE.md). A new button also needs a line in Start.
+    ///   - the buttons, the list of keys, the popups' text:  _Depth/UI/Pause.uxml (the keys are typed in by hand:
+    ///                                     see "Change or add a key" in ARCHITECTURE.md). A new button also needs a line in Start.
+    ///   - when the intro and the tips open, or switching them off:  GameFlow.
     ///   - how it looks:                   Popup.uss (shared with the results popup).
     ///
     /// Setup: the PauseMenu prefab (_Depth/Prefabs/UI) in every scene with a sub: a UIDocument
@@ -41,9 +48,15 @@ namespace Depths.UI
         private const string MapButtonName = "map-button";
         private const string EndDiveButtonName = "end-dive-button";
         private const string ControlsCloseButtonName = "controls-close-button";
+        private const string TipsPageName = "tips-page";
+        private const string TipsCloseButtonName = "tips-close-button";
+        private const string IntroPageName = "intro-page";
+        private const string IntroCloseButtonName = "intro-close-button";
 
         private VisualElement menu;
         private VisualElement controlsPage;
+        private VisualElement tipsPage;
+        private VisualElement introPage;
 
         // ---------------------------------------------------------------- Unity events
 
@@ -61,6 +74,8 @@ namespace Depths.UI
             VisualElement root = GetComponent<UIDocument>().rootVisualElement;
             menu = root.Q<VisualElement>(MenuName);
             controlsPage = root.Q<VisualElement>(ControlsPageName);
+            tipsPage = root.Q<VisualElement>(TipsPageName);
+            introPage = root.Q<VisualElement>(IntroPageName);
 
             // A click can't be polled, so each button gets the method to run when it is clicked.
             root.Q<Button>(ResumeButtonName).clicked += Resume;
@@ -68,17 +83,24 @@ namespace Depths.UI
             root.Q<Button>(MapButtonName).clicked += OpenMap;
             root.Q<Button>(EndDiveButtonName).clicked += EndDive;
             root.Q<Button>(ControlsCloseButtonName).clicked += ClosePage;
+            root.Q<Button>(TipsCloseButtonName).clicked += ClosePage;
+            root.Q<Button>(IntroCloseButtonName).clicked += CloseIntro;
 
             ShowOnlyWhen(menu, false);
             ShowOnlyWhen(controlsPage, false);
+            ShowOnlyWhen(tipsPage, false);
+            ShowOnlyWhen(introPage, false);
         }
 
-        // Visibility rule: each page only while it is GameFlow's pause page. (Update still runs while the world is frozen.)
+        // Visibility rule: each pause page only while it is GameFlow's pause page; the intro only during Intro.
+        // (Update still runs while the world is frozen.)
         private void Update()
         {
             PausePage page = GameFlow.Current.GetPausePage();
             ShowOnlyWhen(menu, page == PausePage.Menu);
             ShowOnlyWhen(controlsPage, page == PausePage.Controls);
+            ShowOnlyWhen(tipsPage, page == PausePage.ExtractionTips);
+            ShowOnlyWhen(introPage, GameFlow.Current.GetPhase() == GamePhase.Intro);
         }
 
         // Shows the element if 'shown' is true, hides it otherwise.
@@ -122,10 +144,17 @@ namespace Depths.UI
             GameFlow.Current.EndDiveEarly();
         }
 
-        // CLOSE on the controls page: back to the menu, or to the dive if the pause started on this page.
+        // CLOSE on the controls page, GOT IT on the tips: back to the menu, or to the dive if the pause started on
+        // this page.
         private void ClosePage()
         {
             GameFlow.Current.ClosePausePage();
+        }
+
+        // START on the intro: GameFlow opens the base.
+        private void CloseIntro()
+        {
+            GameFlow.Current.CloseIntro();
         }
     }
 }

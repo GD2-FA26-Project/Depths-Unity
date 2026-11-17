@@ -118,3 +118,15 @@
     font-size: 18px;
     white-space: normal;
 }
+
+/* ---------- The extraction tips (Pause.uxml) ---------- */
+
+/* A short paragraph told like a hint, under the key rows: full width, wraps, a little softer than the keys. */
+.popup-story {
+    margin: 10px 0 4px 0;
+    padding: 0;
+    color: rgb(210, 210, 210);
+    font-size: 18px;
+    -unity-font-style: italic;
+    white-space: normal;
+}

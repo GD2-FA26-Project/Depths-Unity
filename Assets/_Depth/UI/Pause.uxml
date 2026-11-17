@@ -1,6 +1,7 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
-    <!-- The pause menu and the controls page: only one visible at a time (GameFlow decides which:
-         GameFlow.GetPausePage()). The map is its own screen (Map.uxml).
+    <!-- The pause menu, the controls page, and the popups that open by themselves (intro, extraction tips):
+         only one visible at a time (GameFlow decides which: GameFlow.GetPausePage(), and GetPhase() for the intro).
+         The map is its own screen (Map.uxml).
          Structure only: how they look is in Popup.uss (shared with the results popup), the buttons are handled
          by PauseMenu.cs. Elements with a "name" are the ones PauseMenu.cs looks up; don't rename them without
          changing PauseMenu.cs. -->
@@ -59,6 +60,49 @@
             </ui:VisualElement>
 
             <ui:Button name="controls-close-button" text="CLOSE" class="popup-button" />
+            <ui:Label text="Esc to close" class="popup-hint" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+
+    <!-- PAGE 3: the intro, before the base (GamePhase.Intro, not a pause). Opens by itself once per game start.
+         Keep it short: players skip long text. -->
+    <ui:VisualElement name="intro-page" class="popup-screen">
+        <ui:VisualElement class="popup-panel popup-panel--wide">
+            <ui:Label text="YOUR GOAL" class="popup-title" />
+
+            <ui:VisualElement class="key-row">
+                <ui:Label text="Dive" class="key-name" />
+                <ui:Label text="Go as deep as you can." class="key-action" />
+            </ui:VisualElement>
+            <ui:VisualElement class="key-row">
+                <ui:Label text="Hunt" class="key-name" />
+                <ui:Label text="Stun creatures, then extract their resources." class="key-action" />
+            </ui:VisualElement>
+
+            <ui:Button name="intro-close-button" text="START" class="popup-button" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+
+    <!-- PAGE 4: the extraction tips. Opens by itself (paused) the first time the player stuns a creature.
+         Keep it short: players skip long text.
+         CHANGE CHECKLIST: the E key is written here by hand, like on the controls page. The paragraph describes the
+         creature's two moves on the rope (pulling away, lunging): a new kind of tug move may need a line here too. -->
+    <ui:VisualElement name="tips-page" class="popup-screen">
+        <ui:VisualElement class="popup-panel popup-panel--wide">
+            <ui:Label text="STUNNED!" class="popup-title" />
+
+            <ui:VisualElement class="key-row">
+                <ui:Label text="E" class="key-name" />
+                <ui:Label text="Switch to your claw and hook it." class="key-action" />
+            </ui:VisualElement>
+            <ui:VisualElement class="key-row">
+                <ui:Label text="Pull" class="key-name" />
+                <ui:Label text="Swim away to drag it in." class="key-action" />
+            </ui:VisualElement>
+
+            <ui:Label text="It won't give up easily. Watch closely: it glows, swells or shines before it fights back. When it tries to pull away, dodge at the perfect moment to yank it back even harder. When it lunges at you, get out of its way!" class="popup-story" />
+
+            <ui:Button name="tips-close-button" text="GOT IT" class="popup-button" />
             <ui:Label text="Esc to close" class="popup-hint" />
         </ui:VisualElement>
     </ui:VisualElement>
