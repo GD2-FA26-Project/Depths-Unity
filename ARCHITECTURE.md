@@ -282,7 +282,9 @@ or has a comment pointing here. If you add such a coupling, add it here.
 The sub has two slots (stun and extraction), each holding `Submarine.WeaponsPerSlot` weapons.
 1. `Submarine.WeaponsPerSlot` (the one constant; `Hud`, `BaseScreen` and `GameFlow.SaveLoadout` read it).
 2. Sub prefab → **Stun Weapons** and **Extraction Weapons** array sizes (the sub logs an error if they don't match).
-3. `Hud.uxml`: one `stun-N` and one `extraction-N` label per weapon.
+3. `Hud.uxml`: one `stun-card-N` and one `extraction-card-N` card (with its picture and name) per weapon.
+   The card stacks in `Hud.uss` show one card in front and the rest behind it at the same spot, so for more than
+   two weapons give `.weapon-card--back` cards their own offsets.
 4. `Base.uxml`: one `stun-N-slot` and one `extraction-N-slot` button (with its picture and name) per weapon.
    The weapon blocks in `Base.uss` are sized for two weapons each: widen `.weapon-blocks` / `.weapon-block` for more.
 No key changes: pressing a slot's key again steps to its next weapon, however many there are.
@@ -335,7 +337,7 @@ No key changes: pressing a slot's key again steps to its next weapon, however ma
 
 ### Rename or add a UI element that code uses
 The UXML `name` and the constant at the top of the screen's script must match (`Hud.cs`, `BaseScreen.cs`,
-`ResultsScreen.cs`, `PauseMenu.cs`, `MapScreen.cs`, `GameFlow.cs` for `Fade.uxml`). Same for USS classes set from code (`slot--active` and `slot-weapon--selected` in `Hud.cs`, the `map-…` classes of `Map.uss` in `MapScreen.cs`).
+`ResultsScreen.cs`, `PauseMenu.cs`, `MapScreen.cs`, `GameFlow.cs` for `Fade.uxml`). Same for USS classes set from code (`slot--active` and the `weapon-card--…` classes in `Hud.cs`, the `map-…` classes of `Map.uss` in `MapScreen.cs`).
 
 ### Add a scene with a sub (e.g. a test arena)
 1. The GameFlow prefab (tick **Skip Base** if the scene has no base), the Sub, a DiveCamera, the HUD,
@@ -603,7 +605,8 @@ back toward the target.
 
 ### Run state and HUD
 - `RunState` is a ScriptableObject asset (same pattern as `InputReader`): one shared asset holding the
-  current dive's hull, oxygen, salvage, depth, equipped weapons, selected slot and extraction progress.
+  current dive's hull, oxygen, salvage, depth, equipped weapons, selected slot, extraction progress, and what
+  the HUD needs to show reloading (each slot's cooldown as 0 to 1, whether a claw is out, the mouse position).
   Its values are not serialized (they exist only while playing). `StartRun()` resets them when a dive
   starts: `GameFlow` → `Submarine.StartRun()` (the sub holds the starting hull, air and weapons) → `RunState`.
   Until then they hold the previous dive's values, so nothing reads them at the base.

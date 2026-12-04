@@ -11,8 +11,7 @@
      dim         rgb(154, 143, 122)  locked or not available yet, like faded pencil
      stamp       rgb(184, 65, 15)    the main actions (GO DIVING, BUY), "Owned", PULL AWAY
      urgent      rgb(225, 40, 20)    the extraction time's last seconds
-   Fonts: Unity's default font for now. Set the typewriter (titles, buttons) and plain (numbers) fonts
-   with -unity-font-definition when they are in the project. */
+   Fonts: see the Fonts section at the end. */
 
 /* ---------- Layout ---------- */
 

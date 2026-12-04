@@ -81,6 +81,27 @@ namespace Depths.Progression
         public bool HasDash { get; set; }
 
         /// <summary>
+        /// How ready the stun slot is to fire again, 0 to 1. 0 = just fired, 1 = ready.
+        /// Both stun weapons share one cooldown, so this is for the slot, not one weapon.
+        /// </summary>
+        public float StunCharge { get; set; }
+
+        /// <summary>
+        /// How ready the extraction slot's cooldown is, 0 to 1. 0 = just fired, 1 = done.
+        /// The slot also can't fire while a claw is out (see ClawOut).
+        /// </summary>
+        public float ExtractionCharge { get; set; }
+
+        /// <summary>Whether a claw is out (from the shot until it is back on the sub).</summary>
+        public bool ClawOut { get; set; }
+
+        /// <summary>
+        /// Where the mouse is on the screen, in pixels (0, 0 = bottom left). Only for the HUD's cooldown ring,
+        /// which is drawn around the mouse.
+        /// </summary>
+        public Vector2 AimScreenPosition { get; set; }
+
+        /// <summary>
         /// Resets everything for a new dive: full hull and oxygen, no salvage, the stun slot active and the first
         /// weapon of each slot selected.
         /// Call once when the dive starts. Game flow does this through Submarine.StartRun(),
@@ -110,6 +131,9 @@ namespace Depths.Progression
             ExtractTimeLeft = -1f;
             DodgeCharge = 1f;
             HasDash = false;   // the sub sets it right after (Submarine.StartRun)
+            StunCharge = 1f;
+            ExtractionCharge = 1f;
+            ClawOut = false;
         }
     }
 }

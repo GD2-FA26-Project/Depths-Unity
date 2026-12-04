@@ -77,6 +77,26 @@ namespace Depths.Player
             }
 
             run.DodgeCharge = 1f - Mathf.Clamp01((nextDodgeTime - Time.time) / dodgeCooldown);
+
+            // The weapon cooldowns, for the HUD's cards and the ring at the mouse.
+            run.StunCharge = GetSlotCharge(nextStunFireTime, GetWeapon(WeaponKind.Stun, selectedStunWeapon));
+            run.ExtractionCharge = GetSlotCharge(nextExtractionFireTime,
+                GetWeapon(WeaponKind.Extraction, selectedExtractionWeapon));
+            run.ClawOut = activeClaw != null;
+            run.AimScreenPosition = input.GetAimScreenPosition();
+        }
+
+        /// <summary>
+        /// How ready a slot is to fire again, from when it may fire next and the selected weapon's cooldown.
+        /// </summary>
+        /// <returns>0 = just fired, 1 = ready. 1 when the slot's place is empty or the weapon has no cooldown.</returns>
+        private float GetSlotCharge(float nextFireTime, WeaponData weapon)
+        {
+            if (weapon == null || weapon.fireCooldown <= 0f)
+            {
+                return 1f;
+            }
+            return 1f - Mathf.Clamp01((nextFireTime - Time.time) / weapon.fireCooldown);
         }
 
         // Face the direction the sub is actually moving left or right.
