@@ -8,6 +8,7 @@
      paper dark  rgb(216, 205, 176)  hover, the details note on the upgrades page
      tape        rgb(201, 184, 143)  tape strips, tabs that aren't showing, pressed buttons
      ink         rgb(58, 42, 34)     text, outlines, bar fills
+     soft ink    rgb(107, 88, 72)    quiet text for players who want more (upgrade descriptions)
      dim         rgb(154, 143, 122)  locked or not available yet, like faded pencil
      stamp       rgb(184, 65, 15)    the main actions (GO DIVING, BUY), "Owned", PULL AWAY
      urgent      rgb(225, 40, 20)    the extraction time's last seconds
@@ -153,26 +154,21 @@
     rotate: 1.5deg;
 }
 
-/* Empty for now: give it a background-image when the salvage icon is drawn. */
+/* Salvage is shown as the coin everywhere (this chip, the upgrades page, the HUD): the same core art the claw
+   carries back. Bigger here than on the upgrades page, as this chip is the shore view's main number. */
 .salvage-icon {
-    width: 45px;
-    height: 45px;
-    margin-right: 18px;
-}
-
-.salvage-caption {
-    margin: 0 18px 0 0;
-    padding: 0;
-    color: rgb(58, 42, 34);
-    font-size: 21px;
+    width: 48px;
+    height: 48px;
+    margin-right: 12px;
+    background-image: url("project://database/Assets/_Depth/Art/Projectiles/core.png?fileID=-2255356125184915743&guid=a261e5185b1bc2f47844dcbfc04beea7&type=3#core_0");
+    -unity-background-scale-mode: scale-to-fit;
 }
 
 .salvage-amount {
     margin: 0;
     padding: 0;
     color: rgb(58, 42, 34);
-    font-size: 33px;
-    -unity-font-style: bold;
+    font-size: 36px;
 }
 
 /* UPGRADES and CREATURE LOG: narrower than GO DIVING (60%) so it stays the main button. */
@@ -405,17 +401,35 @@
     background-color: rgba(0, 0, 0, 0);
 }
 
-/* The weapon already in that slot: the card with the stamp-coloured outline. */
-.picker-choice--equipped {
+/* The weapon already in that place: the card with the stamp-coloured outline and a tilted "Equipped" stamp.
+   It can't be clicked (BaseScreen.cs disables it), so its picture fades a little, but the card keeps its colour. */
+.picker-choice--equipped,
+.picker-choice--equipped:disabled {
+    opacity: 1;
     background-image: url("project://database/Assets/_Depth/Art/UI/paper_card_stamp.png");
+}
+
+.picker-choice--equipped .weapon-picture {
+    opacity: 0.55;
 }
 
 .picker-equipped-label {
     margin: 6px 0 0 0;
-    padding: 0;
+    padding: 0 6px;
     color: rgb(184, 65, 15);
     font-size: 18px;
-    -unity-font-style: bold;
+    border-width: 2px;
+    border-color: rgb(184, 65, 15);
+    rotate: -5deg;
+}
+
+/* The weapon in the slot's other place: picking it swaps the two ("Swap places", or "Move here" when this place
+   is empty). A quiet pencil note, as it can still be clicked. */
+.picker-swap-label {
+    margin: 6px 0 0 0;
+    padding: 0;
+    color: rgb(107, 88, 72);
+    font-size: 18px;
 }
 
 /* A weapon not unlocked yet (the Torpedo or the Hook before their upgrade): the faded card, can't be picked. */
@@ -481,13 +495,57 @@
     align-items: center;
 }
 
-/* "Deepest: 120 m" and "Salvage: 42" */
+/* The deepest dive ("Deepest" + the depth) and the banked salvage (a coin + the number). */
 .upgrades-stat {
+    flex-direction: row;
+    align-items: center;
     margin: 0 30px 0 0;
+}
+
+.upgrades-stat-caption {
+    margin: 0;
+    padding: 0;
+    color: rgb(107, 88, 72);
+    font-size: 21px;
+}
+
+.upgrades-stat-number {
+    margin: 0 0 0 9px;
     padding: 0;
     color: rgb(58, 42, 34);
-    font-size: 23px;
-    -unity-font-style: bold;
+    font-size: 27px;
+}
+
+/* ---------- Upgrades page icons ----------
+   Small icons in front of a number or a reason. BaseScreen.cs adds --coin or --lock to the ones it fills. */
+.upgrade-icon {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* Salvage: the same core art as the HUD. */
+.upgrade-icon--coin {
+    background-image: url("project://database/Assets/_Depth/Art/Projectiles/core.png?fileID=-2255356125184915743&guid=a261e5185b1bc2f47844dcbfc04beea7&type=3#core_0");
+}
+
+/* Not open yet: always faded pencil. lock.png is white, so the tint is its colour. */
+.upgrade-icon--lock {
+    background-image: url("project://database/Assets/_Depth/Art/UI/lock.png");
+    -unity-background-image-tint-color: rgb(154, 143, 122);
+}
+
+.upgrades-stat .upgrade-icon {
+    width: 36px;
+    height: 36px;
+}
+
+/* Both tabs are given the same height (the skill tree's, three cards high), so the window doesn't change size or
+   move when switching tabs. CHANGE CHECKLIST: a 4th card in a skill tree column needs a bigger min-height. */
+.upgrades-columns,
+.upgrades-rows {
+    min-height: 400px;
 }
 
 /* Skill tree: three columns side by side, the cards top to bottom (rows 0 m, 100 m, 180 m). */
@@ -524,7 +582,8 @@
     flex-direction: row;
 }
 
-/* One upgrade (BaseScreen.cs makes one per upgrade): its name and its state (cost, "Reach 100 m", "Owned"). */
+/* One upgrade (BaseScreen.cs makes one per upgrade): its name, and under it a status row: coin + cost,
+   lock + "Reach 100 m", or an "Owned" stamp. */
 .upgrade-card {
     width: 440px;
     height: 96px;
@@ -548,25 +607,25 @@
     margin: 0;
     padding: 0;
     color: rgb(58, 42, 34);
-    font-size: 25px;
-    -unity-font-style: bold;
+    font-size: 26px;
+}
+
+.upgrade-card-status-row {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 6px;
 }
 
 .upgrade-card-status {
-    margin: 6px 0 0 0;
+    margin: 0 0 0 8px;
     padding: 0;
     color: rgb(58, 42, 34);
-    font-size: 20px;
+    font-size: 22px;
 }
 
-/* Can be bought now: the cost in bold ink. */
-.upgrade-card--buyable .upgrade-card-status {
-    -unity-font-style: bold;
-}
-
-/* Bought: the status ("Owned") becomes a small tilted stamp. */
+/* Bought: the status ("Owned") becomes a small tilted stamp (its icon is hidden). */
 .upgrade-card--owned .upgrade-card-status {
-    align-self: flex-start;
+    margin: 0;
     padding: 0 9px;
     color: rgb(184, 65, 15);
     border-width: 3px;
@@ -597,8 +656,12 @@
     background-image: url("project://database/Assets/_Depth/Art/UI/paper_card_stamp.png");
 }
 
-/* The bottom note: the picked upgrade's name, description, what it changes, and BUY. */
+/* The bottom note, loudest first: what the upgrade changes (big), its name (small, above), its description
+   (quiet, below), and BUY. */
+/* min-height: tall enough for two change rows and a two-line description, so the window doesn't grow when
+   a card is picked. */
 .upgrade-details {
+    min-height: 216px;
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
@@ -609,35 +672,77 @@
 
 .upgrade-details-text {
     flex-shrink: 1;
+    flex-grow: 1;
 }
 
+/* The name: a small label above the big line, like a heading in the margin. */
 .upgrade-details-name {
     margin: 0;
     padding: 0;
-    color: rgb(58, 42, 34);
-    font-size: 27px;
-    -unity-font-style: bold;
+    color: rgb(154, 143, 122);
+    font-size: 20px;
+    letter-spacing: 2px;
 }
 
-.upgrade-details-description {
-    margin: 6px 0 0 0;
-    padding: 0;
-    color: rgb(58, 42, 34);
-    font-size: 21px;
-    white-space: normal;
-}
-
+/* The big lines (BaseScreen.cs makes one .upgrade-change per change): "Hull  125 -> 150". */
 .upgrade-details-changes {
-    margin: 6px 0 0 0;
+    margin: 4px 0 0 0;
+}
+
+.upgrade-change {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.upgrade-change-stat {
+    margin: 0 18px 0 0;
     padding: 0;
     color: rgb(58, 42, 34);
-    font-size: 21px;
-    -unity-font-style: bold;
+    font-size: 30px;
+}
+
+/* The value now: faded, it's what the player leaves behind. */
+.upgrade-change-old {
+    margin: 0;
+    padding: 0;
+    color: rgb(154, 143, 122);
+    font-size: 36px;
+}
+
+.upgrade-change-arrow {
+    width: 44px;
+    height: 22px;
+    margin: 0 12px;
+    background-image: url("project://database/Assets/_Depth/Art/UI/arrow.png");
+    -unity-background-image-tint-color: rgb(154, 143, 122);
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* The value after buying (or what it unlocks): the loudest text on the page. */
+.upgrade-change-new {
+    margin: 0;
+    padding: 0;
+    color: rgb(184, 65, 15);
+    font-size: 40px;
+}
+
+/* The description: quieter, for players who want to read more. */
+.upgrade-details-description {
+    margin: 10px 0 0 0;
+    padding: 0;
+    color: rgb(107, 88, 72);
+    font-size: 19px;
     white-space: normal;
 }
 
-/* BUY: the same ink stamp as GO DIVING, smaller. */
+/* BUY: the same ink stamp as GO DIVING, smaller. Inside: a label ("Buy", "Need", "Owned"), an icon (coin or
+   lock) and an amount ("45", "12 more", "Reach 100 m"), filled by BaseScreen.cs. Hidden until a card is picked. */
 .upgrade-buy-button {
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
     width: 360px;
     height: 84px;
     margin: 0 0 0 24px;
@@ -665,9 +770,25 @@
     scale: 0.97 0.97;
 }
 
-/* Nothing to buy: owned, not open yet, or not enough salvage (the text says which). */
+.upgrade-buy-label,
+.upgrade-buy-amount {
+    margin: 0;
+    padding: 0;
+    color: rgb(184, 65, 15);
+    font-size: 27px;
+}
+
+.upgrade-buy-label {
+    margin-right: 15px;
+    letter-spacing: 4px;
+}
+
+.upgrade-buy-amount {
+    margin-left: 8px;
+}
+
+/* Can't be bought: not open yet, or not enough salvage (the text says which). Faded pencil. */
 .upgrade-buy-button:disabled {
-    color: rgb(154, 143, 122);
     border-color: rgb(154, 143, 122);
     scale: 1 1;
     opacity: 1;
@@ -677,25 +798,38 @@
     border-color: rgb(154, 143, 122);
 }
 
+.upgrade-buy-button:disabled .upgrade-buy-label,
+.upgrade-buy-button:disabled .upgrade-buy-amount {
+    color: rgb(154, 143, 122);
+    opacity: 1;
+}
+
+.upgrade-buy-button:disabled .upgrade-icon--coin {
+    opacity: 0.5;
+}
+
+/* Already bought: a rust stamp, tilted further, that can't be pressed. */
+.upgrade-buy-button--owned:disabled {
+    border-color: rgb(184, 65, 15);
+    rotate: -6deg;
+}
+
+.upgrade-buy-button--owned:disabled .stamp-ring {
+    border-color: rgb(184, 65, 15);
+}
+
+.upgrade-buy-button--owned:disabled .upgrade-buy-label {
+    margin-right: 0;
+    color: rgb(184, 65, 15);
+}
+
 /* ---------- Fonts ----------
-   Titles and button labels use the typewriter font (Special Elite, Art/Fonts). Numbers, costs and longer text
-   keep Unity's default font so they stay easy to read. To give another element the typewriter look, add its
-   selector to this list. "-unity-font-definition: initial" is needed, or the theme's font asset wins.
-   The font has no bold, so these are set back to normal (Unity would fake a heavy bold). */
-.dive-button,
-.side-button,
-.back-button,
-.salvage-caption,
-.weapon-block-title,
-.weapon-name,
-.picker-title,
-.picker-close-button,
-.picker-equipped-label,
-.upgrades-tab,
-.upgrade-card-name,
-.upgrade-details-name,
-.upgrade-buy-button,
-.upgrade-card--owned .upgrade-card-status {
+   Every text on the base screen (labels and buttons, numbers too) uses the typewriter font (Special Elite,
+   Art/Fonts), so size and colour alone say what matters. ".unity-text-element" is the class Unity gives every
+   Label and Button, so new text gets it without being listed here. "-unity-font-definition: initial" is needed,
+   or the theme's font asset wins. The font has no bold, so the style is set back to normal (Unity would fake a
+   heavy bold). */
+.base-screen .unity-text-element {
     -unity-font: url("project://database/Assets/_Depth/Art/Fonts/SpecialElite-Regular.ttf");
     -unity-font-definition: initial;
     -unity-font-style: normal;

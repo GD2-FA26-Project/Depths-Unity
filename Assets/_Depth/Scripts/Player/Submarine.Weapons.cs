@@ -336,8 +336,11 @@ namespace Depths.Player
             {
                 return;
             }
-            nextStunFireTime = Time.time + weapon.fireCooldown;
-            
+            if (!cheatNoCooldowns)                       // cheat: Submarine.Cheats.cs
+            {
+                nextStunFireTime = Time.time + weapon.fireCooldown;
+            }
+
             PlaySound(StunSound, 0.05f); //Stun weapon sound effect
             
             Projectile projectile = Instantiate(weapon.projectilePrefab, GetMuzzlePosition(weapon), GetMuzzleRotation());
@@ -463,7 +466,10 @@ namespace Depths.Player
             }
 
             WeaponData weapon = GetActiveWeapon();
-            nextExtractionFireTime = Time.time + weapon.fireCooldown;
+            if (!cheatNoCooldowns)                       // cheat: Submarine.Cheats.cs
+            {
+                nextExtractionFireTime = Time.time + weapon.fireCooldown;
+            }
 
             
             activeClaw = Instantiate(weapon.clawPrefab, GetMuzzlePosition(weapon), GetMuzzleRotation());

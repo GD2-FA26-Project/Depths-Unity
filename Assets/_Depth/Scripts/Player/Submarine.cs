@@ -38,6 +38,8 @@ namespace Depths.Player
     ///                            the player has control): at 0 the sub is destroyed.
     ///   - Submarine.Visuals.cs   the hull faces where it moves (on the rope: away from the creature while pulling)
     ///                            and shakes while pulling hard; it blinks after a hit; HUD-only values (depth).
+    ///   - Submarine.Cheats.cs    testing only: the hooks the DevCheats panel uses (no damage, endless air, no
+    ///                            cooldowns, refill, teleport, win the tug). Never called by game code.
     /// This file also applies the player's upgrades when a dive starts (StartRun → "Upgrades" section): the
     /// Inspector values are the starting values (no upgrades), and owned upgrades set some of them for the dive.
     /// Every field stays in this file: the Inspector lists fields in the order they are written, and across
@@ -245,6 +247,9 @@ namespace Depths.Player
         private float autoPathLength;                // this file; Movement; the whole length of autoPath, in units
         private float autoPathTravelled;             // this file; Movement; how far along autoPath the sub is, in units
         private float dashWindowBonus;               // this file (upgrades); seconds added to every duel's dodge window
+        private bool cheatNoDamage;                  // Cheats; Health: hits still push, but take no hull
+        private bool cheatInfiniteAir;               // Cheats; Health: the air doesn't drain
+        private bool cheatNoCooldowns;               // Cheats; Weapons: both slots fire again right away
 
         // The sub has finished its auto path once it is this close to the last point, in units.
         private const float AutoPathEndDistance = 0.3f;
@@ -515,8 +520,8 @@ namespace Depths.Player
             }
         }
 
-        // Sets the one value a change is about. The only place that knows which field each UpgradeStat sets:
-        // a new stat needs a case here (CHANGE CHECKLIST, see ARCHITECTURE.md "Add an upgrade").
+        // Sets the one value a change is about. With GetStartingValue below, the only place that knows which field
+        // each UpgradeStat sets: a new stat needs a case in both (CHANGE CHECKLIST, see ARCHITECTURE.md "Add an upgrade").
         // A change to a weapon the sub isn't carrying does nothing (e.g. a Torpedo upgrade while the torpedo
         // stays at the base).
         private void ApplyUpgradeChange(UpgradeChange change)
@@ -581,6 +586,43 @@ namespace Depths.Player
                     Debug.LogWarning("Submarine: the upgrade stat " + change.stat + " has no case in " +
                                      "ApplyUpgradeChange, so it does nothing.", this);
                     break;
+            }
+        }
+
+        /// <summary>
+        /// The value a change's stat has without any upgrade: this sub's own field (the Sub prefab's value, as long
+        /// as no dive has started in this scene) or the weapon asset's field. The upgrade page shows it as the
+        /// "before" of the first upgrade to that stat ("Hull 100 -> 125").
+        /// Mirrors ApplyUpgradeChange: a new stat needs a case here too (CHANGE CHECKLIST, see ARCHITECTURE.md
+        /// "Add an upgrade").
+        ///
+        /// Example (in BaseScreen):  float start = sub.GetStartingValue(change);
+        /// </summary>
+        /// <param name="change">The change whose stat (and weapon) to read.</param>
+        /// <returns>The starting value; HasDash gives 1 or 0; 0 if the change names no weapon for a weapon stat.</returns>
+        public float GetStartingValue(UpgradeChange change)
+        {
+            switch (change.stat)
+            {
+                case UpgradeStat.MaxHull:         return maxHull;
+                case UpgradeStat.MaxOxygen:       return maxOxygen;
+                case UpgradeStat.DashCooldown:    return dodgeCooldown;
+                case UpgradeStat.DashSpeed:       return dodgeSpeed;
+                case UpgradeStat.DashWindowBonus: return dashWindowBonus;
+                case UpgradeStat.HasDash:         return hasDash ? 1f : 0f;
+            }
+
+            if (change.weapon == null)
+            {
+                return 0f;
+            }
+            switch (change.stat)
+            {
+                case UpgradeStat.WeaponFireCooldown:  return change.weapon.fireCooldown;
+                case UpgradeStat.WeaponStun:          return change.weapon.stun;
+                case UpgradeStat.WeaponClawRange:     return change.weapon.clawRange;
+                case UpgradeStat.WeaponRecoveryBoost: return change.weapon.recoveryBoost;
+                default:                              return 0f;
             }
         }
 

@@ -237,9 +237,14 @@ namespace Depths.Progression
             File.WriteAllText(GetSavePath(), JsonUtility.ToJson(data, true));   // true = readable, one value per line
         }
 
-        // For testing: shows up in the ⋮ menu at the top of the Profile asset's Inspector.
+        /// <summary>
+        /// For testing: deletes the save file and starts this Profile as a new player. Also in the ⋮ menu at the top
+        /// of the Profile asset's Inspector, and in the DevCheats panel (which then reloads the scene).
+        ///
+        /// Example:  profile.DeleteSaveFile();
+        /// </summary>
         [ContextMenu("Delete Save File")]
-        private void DeleteSaveFile()
+        public void DeleteSaveFile()
         {
             string path = GetSavePath();
             if (File.Exists(path))

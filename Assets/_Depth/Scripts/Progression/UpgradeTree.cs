@@ -22,8 +22,9 @@ namespace Depths.Progression
     /// the weapon (see UpgradeTree.IsWeaponStat). The others belong to the sub itself.
     ///
     /// CHANGE CHECKLIST (see ARCHITECTURE.md, "Add an upgrade"): a new stat also needs one case in
-    /// Submarine.ApplyUpgradeChange, the only place that knows which field each stat sets, and one case in
-    /// UpgradeTree.DescribeChange, the words the upgrade page shows for it.
+    /// Submarine.ApplyUpgradeChange and Submarine.GetStartingValue, the only places that know which field each
+    /// stat sets, and one case in UpgradeTree.GetStatName (and FormatValue if it has a unit), the words the
+    /// upgrade page shows for it.
     /// </summary>
     public enum UpgradeStat
     {
@@ -142,30 +143,99 @@ namespace Depths.Progression
         }
 
         /// <summary>
-        /// One change in words for the upgrade page, with the new value, e.g. "Gun fire cooldown: 0.15 s".
+        /// What a change is about, in words for the upgrade page, e.g. "Hull", "Gun fire cooldown". For HasDash,
+        /// the thing it unlocks: "Dash (Space)" (see IsUnlockStat).
         /// Next to the UpgradeStat list on purpose: a new stat needs a case here too (CHANGE CHECKLIST).
         ///
-        /// Example:  label.text = UpgradeTree.DescribeChange(change);
+        /// Example:  nameLabel.text = UpgradeTree.GetStatName(change);
         /// </summary>
-        /// <param name="change">The change to describe.</param>
-        /// <returns>A short line of text.</returns>
-        public static string DescribeChange(UpgradeChange change)
+        /// <param name="change">The change to name.</param>
+        /// <returns>A few words, starting with a capital.</returns>
+        public static string GetStatName(UpgradeChange change)
         {
             string weaponName = change.weapon != null ? change.weapon.displayName + " " : "";
             switch (change.stat)
             {
-                case UpgradeStat.MaxHull:             return "Hull: " + change.value;
-                case UpgradeStat.MaxOxygen:           return "Air: " + change.value + " s";
-                case UpgradeStat.DashCooldown:        return "Dash cooldown: " + change.value + " s";
-                case UpgradeStat.DashSpeed:           return "Dash speed: " + change.value;
-                case UpgradeStat.DashWindowBonus:     return "Time to dash out of a creature's move: +" + change.value + " s";
-                case UpgradeStat.HasDash:             return change.value > 0f ? "Unlocks the dash (Space)" : "No dash";
-                case UpgradeStat.WeaponFireCooldown:  return weaponName + "fire cooldown: " + change.value + " s";
-                case UpgradeStat.WeaponStun:          return weaponName + "stun: " + change.value;
-                case UpgradeStat.WeaponClawRange:     return weaponName + "range: " + change.value;
-                case UpgradeStat.WeaponRecoveryBoost: return weaponName + "rope recovery: " + change.value;
-                default:                              return weaponName + change.stat + ": " + change.value;
+                case UpgradeStat.MaxHull:             return "Hull";
+                case UpgradeStat.MaxOxygen:           return "Air";
+                case UpgradeStat.DashCooldown:        return "Dash cooldown";
+                case UpgradeStat.DashSpeed:           return "Dash speed";
+                case UpgradeStat.DashWindowBonus:     return "Time to dash out of a move";
+                case UpgradeStat.HasDash:             return "Dash (Space)";
+                case UpgradeStat.WeaponFireCooldown:  return weaponName + "fire cooldown";
+                case UpgradeStat.WeaponStun:          return weaponName + "stun";
+                case UpgradeStat.WeaponClawRange:     return weaponName + "range";
+                case UpgradeStat.WeaponRecoveryBoost: return weaponName + "rope recovery";
+                default:                              return weaponName + change.stat;
             }
+        }
+
+        /// <summary>
+        /// One value of a stat as the upgrade page shows it, with its unit, e.g. "230 s", "+0.1 s", "150".
+        /// Next to the UpgradeStat list on purpose: a stat with a unit needs a case here (CHANGE CHECKLIST).
+        ///
+        /// Example:  newLabel.text = UpgradeTree.FormatValue(change.stat, change.value);
+        /// </summary>
+        /// <param name="stat">Which stat the value belongs to (it decides the unit).</param>
+        /// <param name="value">The value to show.</param>
+        /// <returns>The value as text, e.g. "0.15 s".</returns>
+        public static string FormatValue(UpgradeStat stat, float value)
+        {
+            switch (stat)
+            {
+                case UpgradeStat.MaxOxygen:
+                case UpgradeStat.DashCooldown:
+                case UpgradeStat.WeaponFireCooldown:
+                    return value + " s";
+                case UpgradeStat.DashWindowBonus:
+                    return "+" + value + " s";
+                default:
+                    return value.ToString();
+            }
+        }
+
+        /// <summary>
+        /// Whether a stat is an on/off switch (HasDash) rather than a number. The upgrade page shows such a change
+        /// as "Unlocks Dash (Space)" instead of "old -> new".
+        ///
+        /// Example:  if (UpgradeTree.IsUnlockStat(change.stat)) { /* show "Unlocks" + GetStatName(change) */ }
+        /// </summary>
+        /// <param name="stat">The stat to check.</param>
+        /// <returns>true for HasDash.</returns>
+        public static bool IsUnlockStat(UpgradeStat stat)
+        {
+            return stat == UpgradeStat.HasDash;
+        }
+
+        /// <summary>
+        /// The value a change's stat has just before this upgrade: the value the last upgrade higher up in the list
+        /// sets for the same stat (and the same weapon), or the starting value if none does. So "Hull level 2"
+        /// gets Hull level 1's value, and "Hull level 1" gets the Sub prefab's.
+        ///
+        /// Example:  float before = upgradeTree.GetValueBefore(upgrade, change, Submarine.Current.GetStartingValue(change));
+        /// </summary>
+        /// <param name="upgrade">The upgrade the change belongs to.</param>
+        /// <param name="change">One of its changes.</param>
+        /// <param name="startingValue">The value without any upgrade (the Sub prefab's or the weapon asset's).</param>
+        /// <returns>The value before this upgrade.</returns>
+        public float GetValueBefore(Upgrade upgrade, UpgradeChange change, float startingValue)
+        {
+            float value = startingValue;
+            foreach (Upgrade earlier in upgrades)
+            {
+                if (earlier == upgrade)
+                {
+                    break;
+                }
+                foreach (UpgradeChange earlierChange in earlier.changes)
+                {
+                    if (earlierChange.stat == change.stat && earlierChange.weapon == change.weapon)
+                    {
+                        value = earlierChange.value;
+                    }
+                }
+            }
+            return value;
         }
 
         /// <summary>

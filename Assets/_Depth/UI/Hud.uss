@@ -7,6 +7,7 @@
      paper dark  rgb(216, 205, 176)  hover, the details note on the upgrades page
      tape        rgb(201, 184, 143)  tape strips, tabs that aren't showing, pressed buttons
      ink         rgb(58, 42, 34)     text, outlines, bar fills
+     soft ink    rgb(107, 88, 72)    quiet text for players who want more (upgrade descriptions)
      dim         rgb(154, 143, 122)  locked or not available yet, like faded pencil
      stamp       rgb(184, 65, 15)    the main actions (GO DIVING, BUY), "Owned", PULL AWAY
      urgent      rgb(225, 40, 20)    the extraction time's last seconds
@@ -389,17 +390,12 @@
 }
 
 /* ---------- Fonts ----------
-   Titles and labels use the typewriter font (Special Elite, Art/Fonts); the numbers for salvage, depth and
-   oxygen % keep Unity's default font so they read at a glance. ("HULL 100%" and the extraction time are
-   titles, so they get the typewriter font too.) To give another element the typewriter look, add its
-   selector to this list. "-unity-font-definition: initial" is needed, or the theme's
-   font asset wins. The font has no bold, so these are set back to normal (Unity would fake a heavy bold). */
-.panel .panel-title,
-.panel .stat-key,
-.panel .stat-colon,
-.panel .weapon-card-name,
-.panel .weapon-card-note,
-.slot-key {
+   Every text on the HUD (titles, labels and numbers: salvage, depth, oxygen %, the extraction time) uses the
+   typewriter font (Special Elite, Art/Fonts), like the base screen. ".unity-text-element" is the class Unity gives
+   every Label and Button, so new text gets it without being listed here. "-unity-font-definition: initial" is
+   needed, or the theme's font asset wins. The font has no bold, so the style is set back to normal (Unity would
+   fake a heavy bold). */
+.hud .unity-text-element {
     -unity-font: url("project://database/Assets/_Depth/Art/Fonts/SpecialElite-Regular.ttf");
     -unity-font-definition: initial;
     -unity-font-style: normal;

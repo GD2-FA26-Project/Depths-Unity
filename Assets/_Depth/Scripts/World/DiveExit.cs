@@ -79,6 +79,22 @@ namespace Depths.World
             return enabledExits.Count > 0;
         }
 
+        /// <summary>
+        /// The center of the first dive exit in the scene. The DevCheats panel moves the sub there to end a dive.
+        /// Only correct from Start on, and only when AnyInScene() is true.
+        ///
+        /// Example:  if (DiveExit.AnyInScene()) { Vector2 exit = DiveExit.GetFirstCenter(); }
+        /// </summary>
+        /// <returns>The exit's center in the world, or (0, 0) if the scene has no exit.</returns>
+        public static Vector2 GetFirstCenter()
+        {
+            if (enabledExits.Count == 0)
+            {
+                return Vector2.zero;
+            }
+            return enabledExits[0].transform.position;
+        }
+
         // ---------------------------------------------------------------- Helpers
 
         // Whether the point is inside this exit's box.

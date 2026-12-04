@@ -430,6 +430,23 @@ namespace Depths.Combat
             body.simulated = false; // From now on the claw is moved by this script, not by physics.
         }
 
+        /// <summary>
+        /// TESTING ONLY (the DevCheats panel, through Submarine.CheatWinTug): fills the tug bar, so the core comes
+        /// out on the next physics step, exactly like a won duel.
+        ///
+        /// Example:  claw.WinTugNow();
+        /// </summary>
+        /// <returns>true if a duel was running; false if the claw isn't latched.</returns>
+        public bool WinTugNow()
+        {
+            if (duel == null)
+            {
+                return false;
+            }
+            duel.GainBar(1f);
+            return true;
+        }
+
         // ---------------------------------------------------------------- Tug of war
 
         // The rules are in TugDuel. Here: run them, and end the duel.

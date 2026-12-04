@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 493936905053314709}
   - component: {fileID: 3104193253016131332}
   - component: {fileID: 8087803942590890609}
+  - component: {fileID: 5310729746231804117}
   m_Layer: 0
   m_Name: GameFlow
   m_TagString: Untagged
@@ -81,3 +82,22 @@ MonoBehaviour:
   launchMaxSeconds: 10
   endDelay: 1
   fadeSeconds: 1
+--- !u!114 &5310729746231804117
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6241797701806033429}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d7c74a7a31774c90b6d0c20731ed851b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Depths.Core.DevCheats
+  profile: {fileID: 11400000, guid: a0a34f61c9b624b419e5603676a51fcb, type: 2}
+  upgradeTree: {fileID: 11400000, guid: 8332ead6da4349f09c7b0a73d9ab581c, type: 2}
+  carriedSalvagePerPress: 100
+  bankedSalvagePerPress: 1000
+  stunRadius: 30
+  lowAirSeconds: 10
+  depthRecord: 9999

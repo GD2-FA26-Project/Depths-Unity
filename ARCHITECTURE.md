@@ -62,6 +62,8 @@ Scripts/
 │   ├── GameFlow.cs           [scene object] WHAT HAPPENS WHEN: the phase (at base, launching, diving,
 │   │                         end of dive, results), who controls the sub, what ends a dive,
 │   │                         fade + reload, pause + world freeze, the popups that open by themselves
+│   ├── DevCheats.cs          [on the GameFlow prefab] TESTING ONLY: the cheat panel (F1), editor and Development
+│   │                         Builds only
 │   └── GameDatabase.cs       (planned) [data] lists every data asset; the one asset loaded from Resources/
 │
 ├── Progression/              WHAT THE PLAYER HAS
@@ -78,7 +80,8 @@ Scripts/
 │                             being controlled from outside (planned: picking things up).
 │                             ONE class in partial files: Submarine.cs (every field, Unity events, control by
 │                             GameFlow), .Movement.cs, .Weapons.cs (aiming + slots + firing),
-│                             .Health.cs (hull + oxygen), .Visuals.cs (facing, pull shake, damage blink, HUD-only values)
+│                             .Health.cs (hull + oxygen), .Visuals.cs (facing, pull shake, damage blink, HUD-only values),
+│                             .Cheats.cs (testing hooks for DevCheats only)
 │
 ├── Combat/
 │   ├── Hit.cs                IHittable interface + HitInfo (damage, stun, push): the shared contract
@@ -174,6 +177,7 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 | **Room** | its shape facts (size, doors, enemy spawn spots), read from its children; what's wrong with it (`FindProblems`); the door width (`Room.DoorWidth`); spawning the enemies it was given (`SpawnEnemies`); its camera bounds (`GetCameraBounds`, made from Size while the game runs); its cave walls' outlines (`GetRockOutlines`, read from the rock colliders under its `Walls` child, for the map). Planned: its own fight (spawning them when the sub enters, locking its doors until they're beaten) | choosing its enemies or its neighbours |
 | **RoomData** | a room's tuning: which prefab, type, weight, max uses, which enemy combinations it can get; what's wrong with it (`FindProblems`, including its prefab's problems) | the room's shape (read from the prefab) |
 | **InputReader** | everything the Input System does | game rules |
+| **DevCheats** | the testing panel: F1 opens it, number keys run a cheat (god mode, endless air, no cooldowns, refill, salvage, stun nearby, win the tug, teleport to a room or the exit, own every upgrade, delete the save); the cheat switches (static, reset when Play mode starts). Switched off in normal builds. Inspector: Profile, UpgradeTree, the cheats' numbers | changing the sub, creatures or the duel directly (it calls `Submarine.Cheats.cs`, `Claw.WinTugNow`, or normal public methods); game code never calls it or the `Cheat…` hooks |
 
 ### Direction of knowledge
 ```
@@ -209,6 +213,7 @@ Planned: `Enemy ──(died)──► Room` (the room that spawned it); `DiveDir
 
 ### Rules
 - **Input always goes through the `InputReader` asset.** Nothing else touches the Input System.
+  (Exception: DevCheats reads its keys from OnGUI events, so testing keys never touch the game's controls.)
   Two action maps, switched separately: **Sub** (steer, aim, fire, slot and weapon keys; on only while the player controls
   the sub, via `Submarine.SetPlayerControl`) and **Menu** (Escape, M; on for the whole scene, via GameFlow).
 - **Only GameFlow sets `Time.timeScale`** (`FreezeWorldWhenNeeded`). Nothing else freezes or speeds up time.
@@ -402,9 +407,10 @@ If you give the DiveCamera a priority, raise those two.
    **Unlocks Weapon** and/or a list of **Changes** (stat, weapon if it's a Weapon... stat, value).
 2. A change **sets** a value, it doesn't add to it. For levels (Hull Lv 1–3), keep the entries in order in the list:
    later entries are applied last, so the highest owned level wins.
-3. If the stat is new: add it to the `UpgradeStat` enum, one `case` in `Submarine.ApplyUpgradeChange` (the only
-   place that knows what each stat changes) and one in `UpgradeTree.DescribeChange` (its words on the upgrade page,
-   next to the enum). Whatever reads that field needs nothing new.
+3. If the stat is new: add it to the `UpgradeStat` enum, one `case` in `Submarine.ApplyUpgradeChange` and one in
+   `Submarine.GetStartingValue` (next to each other: the only places that know which field each stat is), and one in
+   `UpgradeTree.GetStatName` (its words on the upgrade page, next to the enum), plus one in `UpgradeTree.FormatValue`
+   if it has a unit ("s"). Whatever reads that field needs nothing new.
    A new **column**: add it to `UpgradeColumn` and an empty `column-<name in lower case>` element in `Base.uxml`.
 4. Asset ⋮ menu > **Check For Problems** lists mistakes (repeated Id, missing weapon, a Requires that isn't above).
 5. Test from a clean start: Profile asset ⋮ menu > **Delete Save File**.
@@ -783,7 +789,9 @@ back toward the target.
   its prefab, so `BaseScreen` puts the saved weapons back on it before showing the slots.
   The loadout view shows one slot button per weapon of each slot (the weapon's turret sprite and name);
   clicking one opens a pop-up picker listing only the weapons whose kind fits that slot.
-  The same weapon may be picked twice.
+  A weapon is never on the sub twice: in the picker, the weapon already in that place is "Equipped" and can't be
+  clicked, and one in the slot's other place swaps places with it ("Swap places", or "Move here" if this place is
+  empty).
 - Buttons use `button.clicked += Method` (the first event in the project): a button has no value that
   can be polled. The slot and picker buttons use a lambda (`() => OpenPicker(slot)`) so each knows its slot or weapon.
 
@@ -1042,9 +1050,13 @@ numbers need a playtest. Cores paying more with depth (planned) would speed this
 - **The upgrade page** (BaseScreen, opened by UPGRADES on the shore view; placeholder look): two tabs, the skill tree
   (three columns) and the hull and oxygen levels (two rows). `Base.uxml` has one empty element per `UpgradeColumn`
   (`column-stun` ... `column-oxygen`); `BaseScreen` fills each with one card per upgrade, in the asset's order. A card
-  shows its price, what stops it ("Reach 100 m", "Needs Torpedo") or "Owned", all from
-  `UpgradeTree.GetBlockReason`. The details bar lists what it changes from its Changes (`UpgradeTree.DescribeChange`),
-  so the page never repeats a number by hand. Bought upgrades apply from the next dive.
+  shows coin + price, lock + what stops it ("Reach 100 m", "Needs Torpedo") or an "Owned" stamp, all from
+  `UpgradeTree.GetBlockReason`. The details note puts what it changes first, as the biggest text: one row per
+  change, "Hull 125 -> 150". The new value is its Change; the old one is the last upgrade higher up in the list that
+  sets the same stat (`UpgradeTree.GetValueBefore`), or the starting value without upgrades
+  (`Submarine.GetStartingValue`: the Sub prefab's field or the weapon asset's). The name is a small label above it,
+  the description quiet text below. So the page never repeats a number by hand. Bought upgrades apply from the next
+  dive.
 - **Weapon picker:** a weapon is locked when some entry unlocks it and that entry isn't owned
   (`UpgradeTree.IsWeaponLocked`). The picker checks it each time it opens, so a weapon bought on the upgrade page
   can be picked at once. The Sub prefab starts with Gun + Harpoon.
