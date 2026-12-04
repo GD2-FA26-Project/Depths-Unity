@@ -65,11 +65,12 @@ Scripts/
 │   └── GameDatabase.cs       (planned) [data] lists every data asset; the one asset loaded from Resources/
 │
 ├── Progression/              WHAT THE PLAYER HAS
-│   ├── Profile.cs            [asset] saved progress in a JSON save file: banked salvage, loadout
-│   │                         (planned: unlocked upgrades, enemy notes)
+│   ├── Profile.cs            [asset] saved progress in a JSON save file: banked salvage, loadout,
+│   │                         owned upgrade ids, deepest depth record (planned: enemy notes)
 │   ├── RunState.cs           [asset] this dive's numbers: hull, oxygen, salvage, depth, deepest depth, weapons,
 │   │                         extraction progress
-│   └── UpgradeData.cs        (planned) [data] one upgrade: cost, requirement, effect
+│   └── UpgradeTree.cs        [data] every upgrade in one asset (skill tree + hull/oxygen levels): cost, depth
+│                             needed, prerequisite, the values it sets; and the buying rules (Data/Upgrades)
 │
 ├── Player/
 │   └── Submarine.cs          THE SUB: movement, facing, aiming, the stun and extraction slots + firing,
@@ -241,7 +242,7 @@ Scene starts (Game scene: the base on the surface, the dive below it)
      │  START ───PauseMenu asks──► GameFlow.CloseIntro()
   AtBase      the Sub waits at the surface (no player control, no air used); BaseScreen open;
      │        camera on ShoreView / LoadoutView
-     │  GO DIVING ───BaseScreen asks──► GameFlow.StartDive(): sub.StartRun() (full hull/air, picked weapons);
+     │  GO DIVING ───BaseScreen asks──► GameFlow.StartDive(): sub.StartRun(owned upgrade changes) (full hull/air, picked weapons);
      │                                    the picked weapons are saved as the loadout
   Launching   the Sub glides along GameFlow's launch path (sub.SetAutoPath): a curve down into the zone's
      │        entrance, then straight down through it to a stop at the landing point;
@@ -367,7 +368,7 @@ If you give the DiveCamera a priority, raise those two.
 1. A field in `Profile.SaveData` (that is exactly what goes into the save file) and a way to read or change it
    in `Profile` (like `BankedSalvage` / `BankSalvage`). Marked `CHANGE CHECKLIST` in `Profile.cs`.
 2. Decide **when** it is saved in `GameFlow`'s "Saved progress" section (next to `SaveLoadout` and
-   `SaveBankedSalvage`), never in a screen.
+   `SaveDiveResults`), never in a screen.
 3. **Renaming or removing a `SaveData` field loses that value from every existing save file.** Adding one is
    safe: an old file doesn't have it, so it starts at its default. If old files need converting, raise
    `Profile.CurrentVersion` and convert in `Load()`.
@@ -385,6 +386,21 @@ If you give the DiveCamera a priority, raise those two.
    is looked up in that list (a saved weapon missing from it is forgotten). Planned: `GameDatabase` replaces this list.
 3. Optional: put it in the Sub prefab's **Stun Weapons** or **Extraction Weapons** (the one matching its Kind), to be
    a new player's starting weapon.
+4. Optional: to make it an unlock, add an entry to the `UpgradeTree` asset with **Unlocks Weapon** set to it
+   (planned, see "Add an upgrade").
+
+### Add an upgrade
+1. An entry in the `UpgradeTree` asset (`_Depth/Data/Upgrades`): its own **Id** (saved, so never changed once
+   players have saves), name, a one-line description in words (no numbers: they come from the Changes), its
+   **Column** (Stun / Extraction / Dodge for the tree, Hull / Oxygen for the menu; shown in list order),
+   **Cost**, **Depth Needed**, **Requires** (the Id of an entry higher up in the list, or empty), and
+   **Unlocks Weapon** and/or a list of **Changes** (stat, weapon if it's a Weapon... stat, value).
+2. A change **sets** a value, it doesn't add to it. For levels (Hull Lv 1–3), keep the entries in order in the list:
+   later entries are applied last, so the highest owned level wins.
+3. If the stat is new: add it to the `UpgradeStat` enum and one `case` in `Submarine.ApplyUpgradeChange`. That
+   switch is the only place that knows what each stat changes. Whatever reads that field needs nothing new.
+4. Asset ⋮ menu > **Check For Problems** lists mistakes (repeated Id, missing weapon, a Requires that isn't above).
+5. Test from a clean start: Profile asset ⋮ menu > **Delete Save File**.
 
 ### Add a kind of tug phase
 1. A class extending `TugPhase`, with a `CreateAssetMenu` line and its numbers as fields. `Begin` returns a new run.
@@ -436,7 +452,8 @@ The combinations live in the `RoomData` assets, the spots in the prefab, so chan
 ### Known coupling: the RunState's weapon arrays are the sub's own arrays
 After `Submarine.StartRun()`, `RunState.StunWeapons` and `RunState.ExtractionWeapons` are the same array objects as
 the sub's slots (not copies), so `Submarine.SetWeapon` also changes what the HUD shows. If you make `StartRun` copy
-the arrays, `SetWeapon` must also write them into the RunState.
+the arrays, `SetWeapon` must also write them into the RunState. (`StartRun` does swap the weapons *inside* the arrays
+for runtime copies, for upgrades: see "How upgrades reach the game". The arrays themselves stay shared.)
 
 ### Where single-place changes go (no checklist needed)
 | To change… | Go to |
@@ -455,7 +472,7 @@ the arrays, `SetWeapon` must also write them into the RunState.
 | when the HUD / base menu / results popup is visible | that screen's visibility rule |
 | the base menus, weapon choices | `BaseScreen` + `Base.uxml` |
 | the results popup's text | `ResultsScreen` + `Results.uxml` |
-| when progress is saved | `GameFlow`, "Saved progress" section (`SaveLoadout` when the dive starts, `SaveBankedSalvage` when the results open) |
+| when progress is saved | `GameFlow`, "Saved progress" section (`SaveLoadout` when the dive starts, `SaveDiveResults` when the results open) |
 | the save file's name, where it is, how it's read | `Profile` |
 | the pause menu's buttons and text, the controls page, the intro and extraction tips text | `PauseMenu` + `Pause.uxml` |
 | the map's brush (how far it reveals, how soft), its background, water and ink colors | the MapScreen prefab's Inspector |
@@ -876,8 +893,8 @@ back toward the target.
   `Application.persistentDataPath` fresh every time a scene starts. That also avoids a trap with domain reload
   off: an asset's values survive between Play sessions, so deleting the save file wouldn't take effect otherwise.
 - **GameFlow decides when:** it loads in `Awake` (every `Awake` runs before any `Start`, so screens can read the
-  Profile in their `Start`), saves the loadout when a dive starts, and banks + saves the salvage when the results
-  open (both in its "Saved progress" section). Screens only read it (`BaseScreen` shows the banked salvage and
+  Profile in their `Start`), saves the loadout when a dive starts, and banks the salvage and records the deepest depth
+  when the results open (both in its "Saved progress" section). Screens only read it (`BaseScreen` shows the banked salvage and
   puts the saved loadout on the sub). The `Submarine` never knows the Profile exists.
 - **The loadout is saved when a dive starts,** not on every weapon pick: starting a dive is when the player
   has settled on it, and saving stays in GameFlow, not in a screen. Changing weapons at the base and then quitting
@@ -894,8 +911,110 @@ back toward the target.
 - One save slot (team decision, for now). `JsonUtility` writes the public fields of the `[Serializable]`
   `SaveData` class; a `version` number is stored for converting old files later.
 
+### Upgrades: a small skill tree + a hull and oxygen menu (team decision, planned)
+Upgrades are bought at the base with banked salvage. There are two places to buy them: a **skill tree** for
+weapons and dodge, and a separate **hull and oxygen menu** for plain stat levels.
+
+**Shared rules**
+- **Salvage is the only currency.** Every node and level costs salvage.
+- **No refunds.** A purchase is permanent.
+- **Depth unlocks, salvage buys.** Some purchases also need a *deepest depth ever reached* record (in metres, the
+  HUD's depth, saved however the dive ended). The record opens the purchase; salvage pays for it. This is how
+  diving deeper is rewarded over fighting in the first rooms every dive.
+
+**Extraction weapons have targets (planned)**
+- The **Harpoon** extracts every creature except crabs and worms. The **Hook** extracts only crabs and worms.
+- The player starts with **Gun + Harpoon**. The Torpedo and the Hook are bought in the skill tree. Until then, that
+  slot holds one weapon, and the base's weapon picker shows the locked weapon greyed out.
+
+**Skill tree: three branches, three rows**
+- Each row opens at a depth record: **0 m, 100 m, 180 m**. Every node is a **single purchase** (no levels).
+- Only real dependencies lock a node: Heavy shot needs the Torpedo, Winch needs the Hook. Nothing else needs an
+  earlier node.
+
+| Row   | Stun | Extraction | Dodge |
+|-------|------|------------|-------|
+| 0 m   | **Rapid fire** (15): Gun `fireCooldown` 0.2 → 0.15 s | **Hook** (20): unlocks the Hook | **Thrusters** (15): `dodgeCooldown` 1.2 → 0.95 s |
+| 100 m | **Torpedo** (45): unlocks the Torpedo | **Long line** (40): `clawRange` 9 → 11, both weapons | **Burst** (40): `dodgeSpeed` 6 → 7.5 |
+| 180 m | **Heavy shot** (80): Torpedo `stun` 35 → 45 | **Winch** (80): Hook `recoveryBoost` 3 → 4.5 | **Reflex** (80): dodge window +0.1 s for every creature |
+
+(cost in salvage in brackets)
+
+- **The Hook is in the first row** so the first purchase is a real choice: the Hook (crab and worm duels, more
+  salvage) or Oxygen Lv 1 (deeper dives).
+- **Winch raises recovery, not pull speed.** The duel's rule is that holding the key alone gains very little. A
+  Hook `pullSpeed` of 3.4 against the Crab's `steadyOffset` (-2.9) would let holding alone beat a crab in about
+  16 s. A higher `recoveryBoost` only pulls the rope tight faster after a yank, which rewards good play.
+- **Heavy shot stays below the Crab's stun threshold** (50): a crab still needs two torpedoes, a worm three.
+- **Reflex** is the one node that is not a single existing field: the dodge window lives in each creature's
+  drummer phase, so the sub's bonus has to be added there.
+- The dodge upgrades keep the duel rule "the gap between moves is never shorter than the dodge cooldown":
+  a shorter cooldown only makes it easier.
+
+**Hull and oxygen menu: three levels each**
+
+|        | Start | Lv 1 | Lv 2 | Lv 3 |
+|--------|-------|------|------|------|
+| Hull   | 100   | 125 (20) | 150 (45) | 175 (80) |
+| Oxygen | 90 s  | 150 s (15, needs 60 m) | 250 s (40, needs 120 m) | 450 s (80, needs 180 m) |
+
+- Levels are bought in order. Hull levels need only salvage.
+- **Oxygen levels also need a depth record.** Each record can be reached with the air of the level before,
+  swimming past enemies, with margin (90 s reaches about 105 m, 150 s about 175 m).
+- **Oxygen is the backbone of progress:** 90 s can't reach 100 m and 150 s can't reach 180 m, so each new tree row
+  opens only after an oxygen level.
+- Lv 3 (175 hull, 450 s) matches the values from the 2026-11-17 playtest.
+
+**Salvage changes that go with this (planned)**
+- `EnemyData.salvageAmount`: **Crab 3 → 6, Worm 8 → 12** (Coral stays 3). At 3, a crab pays the same as a coral but
+  its duel takes about twice as long, so the Hook barely raised income.
+
+**Where the numbers come from:** a simulation of Zone 1 built from its real room assets (per room about 1.25
+coral, 0.66 crab, 0.41 worm; Zone 1 has no fish), with a player who buys whatever is affordable after each dive.
+It gives **about 15 dives (14–17) to buy everything**, roughly an hour: Oxygen Lv 1 after dive 1, the Hook by dive
+3, row 3 around dive 8. Fight times and duel win rates are guesses, and hull damage is not simulated, so the
+numbers need a playtest. Cores paying more with depth (planned) would speed this up.
+
+### How upgrades reach the game: values set when a dive starts (team decision)
+- **No modifier system.** Owned upgrades set plain values once, when a dive starts. Every script that reads a stat
+  today (`Projectile`, `Claw`, `TugDuel`, the sub's movement) keeps reading the same field and needs no change.
+  A modifier system (base + bonuses, worked out on every read) would touch every one of those readers, for nothing
+  we need: each stat is changed by one upgrade (or one chain of levels), and there are no temporary effects.
+  Revisit if upgrades ever stack or wear off.
+- **One asset holds every upgrade:** `UpgradeTree` (ScriptableObject) with a list of entries, both the skill tree and
+  the hull/oxygen levels, like a `RoomData` holds its enemy combinations. The whole design table can be read and
+  tuned in one Inspector. An entry says what it costs, what opens it (depth, prerequisite) and what it does:
+  - **Changes:** a list of (stat, weapon, value). A change **sets** the value, so the asset shows the same numbers
+    as the design table (Gun fire cooldown = 0.15), and applying twice can't stack by mistake. Long line is two
+    changes (Harpoon and Hook claw range).
+  - **Unlocks Weapon:** a weapon the picker keeps locked until this entry is owned.
+- **The Profile saves only facts:** the owned upgrade ids and the deepest depth record (saved with the salvage when
+  the results open). What an id does is always read from the asset, so retuning a value changes it for old saves too.
+- **The dive start, in order** (`GameFlow.StartDive`):
+  1. GameFlow asks the tree for the owned changes: `upgradeTree.GetOwnedChanges(profile)`, in list order.
+  2. GameFlow passes them to `sub.StartRun(changes)`. Inside, the sub:
+     - swaps each equipped weapon for a **runtime copy** (`Instantiate`), so upgrades never change the `WeaponData`
+       assets on disk (in the Editor, a changed asset would keep the change after Play);
+     - applies each change with `ApplyUpgradeChange`: one `switch` over `UpgradeStat` that sets its own fields
+       (`maxHull`, `maxOxygen`, `dodgeCooldown`, `dodgeSpeed`, `dodgeWindowBonus`) or the matching weapon copy's
+       field (found by `WeaponData.id`);
+     - then fills the `RunState` as today.
+  Without an Upgrade Tree on the GameFlow (a test scene may leave it empty) the dive starts without upgrades, with a
+  warning.
+- **The Submarine still doesn't know the Profile or the tree exist.** It only receives "set this stat to this
+  value". The sub's own fields need no resetting: the scene reloads after every dive, so each dive starts from the
+  Sub prefab's values (hull 100, oxygen 90 s) and only owned upgrades change them.
+- **Reflex** is the one stat with a new reader (planned): `DrummerPhase` adds `sub.GetDodgeWindowBonus()` to its
+  `dodgeWindow`.
+- **Buying (planned):** the upgrade screen only asks. `GameFlow.BuyUpgrade(entry)` checks `upgradeTree.CanBuy(entry, profile)`
+  (not owned, prerequisite owned, deepest depth reached, enough salvage), spends the salvage, adds the id and saves.
+  This follows the rule that only GameFlow decides when the Profile is saved.
+- **Weapon picker (planned):** a weapon is locked when some entry unlocks it and that entry isn't owned. The Sub prefab starts
+  with Gun + Harpoon.
+- **Harpoon and Hook targets** (planned) are a separate step: which creatures a claw may latch onto belongs to the weapon and
+  enemy data, not to upgrades.
+
 ### Open questions (decide when we reach them)
-- How upgrades change stats: flat bonuses read by `Submarine` at spawn, or a modifier system.
 - Rooms and zones have their own open questions at the end of section 9.
 
 ## 9. Rooms and zones (planned)

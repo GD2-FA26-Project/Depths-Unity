@@ -73,6 +73,7 @@ MonoBehaviour:
   input: {fileID: 11400000, guid: 31c75e838d75b23488979d49be19089b, type: 2}
   run: {fileID: 11400000, guid: 9a04ae5b28ac27042ba5739469c45ffd, type: 2}
   profile: {fileID: 11400000, guid: a0a34f61c9b624b419e5603676a51fcb, type: 2}
+  upgradeTree: {fileID: 11400000, guid: 8332ead6da4349f09c7b0a73d9ab581c, type: 2}
   launchEntrance: {x: 30, y: -10}
   launchLanding: {x: 30, y: -20}
   launchBend: 0.6

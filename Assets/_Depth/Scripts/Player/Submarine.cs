@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Depths.Combat;
 using Depths.Core;
 using Depths.Progression;
@@ -37,6 +38,8 @@ namespace Depths.Player
     ///                            the player has control): at 0 the sub is destroyed.
     ///   - Submarine.Visuals.cs   the hull faces where it moves (on the rope: away from the creature while pulling)
     ///                            and shakes while pulling hard; it blinks after a hit; HUD-only values (depth).
+    /// This file also applies the player's upgrades when a dive starts (StartRun → "Upgrades" section): the
+    /// Inspector values are the starting values (no upgrades), and owned upgrades set some of them for the dive.
     /// Every field stays in this file: the Inspector lists fields in the order they are written, and across
     /// several files that order isn't guaranteed. The other files only hold methods.
     ///
@@ -236,6 +239,7 @@ namespace Depths.Player
         private float autoPathSpeed;                 // Movement; the cruising speed along autoPath, in units per second
         private float autoPathLength;                // this file; Movement; the whole length of autoPath, in units
         private float autoPathTravelled;             // this file; Movement; how far along autoPath the sub is, in units
+        private float dodgeWindowBonus;              // this file (upgrades); seconds added to every duel's dodge window
 
         // The sub has finished its auto path once it is this close to the last point, in units.
         private const float AutoPathEndDistance = 0.3f;
@@ -328,12 +332,44 @@ namespace Depths.Player
         /// Starts a new dive in the RunState: full hull and air, no salvage, this sub's weapons,
         /// the stun slot active and the first weapon of each slot selected. GameFlow calls it when the dive begins.
         ///
-        /// Example:  sub.StartRun();
+        /// First it applies the player's upgrades, in this order:
+        ///   1. every equipped weapon is swapped for a copy of itself (UseWeaponCopies), so the upgrades
+        ///      change the copies and never the WeaponData assets;
+        ///   2. each change sets one value (ApplyUpgradeChange), in list order: a later change to the same
+        ///      value wins (so the highest owned Hull level is the one that counts);
+        ///   3. the RunState gets the upgraded hull, air and weapons.
+        /// The sub doesn't know where the changes come from (GameFlow asks the UpgradeTree for them).
+        /// The scene reloads after every dive, so each dive starts again from the Sub prefab's values.
+        ///
+        /// Example:  sub.StartRun(upgradeTree.GetOwnedChanges(profile));
         /// </summary>
-        public void StartRun()
+        /// <param name="upgradeChanges">The changes of every owned upgrade, in list order.
+        /// Empty or null = no upgrades (a new player, or a test scene without an UpgradeTree).</param>
+        public void StartRun(List<UpgradeChange> upgradeChanges)
         {
+            UseWeaponCopies();
+            if (upgradeChanges != null)
+            {
+                foreach (UpgradeChange change in upgradeChanges)
+                {
+                    ApplyUpgradeChange(change);
+                }
+            }
+
             run.StartRun(maxHull, maxOxygen, stunWeapons, extractionWeapons);
             ResetWeaponSelection();
+        }
+
+        /// <summary>
+        /// Seconds the Reflex upgrade adds to every creature's dodge window in a duel. 0 without it.
+        /// Set when the dive starts (StartRun).
+        ///
+        /// Example (in a tug phase):  float window = phase.dodgeWindow + sub.GetDodgeWindowBonus();
+        /// </summary>
+        /// <returns>Seconds to add, 0 or more.</returns>
+        public float GetDodgeWindowBonus()
+        {
+            return dodgeWindowBonus;
         }
 
         /// <summary>
@@ -437,6 +473,120 @@ namespace Depths.Player
             {
                 sfxSource.PlayOneShot(clip, volume);
             }
+        }
+
+        // ---------------------------------------------------------------- Upgrades (applied by StartRun)
+
+        // Swaps every equipped weapon for a copy of itself. Upgrades then change the copies, never the WeaponData
+        // assets: a changed asset would keep the change on disk (in the Editor, even after Play stops) and would
+        // be upgraded again on the next dive. The copies keep the same id, so the saved loadout and the HUD see
+        // the same weapons. They are gone when the scene reloads after the dive.
+        private void UseWeaponCopies()
+        {
+            CopyWeapons(stunWeapons);
+            CopyWeapons(extractionWeapons);
+        }
+
+        private void CopyWeapons(WeaponData[] weapons)
+        {
+            for (int i = 0; i < weapons.Length; i++)
+            {
+                if (weapons[i] != null)
+                {
+                    weapons[i] = Instantiate(weapons[i]);
+                }
+            }
+        }
+
+        // Sets the one value a change is about. The only place that knows which field each UpgradeStat sets:
+        // a new stat needs a case here (CHANGE CHECKLIST, see ARCHITECTURE.md "Add an upgrade").
+        // A change to a weapon the sub isn't carrying does nothing (e.g. a Torpedo upgrade while the torpedo
+        // stays at the base).
+        private void ApplyUpgradeChange(UpgradeChange change)
+        {
+            if (change == null)
+            {
+                return;
+            }
+
+            // The sub's own stats.
+            if (!UpgradeTree.IsWeaponStat(change.stat))
+            {
+                switch (change.stat)
+                {
+                    case UpgradeStat.MaxHull:
+                        maxHull = change.value;
+                        break;
+                    case UpgradeStat.MaxOxygen:
+                        maxOxygen = change.value;
+                        break;
+                    case UpgradeStat.DodgeCooldown:
+                        dodgeCooldown = change.value;
+                        break;
+                    case UpgradeStat.DodgeSpeed:
+                        dodgeSpeed = change.value;
+                        break;
+                    case UpgradeStat.DodgeWindowBonus:
+                        dodgeWindowBonus = change.value;
+                        break;
+                    default:
+                        Debug.LogWarning("Submarine: the upgrade stat " + change.stat + " has no case in " +
+                                         "ApplyUpgradeChange, so it does nothing.", this);
+                        break;
+                }
+                return;
+            }
+
+            // Weapon stats: they change the sub's copy of that weapon.
+            WeaponData weapon = FindEquippedWeapon(change.weapon);
+            if (weapon == null)
+            {
+                return;
+            }
+            switch (change.stat)
+            {
+                case UpgradeStat.WeaponFireCooldown:
+                    weapon.fireCooldown = change.value;
+                    break;
+                case UpgradeStat.WeaponStun:
+                    weapon.stun = change.value;
+                    break;
+                case UpgradeStat.WeaponClawRange:
+                    weapon.clawRange = change.value;
+                    break;
+                case UpgradeStat.WeaponRecoveryBoost:
+                    weapon.recoveryBoost = change.value;
+                    break;
+                default:
+                    Debug.LogWarning("Submarine: the upgrade stat " + change.stat + " has no case in " +
+                                     "ApplyUpgradeChange, so it does nothing.", this);
+                    break;
+            }
+        }
+
+        // The sub's own copy of a weapon (both slots), found by id: the change names the asset, the sub carries a
+        // copy. null if the sub isn't carrying it, or no weapon was given.
+        private WeaponData FindEquippedWeapon(WeaponData asset)
+        {
+            if (asset == null)
+            {
+                return null;
+            }
+            foreach (WeaponData weapon in stunWeapons)
+            {
+                if (weapon != null && weapon.id == asset.id)
+                {
+                    return weapon;
+                }
+            }
+            foreach (WeaponData weapon in extractionWeapons)
+            {
+                if (weapon != null && weapon.id == asset.id)
+                {
+                    return weapon;
+                }
+            }
+            return null;
         }
 
         //Method to play the constant engine sound

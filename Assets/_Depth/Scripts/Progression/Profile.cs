@@ -6,8 +6,11 @@ namespace Depths.Progression
 {
     /// <summary>
     /// PROFILE: the player's saved progress. It lives in a save file, so it survives the scene reloading
-    /// and the game being closed. For now it holds the banked salvage and the loadout (M6: upgrades,
-    /// creature notes).
+    /// and the game being closed. It holds the banked salvage, the loadout, the owned upgrades (by id) and
+    /// the deepest depth ever reached (later: creature notes).
+    ///
+    /// Upgrades are saved only as ids, the facts "this was bought". What an upgrade costs and does is always
+    /// read from the UpgradeTree asset, so retuning an upgrade changes it for old saves too.
     ///
     /// A save file can only hold text and numbers, never a reference to an asset. So weapons are saved by
     /// their WeaponData.id, and whoever reads the loadout turns the id back into the weapon asset.
@@ -42,13 +45,16 @@ namespace Depths.Progression
 
         // Exactly what goes into the save file. JsonUtility writes every public field of a [Serializable] class
         // as text, e.g.  { "version": 1, "bankedSalvage": 42, "loadout": ["gun", "harpoon"] }
-        // (loadout was added after bankedSalvage: a file saved before has no loadout, so it starts empty.)
+        // (Fields added later, like loadout, ownedUpgrades and deepestDepth: a file saved before simply doesn't have
+        // them, so they start at their defaults.)
         [System.Serializable]
         private class SaveData
         {
             public int version = CurrentVersion;
             public int bankedSalvage;
-            public List<string> loadout = new List<string>();   // one WeaponData.id per weapon on the sub; "" = nothing saved
+            public List<string> loadout = new List<string>();         // one WeaponData.id per weapon on the sub; "" = nothing saved
+            public List<string> ownedUpgrades = new List<string>();   // the id of every upgrade bought, each once
+            public float deepestDepth;                                // the deepest point of any dive, in meters
         }
 
         private SaveData data = new SaveData();
@@ -118,6 +124,60 @@ namespace Depths.Progression
         }
 
         /// <summary>
+        /// The deepest point the sub has reached in any dive, however that dive ended. Upgrades that need a depth
+        /// (a skill tree row, an oxygen level) compare against it.
+        /// Only correct after Load() (GameFlow does that in Awake, so it is ready in every Start).
+        ///
+        /// Example:  bool rowOpen = profile.DeepestDepth >= 100f;
+        /// </summary>
+        public float DeepestDepth
+        {
+            get { return data.deepestDepth; }
+        }
+
+        /// <summary>
+        /// Remembers a dive's deepest point, if it beats the record. A shallower dive changes nothing.
+        /// Doesn't save by itself: call Save() afterwards. GameFlow calls it when the results of a dive open.
+        ///
+        /// Example:  profile.RecordDepth(run.DeepestDepth);  profile.Save();
+        /// </summary>
+        /// <param name="depth">The dive's deepest point, in meters.</param>
+        public void RecordDepth(float depth)
+        {
+            data.deepestDepth = Mathf.Max(data.deepestDepth, depth);
+        }
+
+        /// <summary>
+        /// Whether the player has bought this upgrade.
+        /// Only correct after Load() (GameFlow does that in Awake, so it is ready in every Start).
+        ///
+        /// Example:  if (profile.HasUpgrade("hook")) { ... }
+        /// </summary>
+        /// <param name="upgradeId">The upgrade's Id from the UpgradeTree asset.</param>
+        /// <returns>true if it was bought.</returns>
+        public bool HasUpgrade(string upgradeId)
+        {
+            return data.ownedUpgrades.Contains(upgradeId);
+        }
+
+        /// <summary>
+        /// Marks an upgrade as bought. Adding one that is already owned changes nothing.
+        /// It doesn't check the price or take any salvage (buying does that), and doesn't save by itself:
+        /// call Save() afterwards.
+        ///
+        /// Example:  profile.AddUpgrade("hook");  profile.Save();
+        /// </summary>
+        /// <param name="upgradeId">The upgrade's Id from the UpgradeTree asset. Ignored if empty.</param>
+        public void AddUpgrade(string upgradeId)
+        {
+            if (string.IsNullOrEmpty(upgradeId) || data.ownedUpgrades.Contains(upgradeId))
+            {
+                return;
+            }
+            data.ownedUpgrades.Add(upgradeId);
+        }
+
+        /// <summary>
         /// Reads the save file. If there is none yet (a new player), everything starts at its default.
         /// If the file can't be read, it also starts fresh and says so in the Console.
         /// GameFlow calls it in Awake, every time a scene starts.
@@ -170,6 +230,20 @@ namespace Depths.Progression
             }
             data = new SaveData();
             Debug.Log("Profile: deleted " + path + ". The next scene start begins as a new player.");
+        }
+
+        // For testing: shows up in the ⋮ menu at the top of the Profile asset's Inspector.
+        // Prints where the save file is and what is in it.
+        [ContextMenu("Show Save File")]
+        private void ShowSaveFile()
+        {
+            string path = GetSavePath();
+            if (!File.Exists(path))
+            {
+                Debug.Log("Profile: no save file yet at " + path + " (a new player).");
+                return;
+            }
+            Debug.Log("Profile: " + path + "\n" + File.ReadAllText(path));
         }
 
         // Where the save file is. persistentDataPath is a folder Unity gives every game for its own files.

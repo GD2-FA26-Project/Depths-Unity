@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Depths.Combat;
 using Depths.Enemies;
 using Depths.Player;
@@ -143,6 +144,10 @@ namespace Depths.Core
 
         [Tooltip("The Profile asset: the saved progress (banked salvage, loadout). GameFlow loads it and decides when to save it.")]
         [SerializeField] private Profile profile;
+
+        [Tooltip("The UpgradeTree asset (in _Depth/Data/Upgrades): every upgrade. When a dive starts, GameFlow hands " +
+                 "the changes of the owned ones to the sub. Empty = dives start without upgrades (fine in a test scene).")]
+        [SerializeField] private UpgradeTree upgradeTree;
 
         [Header("Launch (from the base into the zone)")]
         [Tooltip("The zone's entrance, in world units: put it where the DiveDirector is (the entrance room's top door). " +
@@ -293,7 +298,7 @@ namespace Depths.Core
 
             if (skipBase)
             {
-                sub.StartRun();
+                sub.StartRun(GetOwnedUpgradeChanges());
                 BeginDiving();
             }
             else if (showIntroAtGameStart && !introShownSinceGameStart)
@@ -399,7 +404,7 @@ namespace Depths.Core
 
             phase = GamePhase.Launching;
             launchGiveUpTime = Time.time + launchMaxSeconds;
-            sub.StartRun();
+            sub.StartRun(GetOwnedUpgradeChanges());
             sub.SetAutoPath(BuildLaunchPath(sub.GetPhysicsPosition()), launchSpeed);
             SaveLoadout();
         }
@@ -748,7 +753,7 @@ namespace Depths.Core
         private void ShowResults()
         {
             phase = GamePhase.Results;
-            SaveBankedSalvage();
+            SaveDiveResults();
         }
 
         // The sub decides when it is destroyed; it also tells us whether the air or the hull gave out.
@@ -789,6 +794,18 @@ namespace Depths.Core
             profile.Save();
         }
 
+        // The changes of every upgrade the player owns, for sub.StartRun. Without an UpgradeTree (a test scene
+        // that left it empty) the dive starts without upgrades.
+        private List<UpgradeChange> GetOwnedUpgradeChanges()
+        {
+            if (upgradeTree == null)
+            {
+                Debug.LogWarning("GameFlow: no Upgrade Tree assigned, so this dive starts without upgrades.", this);
+                return null;
+            }
+            return upgradeTree.GetOwnedChanges(profile);
+        }
+
         // What the save file remembers a weapon by: its id, or "" for an empty place.
         private string GetWeaponId(WeaponData weapon)
         {
@@ -802,9 +819,12 @@ namespace Depths.Core
         // Called when the results open (ShowResults), not when the dive ended: during DiveEnding the world
         // still runs, so a claw reeling in could still add salvage. From here on the world is frozen,
         // so the amount is final. Salvage is kept however the dive ended (team decision, for now).
-        private void SaveBankedSalvage()
+        // The dive's deepest point counts toward the depth record however the dive ended, too: upgrades that
+        // need a depth are unlocked by it.
+        private void SaveDiveResults()
         {
             profile.BankSalvage(run.Salvage);
+            profile.RecordDepth(run.DeepestDepth);
             profile.Save();
         }
 
