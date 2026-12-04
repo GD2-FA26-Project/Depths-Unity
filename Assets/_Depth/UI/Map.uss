@@ -12,8 +12,8 @@
    MapAreaHeight, and Background Color on the prefab), which fits the whole level inside it. */
 .map-area {
     overflow: hidden;
-    border-width: 1px;
-    border-color: rgba(255, 255, 255, 0.1);
+    border-width: 2px;
+    border-color: rgb(58, 42, 34);
 }
 
 /* The level's ink drawing (painted by MapScreen.cs). Covers the whole map area. */
@@ -31,12 +31,12 @@
     -unity-background-scale-mode: stretch-to-fill;
 }
 
-/* Where the sub is: a gold dot (the HUD's gold). The translate centers it on the sub's position. */
+/* Where the sub is: a dot in the stamp colour. The translate centers it on the sub's position. */
 .map-sub {
     position: absolute;
     width: 14px;
     height: 14px;
     border-radius: 7px;
     translate: -50% -50%;
-    background-color: rgb(245, 184, 61);
+    background-color: rgb(184, 65, 15);
 }

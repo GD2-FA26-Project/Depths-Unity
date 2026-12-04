@@ -66,13 +66,13 @@ namespace Depths.UI
 
         [Header("Colors")]
         [Tooltip("The map's background: the rock, the fog over unexplored parts, and everything outside the level.")]
-        [SerializeField] private Color backgroundColor = new Color(0.059f, 0.090f, 0.141f, 1f);
+        [SerializeField] private Color backgroundColor = new Color(0.914f, 0.878f, 0.788f, 1f);   // the journal paper
 
         [Tooltip("The wash of open water the sub can swim in.")]
-        [SerializeField] private Color waterColor = new Color(0.141f, 0.224f, 0.353f, 1f);
+        [SerializeField] private Color waterColor = new Color(0.847f, 0.804f, 0.690f, 1f);   // a slightly darker paper wash
 
         [Tooltip("The ink lines: the cave walls and the capped doors.")]
-        [SerializeField] private Color inkColor = new Color(0.910f, 0.886f, 0.824f, 1f);
+        [SerializeField] private Color inkColor = new Color(0.227f, 0.165f, 0.133f, 1f);   // the journal ink
 
         // Element names in Map.uxml. If you rename an element there, change it here too.
         private const string ScreenName = "map-screen";
