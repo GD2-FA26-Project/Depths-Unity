@@ -290,6 +290,17 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
         }
 
         /// <summary>
+        /// Which claw can extract this enemy (from its EnemyData). The claw compares it with its weapon's Claw Kind.
+        ///
+        /// Example:  bool canHold = enemy.GetExtractedBy() == weapon.clawKind;
+        /// </summary>
+        /// <returns>The claw kind that can latch onto its core.</returns>
+        public ClawKind GetExtractedBy()
+        {
+            return data.extractedBy;
+        }
+
+        /// <summary>
         /// How this enemy fights the claw in a tug of war.
         /// </summary>
         /// <returns>The profile from its EnemyData, or null if none is assigned.</returns>

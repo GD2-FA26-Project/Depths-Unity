@@ -82,37 +82,37 @@ MonoBehaviour:
     - stat: 8
       weapon: {fileID: 11400000, guid: 93cf6131718bcd24e957ec1767cbcb05, type: 2}
       value: 4.5
-  - id: thrusters
-    displayName: Thrusters
-    description: Dodge again sooner.
+  - id: dash
+    displayName: Dash
+    description: Unlocks the dash, a quick burst of speed. Use it to get out of trouble anywhere, and to answer a creature's surge in a duel.
     column: 2
-    cost: 15
+    cost: 10
     depthNeeded: 0
     requires: 
+    unlocksWeapon: {fileID: 0}
+    changes:
+    - stat: 9
+      weapon: {fileID: 0}
+      value: 1
+  - id: thrusters
+    displayName: Thrusters
+    description: Dash again sooner.
+    column: 2
+    cost: 40
+    depthNeeded: 100
+    requires: dash
     unlocksWeapon: {fileID: 0}
     changes:
     - stat: 2
       weapon: {fileID: 0}
       value: 0.95
-  - id: burst
-    displayName: Burst
-    description: The dodge throws the sub faster.
-    column: 2
-    cost: 40
-    depthNeeded: 100
-    requires: 
-    unlocksWeapon: {fileID: 0}
-    changes:
-    - stat: 3
-      weapon: {fileID: 0}
-      value: 7.5
   - id: reflex
     displayName: Reflex
-    description: More time to dodge a creature's move in a duel.
+    description: More time to dash out of a creature's move in a duel.
     column: 2
     cost: 80
     depthNeeded: 180
-    requires: 
+    requires: dash
     unlocksWeapon: {fileID: 0}
     changes:
     - stat: 4

@@ -83,6 +83,24 @@ namespace Depths.Progression
         }
 
         /// <summary>
+        /// Takes salvage out of the bank, if there is enough. Doesn't save by itself: call Save() afterwards.
+        /// GameFlow calls it when the player buys an upgrade.
+        ///
+        /// Example:  if (profile.SpendSalvage(upgrade.cost)) { profile.AddUpgrade(upgrade.id); profile.Save(); }
+        /// </summary>
+        /// <param name="amount">How much salvage to take.</param>
+        /// <returns>true if it was taken; false (and nothing taken) if the bank has less than that.</returns>
+        public bool SpendSalvage(int amount)
+        {
+            if (amount > data.bankedSalvage)
+            {
+                return false;
+            }
+            data.bankedSalvage -= amount;
+            return true;
+        }
+
+        /// <summary>
         /// One weapon the player had on the sub last time, as its WeaponData.id.
         /// The BaseScreen uses it to put the same weapons back on the sub.
         /// Only correct after Load() (GameFlow does that in Awake, so it is ready in every Start).

@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 namespace Depths.UI
 {
     /// <summary>
-    /// THE DIVE HUD: hull, salvage, depth, weapon slots, dodge, oxygen and the extraction meter.
+    /// THE DIVE HUD: hull, salvage, depth, weapon slots, dash, oxygen and the extraction meter.
     ///
     /// Owns: showing the RunState's values (read every frame).
     /// Never does: change the game. It only reads the RunState and GameFlow's phase.
@@ -39,6 +39,7 @@ namespace Depths.UI
         private const string ExtractFillName = "extract-fill";
         private const string ExtractTimeName = "extract-time";
         private const string DodgeFillName = "dodge-fill";
+        private const string DashPanelName = "dash-panel";
         private const string StunSlotName = "stun-slot";
         private const string ExtractionSlotName = "extraction-slot";
         private const string StunWeaponName = "stun-";             // + index: "stun-0", "stun-1"; one per Submarine.WeaponsPerSlot
@@ -67,6 +68,7 @@ namespace Depths.UI
         private VisualElement extractFill;
         private Label extractTimeLabel;
         private VisualElement dodgeFill;
+        private VisualElement dashPanel;
         private VisualElement stunSlot;
         private VisualElement extractionSlot;
         private Label[] stunWeaponLabels = new Label[Submarine.WeaponsPerSlot];
@@ -91,6 +93,7 @@ namespace Depths.UI
             extractFill = root.Q<VisualElement>(ExtractFillName);
             extractTimeLabel = root.Q<Label>(ExtractTimeName);
             dodgeFill = root.Q<VisualElement>(DodgeFillName);
+            dashPanel = root.Q<VisualElement>(DashPanelName);
 
             stunSlot = root.Q<VisualElement>(StunSlotName);
             extractionSlot = root.Q<VisualElement>(ExtractionSlotName);
@@ -226,9 +229,11 @@ namespace Depths.UI
             extractTimeLabel.EnableInClassList(ExtractTimeUrgentClass, urgent && blinkOn);
         }
 
-        // The bar refills after a dodge, and is grayed out until the dodge is ready again.
+        // The dash bar: hidden until the Dash upgrade is owned. It refills after a dash, and is grayed out until
+        // the dash is ready again.
         private void ShowDodge()
         {
+            dashPanel.style.display = run.HasDash ? DisplayStyle.Flex : DisplayStyle.None;
             dodgeFill.style.width = Length.Percent(run.DodgeCharge * 100f);
             dodgeFill.EnableInClassList(DodgeChargingClass, run.DodgeCharge < 1f);
         }

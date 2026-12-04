@@ -95,11 +95,16 @@ namespace Depths.Player
         [Tooltip("How quickly up/down speed fades after letting go. Lower = longer drift.")]
         [SerializeField] private float verticalDeceleration = 3f;
 
-        [Header("Dodge (Space)")]
-        [Tooltip("Speed added at once by a dodge, in units per second. The sub's normal movement eases it away again.")]
+        // The dash. Players see it as "Dash"; the code still calls it "dodge" (dodgeSpeed, UpdateDodge, ...).
+        [Header("Dash (Space)")]
+        [Tooltip("Whether the sub can dash when a dive starts. Off for the real game: the Dash upgrade turns it on " +
+                 "(StartRun). Tick it on a test scene's sub to dash without the upgrade.")]
+        [SerializeField] private bool hasDash = false;
+
+        [Tooltip("Speed added at once by a dash, in units per second. The sub's normal movement eases it away again.")]
         [SerializeField] private float dodgeSpeed = 6f;
 
-        [Tooltip("Seconds before the sub can dodge again.")]
+        [Tooltip("Seconds before the sub can dash again.")]
         [SerializeField] private float dodgeCooldown = 1.2f;
 
         [Header("Aiming")]
@@ -239,7 +244,7 @@ namespace Depths.Player
         private float autoPathSpeed;                 // Movement; the cruising speed along autoPath, in units per second
         private float autoPathLength;                // this file; Movement; the whole length of autoPath, in units
         private float autoPathTravelled;             // this file; Movement; how far along autoPath the sub is, in units
-        private float dodgeWindowBonus;              // this file (upgrades); seconds added to every duel's dodge window
+        private float dashWindowBonus;               // this file (upgrades); seconds added to every duel's dodge window
 
         // The sub has finished its auto path once it is this close to the last point, in units.
         private const float AutoPathEndDistance = 0.3f;
@@ -357,6 +362,7 @@ namespace Depths.Player
             }
 
             run.StartRun(maxHull, maxOxygen, stunWeapons, extractionWeapons);
+            run.HasDash = hasDash;
             ResetWeaponSelection();
         }
 
@@ -364,12 +370,23 @@ namespace Depths.Player
         /// Seconds the Reflex upgrade adds to every creature's dodge window in a duel. 0 without it.
         /// Set when the dive starts (StartRun).
         ///
-        /// Example (in a tug phase):  float window = phase.dodgeWindow + sub.GetDodgeWindowBonus();
+        /// Example (in TugDuel):  return sub.GetDashWindowBonus();
         /// </summary>
         /// <returns>Seconds to add, 0 or more.</returns>
-        public float GetDodgeWindowBonus()
+        public float GetDashWindowBonus()
         {
-            return dodgeWindowBonus;
+            return dashWindowBonus;
+        }
+
+        /// <summary>
+        /// Whether the sub can dash this dive (the Dash upgrade, or Has Dash ticked on a test sub).
+        ///
+        /// Example:  if (!sub.HasDash()) { /* a duel move can't be answered with a dash */ }
+        /// </summary>
+        /// <returns>true if Space dashes.</returns>
+        public bool HasDash()
+        {
+            return hasDash;
         }
 
         /// <summary>
@@ -520,14 +537,17 @@ namespace Depths.Player
                     case UpgradeStat.MaxOxygen:
                         maxOxygen = change.value;
                         break;
-                    case UpgradeStat.DodgeCooldown:
+                    case UpgradeStat.DashCooldown:
                         dodgeCooldown = change.value;
                         break;
-                    case UpgradeStat.DodgeSpeed:
+                    case UpgradeStat.DashSpeed:
                         dodgeSpeed = change.value;
                         break;
-                    case UpgradeStat.DodgeWindowBonus:
-                        dodgeWindowBonus = change.value;
+                    case UpgradeStat.DashWindowBonus:
+                        dashWindowBonus = change.value;
+                        break;
+                    case UpgradeStat.HasDash:
+                        hasDash = change.value > 0f;
                         break;
                     default:
                         Debug.LogWarning("Submarine: the upgrade stat " + change.stat + " has no case in " +

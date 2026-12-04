@@ -33,8 +33,8 @@
         </ui:VisualElement>
         <ui:VisualElement picking-mode="Ignore" class="row row--bottom">
             <ui:VisualElement picking-mode="Ignore" class="slots">
-                <ui:VisualElement class="panel dodge-panel">
-                    <ui:Label text="DODGE" class="panel-title"/>
+                <ui:VisualElement name="dash-panel" class="panel dodge-panel">
+                    <ui:Label text="DASH" class="panel-title"/>
                     <ui:VisualElement class="bar">
                         <ui:VisualElement name="dodge-fill" class="bar-fill bar-fill--dodge"/>
                     </ui:VisualElement>

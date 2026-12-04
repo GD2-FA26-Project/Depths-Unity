@@ -5,14 +5,14 @@ using UnityEngine;
 namespace Depths.Progression
 {
     /// <summary>
-    /// Where an upgrade is shown. Stun, Extraction and Dodge are the skill tree's three branches;
+    /// Where an upgrade is shown. Stun, Extraction and Dash are the skill tree's three branches;
     /// Hull and Oxygen are the two rows of the separate hull and oxygen menu.
     /// </summary>
     public enum UpgradeColumn
     {
         Stun,
         Extraction,
-        Dodge,
+        Dash,
         Hull,
         Oxygen,
     }
@@ -22,19 +22,22 @@ namespace Depths.Progression
     /// the weapon (see UpgradeTree.IsWeaponStat). The others belong to the sub itself.
     ///
     /// CHANGE CHECKLIST (see ARCHITECTURE.md, "Add an upgrade"): a new stat also needs one case in
-    /// Submarine.ApplyUpgradeChange, the only place that knows which field each stat sets.
+    /// Submarine.ApplyUpgradeChange, the only place that knows which field each stat sets, and one case in
+    /// UpgradeTree.DescribeChange, the words the upgrade page shows for it.
     /// </summary>
     public enum UpgradeStat
     {
         MaxHull,              // the sub's starting and maximum hull
         MaxOxygen,            // the sub's seconds of air
-        DodgeCooldown,        // seconds between dodges
-        DodgeSpeed,           // how fast the dodge throws the sub
-        DodgeWindowBonus,     // seconds added to every creature's dodge window in a duel
+        DashCooldown,         // seconds between dashes
+        DashSpeed,            // how fast the dash throws the sub
+        DashWindowBonus,      // seconds added to every creature's dodge window in a duel (answered with the dash)
         WeaponFireCooldown,   // WeaponData.fireCooldown of one weapon
         WeaponStun,           // WeaponData.stun of one weapon
         WeaponClawRange,      // WeaponData.clawRange of one weapon
         WeaponRecoveryBoost,  // WeaponData.recoveryBoost of one weapon
+        HasDash,              // 1 = the sub can dash (Space); 0 = it can't. The Dash upgrade sets it to 1.
+        // Add new stats at the END: the asset saves each stat as its number in this list.
     }
 
     /// <summary>
@@ -72,7 +75,7 @@ namespace Depths.Progression
                  "so don't repeat them here (they would go out of date when tuned).")]
         public string description = "";
 
-        [Tooltip("Where it is shown: a skill tree branch (Stun, Extraction, Dodge) or the hull and oxygen menu " +
+        [Tooltip("Where it is shown: a skill tree branch (Stun, Extraction, Dash) or the hull and oxygen menu " +
                  "(Hull, Oxygen). Within a column, upgrades are shown in list order.")]
         public UpgradeColumn column = UpgradeColumn.Stun;
 
@@ -98,7 +101,7 @@ namespace Depths.Progression
     }
 
     /// <summary>
-    /// UPGRADE TREE: every upgrade in the game, in one asset: the skill tree (Stun, Extraction, Dodge) and the
+    /// UPGRADE TREE: every upgrade in the game, in one asset: the skill tree (Stun, Extraction, Dash) and the
     /// hull and oxygen levels. The whole design table can be read and tuned in one Inspector.
     /// Also holds the rules about them: what is owned, what can be bought and why not, which weapons are locked.
     ///
@@ -139,6 +142,33 @@ namespace Depths.Progression
         }
 
         /// <summary>
+        /// One change in words for the upgrade page, with the new value, e.g. "Gun fire cooldown: 0.15 s".
+        /// Next to the UpgradeStat list on purpose: a new stat needs a case here too (CHANGE CHECKLIST).
+        ///
+        /// Example:  label.text = UpgradeTree.DescribeChange(change);
+        /// </summary>
+        /// <param name="change">The change to describe.</param>
+        /// <returns>A short line of text.</returns>
+        public static string DescribeChange(UpgradeChange change)
+        {
+            string weaponName = change.weapon != null ? change.weapon.displayName + " " : "";
+            switch (change.stat)
+            {
+                case UpgradeStat.MaxHull:             return "Hull: " + change.value;
+                case UpgradeStat.MaxOxygen:           return "Air: " + change.value + " s";
+                case UpgradeStat.DashCooldown:        return "Dash cooldown: " + change.value + " s";
+                case UpgradeStat.DashSpeed:           return "Dash speed: " + change.value;
+                case UpgradeStat.DashWindowBonus:     return "Time to dash out of a creature's move: +" + change.value + " s";
+                case UpgradeStat.HasDash:             return change.value > 0f ? "Unlocks the dash (Space)" : "No dash";
+                case UpgradeStat.WeaponFireCooldown:  return weaponName + "fire cooldown: " + change.value + " s";
+                case UpgradeStat.WeaponStun:          return weaponName + "stun: " + change.value;
+                case UpgradeStat.WeaponClawRange:     return weaponName + "range: " + change.value;
+                case UpgradeStat.WeaponRecoveryBoost: return weaponName + "rope recovery: " + change.value;
+                default:                              return weaponName + change.stat + ": " + change.value;
+            }
+        }
+
+        /// <summary>
         /// Finds an upgrade by its Id.
         ///
         /// Example:  Upgrade hook = upgradeTree.FindUpgrade("hook");
@@ -165,7 +195,7 @@ namespace Depths.Progression
         /// The upgrades shown in one column, in list order (top of the column first).
         /// For the upgrade screens.
         ///
-        /// Example:  foreach (Upgrade upgrade in upgradeTree.GetColumn(UpgradeColumn.Dodge)) { ... }
+        /// Example:  foreach (Upgrade upgrade in upgradeTree.GetColumn(UpgradeColumn.Dash)) { ... }
         /// </summary>
         /// <param name="column">The column: a skill tree branch, or Hull / Oxygen.</param>
         /// <returns>A new list; empty if the column has no upgrades.</returns>

@@ -48,7 +48,7 @@
             </ui:VisualElement>
             <ui:VisualElement class="key-row">
                 <ui:Label text="Space" class="key-name" />
-                <ui:Label text="Dodge" class="key-action" />
+                <ui:Label text="Dash (unlock it in Upgrades)" class="key-action" />
             </ui:VisualElement>
             <ui:VisualElement class="key-row">
                 <ui:Label text="M" class="key-name" />
@@ -100,7 +100,7 @@
                 <ui:Label text="Swim away to drag it in." class="key-action" />
             </ui:VisualElement>
 
-            <ui:Label text="It won't give up easily. Watch closely: it glows, swells or shines before it fights back. When it tries to pull away, dodge the moment it sparkles to yank it back even harder. When it lunges at you, get out of its way!" class="popup-story" />
+            <ui:Label text="It won't give up easily. Watch closely: it glows, swells or shines before it fights back. When it tries to pull away, dash the moment it sparkles to yank it back even harder. When it lunges at you, get out of its way!" class="popup-story" />
 
             <ui:Button name="tips-close-button" text="GOT IT" class="popup-button" />
             <ui:Label text="Esc to close" class="popup-hint" />

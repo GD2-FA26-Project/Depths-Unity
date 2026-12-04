@@ -325,3 +325,232 @@
     color: rgb(245, 184, 61);
     font-size: 18px;
 }
+
+/* ---------- Upgrades page (placeholder look) ---------- */
+
+/* Uses .picker-screen for the dim layer. The panel is wide enough for three skill tree columns. */
+.upgrades-panel {
+    width: 1500px;
+    padding: 36px;
+    background-color: rgb(30, 34, 41);
+    border-radius: 18px;
+}
+
+.upgrades-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+}
+
+.upgrades-tabs {
+    flex-direction: row;
+    flex-grow: 1;
+}
+
+.upgrades-tab {
+    height: 60px;
+    margin: 0 12px 0 0;
+    padding: 0 24px;
+    background-color: rgb(44, 49, 58);
+    border-width: 3px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 9px;
+    color: rgb(184, 190, 200);
+    font-size: 23px;
+    -unity-font-style: bold;
+}
+
+.upgrades-tab:hover {
+    border-color: rgb(255, 255, 255);
+}
+
+/* The tab that is showing. */
+.upgrades-tab--selected {
+    background-color: rgb(245, 184, 61);
+    color: rgb(26, 26, 26);
+}
+
+.upgrades-header-right {
+    flex-direction: row;
+    align-items: center;
+}
+
+/* "Deepest: 120 m" and "Salvage: 42" */
+.upgrades-stat {
+    margin: 0 30px 0 0;
+    padding: 0;
+    color: rgb(242, 242, 242);
+    font-size: 23px;
+    -unity-font-style: bold;
+}
+
+/* Skill tree: three columns side by side, the cards top to bottom (rows 0 m, 100 m, 180 m). */
+.upgrades-columns {
+    flex-direction: row;
+    justify-content: space-between;
+}
+
+.upgrade-column {
+    width: 460px;
+}
+
+/* Hull and oxygen: two rows, the levels left to right. */
+.upgrade-row {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 18px;
+}
+
+.upgrade-row-title {
+    width: 150px;
+    margin: 0;
+}
+
+.upgrade-row-cards {
+    flex-direction: row;
+}
+
+/* One upgrade (BaseScreen.cs makes one per upgrade): its name and its state (cost, "Reach 100 m", "Owned"). */
+.upgrade-card {
+    width: 440px;
+    height: 96px;
+    margin: 0 18px 18px 0;
+    padding: 12px 21px;
+    justify-content: center;
+    background-color: rgb(44, 49, 58);
+    border-width: 3px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 12px;
+    transition-property: background-color, border-color;
+    transition-duration: 0.12s;
+}
+
+.upgrade-row-cards .upgrade-card {
+    width: 360px;
+}
+
+.upgrade-card:hover {
+    background-color: rgb(58, 64, 76);
+}
+
+.upgrade-card-name {
+    margin: 0;
+    padding: 0;
+    color: rgb(242, 242, 242);
+    font-size: 25px;
+    -unity-font-style: bold;
+}
+
+.upgrade-card-status {
+    margin: 6px 0 0 0;
+    padding: 0;
+    color: rgb(184, 190, 200);
+    font-size: 20px;
+}
+
+/* Can be bought now. */
+.upgrade-card--buyable .upgrade-card-status {
+    color: rgb(245, 184, 61);
+}
+
+/* Bought. */
+.upgrade-card--owned {
+    background-color: rgb(38, 66, 52);
+}
+
+.upgrade-card--owned .upgrade-card-status {
+    color: rgb(140, 220, 170);
+}
+
+/* Not open yet (depth or required upgrade missing). */
+.upgrade-card--locked {
+    opacity: 0.45;
+}
+
+/* Open, but the bank is short. */
+.upgrade-card--too-expensive .upgrade-card-status {
+    color: rgb(230, 110, 100);
+}
+
+/* The card shown in the details bar. */
+.upgrade-card--selected {
+    border-color: rgb(255, 255, 255);
+}
+
+/* The bottom bar: the picked upgrade's name, description, what it changes, and BUY. */
+.upgrade-details {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 18px;
+    padding: 24px;
+    background-color: rgb(22, 25, 31);
+    border-radius: 12px;
+}
+
+.upgrade-details-text {
+    flex-shrink: 1;
+}
+
+.upgrade-details-name {
+    margin: 0;
+    padding: 0;
+    color: rgb(242, 242, 242);
+    font-size: 27px;
+    -unity-font-style: bold;
+}
+
+.upgrade-details-description {
+    margin: 6px 0 0 0;
+    padding: 0;
+    color: rgb(184, 190, 200);
+    font-size: 21px;
+    white-space: normal;
+}
+
+.upgrade-details-changes {
+    margin: 6px 0 0 0;
+    padding: 0;
+    color: rgb(245, 184, 61);
+    font-size: 21px;
+    white-space: normal;
+}
+
+.upgrade-buy-button {
+    width: 360px;
+    height: 84px;
+    margin: 0 0 0 24px;
+    background-color: rgb(245, 184, 61);
+    border-width: 3px;
+    border-bottom-width: 7px;
+    border-color: rgb(245, 184, 61);
+    border-bottom-color: rgb(196, 138, 26);
+    border-radius: 12px;
+    color: rgb(26, 26, 26);
+    font-size: 25px;
+    -unity-font-style: bold;
+}
+
+.upgrade-buy-button:hover {
+    background-color: rgb(255, 211, 107);
+    border-color: rgb(255, 211, 107);
+    border-bottom-color: rgb(196, 138, 26);
+}
+
+/* Nothing to buy: owned, not open yet, or not enough salvage (the text says which). */
+.upgrade-buy-button:disabled {
+    opacity: 0.45;
+}
+
+/* A weapon not unlocked yet (the Torpedo or the Hook before their upgrade): greyed out, can't be picked. */
+.picker-choice--locked {
+    opacity: 0.45;
+}
+
+.picker-locked-label {
+    margin: 6px 0 0 0;
+    padding: 0;
+    color: rgb(184, 190, 200);
+    font-size: 18px;
+}

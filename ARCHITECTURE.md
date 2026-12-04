@@ -128,8 +128,8 @@ Scripts/
 │
 └── UI/                       SCREENS: show things, ask systems to act; never decide
     ├── Hud.cs                the dive HUD (UI Toolkit: _Depth/UI/Hud.uxml + Hud.uss)
-    ├── BaseScreen.cs         the base: menu, camera views, weapon picks, saved loadout
-    │                         (planned: upgrade tree, enemy notes) (UI Toolkit: _Depth/UI/Base.uxml + Base.uss)
+    ├── BaseScreen.cs         the base: menu, camera views, weapon picks, saved loadout, upgrade page
+    │                         (planned: enemy notes) (UI Toolkit: _Depth/UI/Base.uxml + Base.uss)
     ├── ResultsScreen.cs      the popup after a dive: why it ended, salvage, deepest depth, RETURN TO BASE
     │                         (UI Toolkit: _Depth/UI/Results.uxml + Popup.uss)
     ├── PauseMenu.cs          the popup while paused: RESUME, CONTROLS, MAP, END DIVE; the controls page;
@@ -155,7 +155,7 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 | Class | Owns (the one place for these facts) | Never does |
 |---|---|---|
 | **GameFlow** | the phase ((Intro →) AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → reload) and every move between phases; who controls the sub; when the run starts; what ends a dive and why (`DiveEndReason`); pausing (Escape, only while Diving) and freezing the world (`Time.timeScale`: while paused and behind the results); which pause page shows (`PausePage`: Menu, Controls, Map, ExtractionTips) and going back between them (M opens the map); the popups that open by themselves once per game start (intro, controls at the first dive, extraction tips at the first stun); when the Profile is loaded and saved; the screen fade; the scene reload. Inspector: InputReader, RunState, Profile, launch keys/time, pause before the results, fade time, Skip Base, Show Intro At Game Start, Show Controls At First Dive, Show Extraction Tips At First Stun | menus and popups, how the sub moves/fights/dies, HUD values |
-| **BaseScreen** | the base menus, the ShoreView / LoadoutView cameras, the weapon picks (put on the sub; when the base opens, the saved loadout first). Shown only AtBase (hidden during Intro, shore camera on); closes itself (cameras off) when the phase moves past the base | deciding phases, controlling the sub (it only *asks* `GameFlow.StartDive()`), saving |
+| **BaseScreen** | the base menus, the ShoreView / LoadoutView cameras, the weapon picks (put on the sub; when the base opens, the saved loadout first), the upgrade page (cards and details from the `UpgradeTree`). Shown only AtBase (hidden during Intro, shore camera on); closes itself (cameras off) when the phase moves past the base | deciding phases, controlling the sub (it only *asks* `GameFlow.StartDive()` and `GameFlow.BuyUpgrade()`), deciding what can be bought (the `UpgradeTree`), saving |
 | **Hud** | showing the RunState's values. Hidden during Intro and AtBase | changing anything |
 | **ResultsScreen** | the popup after a dive: why it ended (from GameFlow), salvage and deepest depth (from the RunState). Shown during Results and ReturningToBase | deciding anything (RETURN TO BASE only *asks* `GameFlow.ReturnToBase()`) |
 | **PauseMenu** | the pause menu page (RESUME, CONTROLS, MAP, END DIVE), the controls page, the extraction tips, the intro. Pages shown while `GetPausePage()` is Menu / Controls / ExtractionTips; the intro while the phase is Intro | pausing, resuming, switching pages or ending anything (the keys are GameFlow's; the buttons only *ask* `Resume()`, `OpenPausePage()`, `ClosePausePage()`, `EndDiveEarly()`, `CloseIntro()`) |
@@ -163,7 +163,7 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 | **Submarine** | how the sub moves, aims, fires, takes damage, uses air and gets destroyed (and whether the air or the hull gave out); writing the RunState | knowing that GameFlow, the base or phases exist |
 | **DiveExit** | where the level's exit is (a box, no physics) | ending the dive, knowing about the sub (GameFlow asks `IsInsideAny`) |
 | **RunState** | the current dive's numbers | any logic |
-| **Profile** | the saved progress (banked salvage, loadout as weapon ids) and the save file: reading and writing it | deciding when to load or save (GameFlow), turning ids back into weapons (BaseScreen), what anything costs |
+| **Profile** | the saved progress (banked salvage, loadout as weapon ids, owned upgrade ids, deepest depth record) and the save file: reading and writing it | deciding when to load or save (GameFlow), turning ids back into weapons (BaseScreen), what anything costs |
 | **Enemy / Worm** | how a species moves, attacks, gets stunned and extracted | — |
 | **Claw** | the claw's journey (flying, latched, reeling), whether it has latched (the sub polls `HasLatched()`), starting and ending the duel, how the rope looks, the kicks | the rules of the duel, slowing the sub |
 | **TugDuel** | how fast the creature moves on the rope, how hard the rope pulls the sub, the tug bar, the time limit, which phase plays | tuning numbers, knowing what a phase does, deciding what happens when the duel ends (the Claw does), drawing |
@@ -382,6 +382,8 @@ If you give the DiveCamera a priority, raise those two.
    Its **Kind** decides its slot: Stun (Q slot, fires its Projectile Prefab) or Extraction (E slot, launches its
    Claw Prefab). An Extraction weapon can share `Claw.prefab`: its looks come from the asset (**Turret Empty
    Sprite**, **Claw Sprite**, **Chain Sprite**, all drawn pointing down on the turret's canvas; each optional).
+   An Extraction weapon's **Claw Kind** decides which creatures it can hold (they need the same **Extracted By**
+   on their `EnemyData`).
 2. Add it to the BaseScreen prefab's **Weapon Choices**: the weapon picker lists it for its slot, and the saved loadout
    is looked up in that list (a saved weapon missing from it is forgotten). Planned: `GameDatabase` replaces this list.
 3. Optional: put it in the Sub prefab's **Stun Weapons** or **Extraction Weapons** (the one matching its Kind), to be
@@ -397,8 +399,10 @@ If you give the DiveCamera a priority, raise those two.
    **Unlocks Weapon** and/or a list of **Changes** (stat, weapon if it's a Weapon... stat, value).
 2. A change **sets** a value, it doesn't add to it. For levels (Hull Lv 1–3), keep the entries in order in the list:
    later entries are applied last, so the highest owned level wins.
-3. If the stat is new: add it to the `UpgradeStat` enum and one `case` in `Submarine.ApplyUpgradeChange`. That
-   switch is the only place that knows what each stat changes. Whatever reads that field needs nothing new.
+3. If the stat is new: add it to the `UpgradeStat` enum, one `case` in `Submarine.ApplyUpgradeChange` (the only
+   place that knows what each stat changes) and one in `UpgradeTree.DescribeChange` (its words on the upgrade page,
+   next to the enum). Whatever reads that field needs nothing new.
+   A new **column**: add it to `UpgradeColumn` and an empty `column-<name in lower case>` element in `Base.uxml`.
 4. Asset ⋮ menu > **Check For Problems** lists mistakes (repeated Id, missing weapon, a Requires that isn't above).
 5. Test from a clean start: Profile asset ⋮ menu > **Delete Save File**.
 
@@ -627,8 +631,14 @@ back toward the target.
   The duel still measures the rope from the sub's center; the drawn rope leaves out the piece inside the turret.
 - Drawing order, back to front: hull 0, rope 1, claw 2, carried core 3, weapon on the turret 4, sparks 5.
 - The flying claw passes **through** enemy bodies and reacts only to a **Core** (weak point: a child
-  collider on the `Core` layer, no script). Stunned enemy's core = latch. Awake enemy's core, a wall,
-  or `clawRange` reached = miss, reel back empty.
+  collider on the `Core` layer, no script). Stunned enemy's core = latch, but only if this claw can hold it
+  (see "Claw kinds" below). Awake enemy's core, a core this claw can't hold, a wall, or `clawRange` reached =
+  miss, reel back empty.
+- **Claw kinds (team decision):** each extraction weapon has a `WeaponData.clawKind` (`ClawKind` enum, next to
+  `WeaponData`), each species an `EnemyData.extractedBy`; the claw latches only when they match
+  (`Claw.OnTriggerEnter2D`, `Enemy.GetExtractedBy`). Harpoon = most creatures (fish, coral); Hook = crabs and worms
+  (Crab, CrabV2, CrabV3, Worm). A new claw that holds another group: a new `ClawKind` value, set on the weapon and
+  on those species. There is no "wrong claw" cue yet: the claw bounces off like it does off an awake core.
 - Latching starts a `TugDuel` and puts the enemy in the `Tugged` state: its own AI stops, its stun no longer
   counts, and only the duel decides how it ends. The experience we want (team design): a short boss fight, won by
   reading the creature and not by overpowering it. With correct inputs the player always stays in control.
@@ -913,7 +923,12 @@ back toward the target.
 
 ### Upgrades: a small skill tree + a hull and oxygen menu (team decision, planned)
 Upgrades are bought at the base with banked salvage. There are two places to buy them: a **skill tree** for
-weapons and dodge, and a separate **hull and oxygen menu** for plain stat levels.
+weapons and the dash, and a separate **hull and oxygen menu** for plain stat levels.
+
+**Dash, not dodge (team decision):** players see the Space move as **Dash** everywhere (HUD, controls page, tips,
+upgrade page): "dodge" made players think it only worked in combat. The code still says "dodge" (`dodgeSpeed`,
+`UpdateDodge`, `DrummerPhase.dodgeWindow`, the `Dodge` input action); the upgrade code, written after the rename,
+says "dash".
 
 **Shared rules**
 - **Salvage is the only currency.** Every node and level costs salvage.
@@ -922,20 +937,29 @@ weapons and dodge, and a separate **hull and oxygen menu** for plain stat levels
   HUD's depth, saved however the dive ended). The record opens the purchase; salvage pays for it. This is how
   diving deeper is rewarded over fighting in the first rooms every dive.
 
-**Extraction weapons have targets (planned)**
-- The **Harpoon** extracts every creature except crabs and worms. The **Hook** extracts only crabs and worms.
-- The player starts with **Gun + Harpoon**. The Torpedo and the Hook are bought in the skill tree. Until then, that
-  slot holds one weapon, and the base's weapon picker shows the locked weapon greyed out.
+**Extraction weapons have targets**
+- The **Harpoon** extracts every creature except crabs and worms. The **Hook** extracts only crabs and worms
+  (see "Claw kinds" in the extraction section).
+- The player starts with **Gun + Harpoon** (the Sub prefab's weapons). The Torpedo and the Hook are bought in the
+  skill tree. Until then, that slot holds one weapon, and the base's weapon picker shows the locked weapon greyed out
+  ("Unlock it in Upgrades"). When the base opens, a locked weapon on the sub (from an old save file, or put on the
+  Sub prefab) is taken off and its place left empty.
 
 **Skill tree: three branches, three rows**
 - Each row opens at a depth record: **0 m, 100 m, 180 m**. Every node is a **single purchase** (no levels).
-- Only real dependencies lock a node: Heavy shot needs the Torpedo, Winch needs the Hook. Nothing else needs an
-  earlier node.
+- Only real dependencies lock a node: Heavy shot needs the Torpedo, Winch needs the Hook, and every Dash node
+  needs Dash. Nothing else needs an earlier node.
+- **The dash is not there from the start:** the first Dash node unlocks it (`UpgradeStat.HasDash`; the Sub prefab's
+  **Has Dash** is off). Until then Space does nothing and the HUD hides the dash bar.
+- **Every branch has exactly three nodes, one per row** (team decision). Burst (dash speed 6 → 7.5) was cut to keep
+  it that way; `UpgradeStat.DashSpeed` stays available for a later upgrade.
+- **The Hook doesn't need Dash** (team decision): a player may buy the Hook first and duel crabs and worms without
+  being able to answer their surges with a dash. The two stay separate choices.
 
-| Row   | Stun | Extraction | Dodge |
-|-------|------|------------|-------|
-| 0 m   | **Rapid fire** (15): Gun `fireCooldown` 0.2 → 0.15 s | **Hook** (20): unlocks the Hook | **Thrusters** (15): `dodgeCooldown` 1.2 → 0.95 s |
-| 100 m | **Torpedo** (45): unlocks the Torpedo | **Long line** (40): `clawRange` 9 → 11, both weapons | **Burst** (40): `dodgeSpeed` 6 → 7.5 |
+| Row   | Stun | Extraction | Dash |
+|-------|------|------------|------|
+| 0 m   | **Rapid fire** (15): Gun `fireCooldown` 0.2 → 0.15 s | **Hook** (20): unlocks the Hook | **Dash** (10): unlocks the dash |
+| 100 m | **Torpedo** (45): unlocks the Torpedo | **Long line** (40): `clawRange` 9 → 11, both weapons | **Thrusters** (40): `dodgeCooldown` 1.2 → 0.95 s |
 | 180 m | **Heavy shot** (80): Torpedo `stun` 35 → 45 | **Winch** (80): Hook `recoveryBoost` 3 → 4.5 | **Reflex** (80): dodge window +0.1 s for every creature |
 
 (cost in salvage in brackets)
@@ -948,7 +972,7 @@ weapons and dodge, and a separate **hull and oxygen menu** for plain stat levels
 - **Heavy shot stays below the Crab's stun threshold** (50): a crab still needs two torpedoes, a worm three.
 - **Reflex** is the one node that is not a single existing field: the dodge window lives in each creature's
   drummer phase, so the sub's bonus has to be added there.
-- The dodge upgrades keep the duel rule "the gap between moves is never shorter than the dodge cooldown":
+- The dash upgrades keep the duel rule "the gap between moves is never shorter than the dodge cooldown":
   a shorter cooldown only makes it easier.
 
 **Hull and oxygen menu: three levels each**
@@ -965,7 +989,7 @@ weapons and dodge, and a separate **hull and oxygen menu** for plain stat levels
   opens only after an oxygen level.
 - Lv 3 (175 hull, 450 s) matches the values from the 2026-11-17 playtest.
 
-**Salvage changes that go with this (planned)**
+**Salvage changes that go with this**
 - `EnemyData.salvageAmount`: **Crab 3 → 6, Worm 8 → 12** (Coral stays 3). At 3, a crab pays the same as a coral but
   its duel takes about twice as long, so the Hook barely raised income.
 
@@ -996,7 +1020,7 @@ numbers need a playtest. Cores paying more with depth (planned) would speed this
      - swaps each equipped weapon for a **runtime copy** (`Instantiate`), so upgrades never change the `WeaponData`
        assets on disk (in the Editor, a changed asset would keep the change after Play);
      - applies each change with `ApplyUpgradeChange`: one `switch` over `UpgradeStat` that sets its own fields
-       (`maxHull`, `maxOxygen`, `dodgeCooldown`, `dodgeSpeed`, `dodgeWindowBonus`) or the matching weapon copy's
+       (`maxHull`, `maxOxygen`, `hasDash`, `dodgeCooldown`, `dodgeSpeed`, `dashWindowBonus`) or the matching weapon copy's
        field (found by `WeaponData.id`);
      - then fills the `RunState` as today.
   Without an Upgrade Tree on the GameFlow (a test scene may leave it empty) the dive starts without upgrades, with a
@@ -1004,15 +1028,24 @@ numbers need a playtest. Cores paying more with depth (planned) would speed this
 - **The Submarine still doesn't know the Profile or the tree exist.** It only receives "set this stat to this
   value". The sub's own fields need no resetting: the scene reloads after every dive, so each dive starts from the
   Sub prefab's values (hull 100, oxygen 90 s) and only owned upgrades change them.
-- **Reflex** is the one stat with a new reader (planned): `DrummerPhase` adds `sub.GetDodgeWindowBonus()` to its
-  `dodgeWindow`.
-- **Buying (planned):** the upgrade screen only asks. `GameFlow.BuyUpgrade(entry)` checks `upgradeTree.CanBuy(entry, profile)`
+- **Reflex** is the one stat with a new reader: `DrummerPhase` asks `TugDuel.GetDashWindowBonus()` (the sub's
+  bonus) when it starts and adds it to **both** its `warningTime` and its `dodgeWindow`. So the glow and the shine
+  come at the same moments, and only the surge hits later: a late dash still counts. The wait before the window
+  doesn't change, so the rule "a surge waits until the dash will be ready for its window" is untouched.
+- **Buying:** the upgrade page only asks. `GameFlow.BuyUpgrade(entry)` checks `upgradeTree.CanBuy(entry, profile)`
   (not owned, prerequisite owned, deepest depth reached, enough salvage), spends the salvage, adds the id and saves.
   This follows the rule that only GameFlow decides when the Profile is saved.
-- **Weapon picker (planned):** a weapon is locked when some entry unlocks it and that entry isn't owned. The Sub prefab starts
-  with Gun + Harpoon.
-- **Harpoon and Hook targets** (planned) are a separate step: which creatures a claw may latch onto belongs to the weapon and
-  enemy data, not to upgrades.
+- **The upgrade page** (BaseScreen, opened by UPGRADES on the shore view; placeholder look): two tabs, the skill tree
+  (three columns) and the hull and oxygen levels (two rows). `Base.uxml` has one empty element per `UpgradeColumn`
+  (`column-stun` ... `column-oxygen`); `BaseScreen` fills each with one card per upgrade, in the asset's order. A card
+  shows its price, what stops it ("Reach 100 m", "Needs Torpedo") or "Owned", all from
+  `UpgradeTree.GetBlockReason`. The details bar lists what it changes from its Changes (`UpgradeTree.DescribeChange`),
+  so the page never repeats a number by hand. Bought upgrades apply from the next dive.
+- **Weapon picker:** a weapon is locked when some entry unlocks it and that entry isn't owned
+  (`UpgradeTree.IsWeaponLocked`). The picker checks it each time it opens, so a weapon bought on the upgrade page
+  can be picked at once. The Sub prefab starts with Gun + Harpoon.
+- **Harpoon and Hook targets** are not an upgrade: which creatures a claw may latch onto belongs to the weapon and
+  enemy data (`clawKind` / `extractedBy`, see "Claw kinds").
 
 ### Open questions (decide when we reach them)
 - Rooms and zones have their own open questions at the end of section 9.

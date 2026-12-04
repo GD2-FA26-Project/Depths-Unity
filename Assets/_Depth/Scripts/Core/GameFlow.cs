@@ -85,7 +85,7 @@ namespace Depths.Core
     ///
     /// How the others relate to it (knowledge only points one way: screens → GameFlow → Submarine, DiveExit):
     ///   - BaseScreen:    shown only while AtBase (hidden behind the intro, its shore camera already on).
-    ///                    Its START DIVING button asks for StartDive().
+    ///                    Its START DIVING button asks for StartDive(), its upgrade page's BUY for BuyUpgrade().
     ///   - Hud:           hidden during Intro and AtBase (shown while paused).
     ///   - ResultsScreen: shown during Results and ReturningToBase. Its RETURN TO BASE button asks for ReturnToBase().
     ///   - PauseMenu:     its pages show while GetPausePage() is Menu, Controls or ExtractionTips, and its intro page
@@ -407,6 +407,27 @@ namespace Depths.Core
             sub.StartRun(GetOwnedUpgradeChanges());
             sub.SetAutoPath(BuildLaunchPath(sub.GetPhysicsPosition()), launchSpeed);
             SaveLoadout();
+        }
+
+        /// <summary>
+        /// Asks to buy an upgrade: if the tree's rules allow it (not owned, its required upgrade owned, deep enough,
+        /// enough salvage), the salvage is taken, the upgrade is owned, and both are saved at once. What it changes
+        /// only applies from the next dive (the sub gets it in StartRun).
+        /// The BaseScreen's upgrade page calls it when BUY is clicked, then shows the new state.
+        /// Ignored unless the game is at the base.
+        ///
+        /// Example:  bool bought = GameFlow.Current.BuyUpgrade(upgrade);
+        /// </summary>
+        /// <param name="upgrade">An upgrade from the UpgradeTree asset.</param>
+        /// <returns>true if it was bought; false if something stopped it (UpgradeTree.GetBlockReason says what).</returns>
+        public bool BuyUpgrade(Upgrade upgrade)
+        {
+            if (phase != GamePhase.AtBase || upgradeTree == null || !upgradeTree.CanBuy(upgrade, profile))
+            {
+                return false;
+            }
+            SavePurchase(upgrade);
+            return true;
         }
 
         /// <summary>
@@ -791,6 +812,18 @@ namespace Depths.Core
                 profile.SetLoadoutWeaponId(i, GetWeaponId(sub.GetWeapon(WeaponKind.Stun, i)));
                 profile.SetLoadoutWeaponId(Submarine.WeaponsPerSlot + i, GetWeaponId(sub.GetWeapon(WeaponKind.Extraction, i)));
             }
+            profile.Save();
+        }
+
+        // Called when an upgrade is bought (BuyUpgrade, after the rules were checked): saved at once, so quitting
+        // the game right after a purchase keeps it, and the salvage can't be spent twice.
+        private void SavePurchase(Upgrade upgrade)
+        {
+            if (!profile.SpendSalvage(upgrade.cost))
+            {
+                return;
+            }
+            profile.AddUpgrade(upgrade.id);
             profile.Save();
         }
 

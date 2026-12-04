@@ -9,8 +9,9 @@ namespace Depths.Combat
     /// <summary>
     /// The extraction claw. Launched by the sub on a line. It owns the claw's journey:
     ///   - Flying:  flies straight out. Passes THROUGH enemy bodies and only reacts to their core
-    ///              (weak point). Core of a STUNNED enemy = latch. Core of an awake enemy, a wall,
-    ///              or reaching clawRange = miss, reel back empty.
+    ///              (weak point). Core of a STUNNED enemy this claw can hold (its weapon's Claw Kind = the
+    ///              enemy's Extracted By, e.g. the Hook for crabs and worms) = latch. Core of an awake enemy, of
+    ///              one this claw can't hold, a wall, or reaching clawRange = miss, reel back empty.
     ///   - Latched: tug of war. The rules live in TugDuel; the claw starts it, runs it every physics
     ///              step and ends it: won = the core comes out, lost = the creature breaks free.
     ///   - Reeling: flies back to the sub. If extraction succeeded it carries the core (the Core Sprite,
@@ -330,13 +331,14 @@ namespace Depths.Combat
 
             if (enemy != null && isCore)
             {
-                if (enemy.IsStunned())
+                if (enemy.IsStunned() && enemy.GetExtractedBy() == weapon.clawKind)
                 {
                     Latch(enemy, other.transform);
                 }
                 else
                 {
-                    StartReeling(); // Awake enemy: the claw bounces off its core.
+                    // Awake, or the wrong claw (e.g. the Harpoon on a crab): it bounces off the core.
+                    StartReeling();
                 }
             }
             else if (enemy == null)

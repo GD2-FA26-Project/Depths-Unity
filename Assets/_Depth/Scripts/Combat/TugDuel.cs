@@ -271,6 +271,18 @@ namespace Depths.Combat
         }
 
         /// <summary>
+        /// Extra seconds the player gets to answer a creature's move with a dash (the Reflex upgrade). 0 without it.
+        /// Phases with a dodge window add it to that window.
+        ///
+        /// Example (in a phase):  float window = phase.dodgeWindow + duel.GetDashWindowBonus();
+        /// </summary>
+        /// <returns>Seconds, 0 or more.</returns>
+        public float GetDashWindowBonus()
+        {
+            return sub.GetDashWindowBonus();
+        }
+
+        /// <summary>
         /// Where the core is in the physics world, for phases that aim or check for a hit. Its transform can lag
         /// behind while a moving part is smoothed for drawing (Interpolate), so this reads the physics body.
         /// </summary>

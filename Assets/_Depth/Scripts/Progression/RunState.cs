@@ -74,8 +74,11 @@ namespace Depths.Progression
         /// </summary>
         public float ExtractTimeLeft { get; set; }
 
-        /// <summary>How ready the dodge is, 0 to 1. 0 = just used, 1 = ready.</summary>
+        /// <summary>How ready the dash is, 0 to 1. 0 = just used, 1 = ready.</summary>
         public float DodgeCharge { get; set; }
+
+        /// <summary>Whether the sub can dash this dive (the Dash upgrade). The HUD hides the dash bar without it.</summary>
+        public bool HasDash { get; set; }
 
         /// <summary>
         /// Resets everything for a new dive: full hull and oxygen, no salvage, the stun slot active and the first
@@ -106,6 +109,7 @@ namespace Depths.Progression
             ExtractProgress = -1f;
             ExtractTimeLeft = -1f;
             DodgeCharge = 1f;
+            HasDash = false;   // the sub sets it right after (Submarine.StartRun)
         }
     }
 }

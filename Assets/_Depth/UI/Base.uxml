@@ -76,5 +76,62 @@
             </ui:VisualElement>
         </ui:VisualElement>
 
+        <!-- Upgrades page: opened by UPGRADES on the shore view. Two tabs: the skill tree (three columns) and the
+             hull and oxygen levels (two rows). BaseScreen.cs fills every "column-..." element with one card per
+             upgrade of that UpgradeColumn (column-stun, column-extraction, column-dash, column-hull,
+             column-oxygen), in the UpgradeTree asset's order. Clicking a card shows it in the details bar at the
+             bottom, where BUY is. -->
+        <ui:VisualElement name="upgrades-page" class="picker-screen">
+            <ui:VisualElement class="upgrades-panel">
+                <ui:VisualElement class="upgrades-header">
+                    <ui:Label text="Upgrades" class="picker-title" />
+                    <ui:VisualElement class="upgrades-tabs">
+                        <ui:Button name="skill-tree-tab" text="Skill Tree" class="upgrades-tab" />
+                        <ui:Button name="hull-oxygen-tab" text="Hull &amp; Oxygen" class="upgrades-tab" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="upgrades-header-right">
+                        <ui:Label name="upgrades-depth-label" text="Deepest: 0 m" class="upgrades-stat" />
+                        <ui:Label name="upgrades-salvage-label" text="Salvage: 0" class="upgrades-stat" />
+                        <ui:Button name="upgrades-close-button" text="X" class="picker-close-button" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement name="skill-tree-page" class="upgrades-columns">
+                    <ui:VisualElement class="upgrade-column">
+                        <ui:Label text="STUN" class="weapon-block-title" />
+                        <ui:VisualElement name="column-stun" class="upgrade-column-cards" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="upgrade-column">
+                        <ui:Label text="EXTRACTION" class="weapon-block-title" />
+                        <ui:VisualElement name="column-extraction" class="upgrade-column-cards" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="upgrade-column">
+                        <ui:Label text="DASH" class="weapon-block-title" />
+                        <ui:VisualElement name="column-dash" class="upgrade-column-cards" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement name="hull-oxygen-page" class="upgrades-rows">
+                    <ui:VisualElement class="upgrade-row">
+                        <ui:Label text="HULL" class="weapon-block-title upgrade-row-title" />
+                        <ui:VisualElement name="column-hull" class="upgrade-row-cards" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="upgrade-row">
+                        <ui:Label text="OXYGEN" class="weapon-block-title upgrade-row-title" />
+                        <ui:VisualElement name="column-oxygen" class="upgrade-row-cards" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement class="upgrade-details">
+                    <ui:VisualElement class="upgrade-details-text">
+                        <ui:Label name="upgrade-details-name" text="Pick an upgrade" class="upgrade-details-name" />
+                        <ui:Label name="upgrade-details-description" text="" class="upgrade-details-description" />
+                        <ui:Label name="upgrade-details-changes" text="" class="upgrade-details-changes" />
+                    </ui:VisualElement>
+                    <ui:Button name="upgrade-buy-button" text="Buy" class="upgrade-buy-button" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
     </ui:VisualElement>
 </ui:UXML>

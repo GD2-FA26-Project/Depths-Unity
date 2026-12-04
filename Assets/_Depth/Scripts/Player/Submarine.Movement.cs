@@ -189,7 +189,8 @@ namespace Depths.Player
         // controls the sub (see Update in Submarine.cs). UpdateMovement then eases the extra speed away.
         private void UpdateDodge()
         {
-            if (!input.DodgePressedThisFrame() || Time.time < nextDodgeTime)
+            // No dash before the Dash upgrade (hasDash is set when the dive starts).
+            if (!hasDash || !input.DodgePressedThisFrame() || Time.time < nextDodgeTime)
             {
                 return;
             }

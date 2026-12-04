@@ -23,6 +23,7 @@ MonoBehaviour:
   stunThreshold: 100
   stunDuration: 3
   stunDecayPerSecond: 15
+  extractedBy: 1
   salvageAmount: 3
   fleeDuration: 5
   tugProfile: {fileID: 0}

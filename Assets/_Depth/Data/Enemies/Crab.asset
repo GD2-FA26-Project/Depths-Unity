@@ -23,7 +23,8 @@ MonoBehaviour:
   stunThreshold: 50
   stunDuration: 10
   stunDecayPerSecond: 5
-  salvageAmount: 3
+  extractedBy: 1
+  salvageAmount: 6
   fleeDuration: 5
   tugProfile: {fileID: 11400000, guid: bb2a6a330fae4a43b156aea5c858572d, type: 2}
   coralFireRate: 0
