@@ -131,6 +131,8 @@ Scripts/
 │                             menu Depths > Build Seabed (the rock between the base and the entrance room)
 │
 └── UI/                       SCREENS: show things, ask systems to act; never decide
+    ├── MainMenu.cs           the main menu at game start: a researcher's journal page sinking through the deep
+    │                         sea (CONTINUE, NEW JOURNAL, SETTINGS, QUIT) (UI Toolkit: _Depth/UI/MainMenu.uxml + .uss)
     ├── Hud.cs                the dive HUD (UI Toolkit: _Depth/UI/Hud.uxml + Hud.uss)
     ├── BaseScreen.cs         the base: menu, camera views, weapon picks, saved loadout, upgrade page
     │                         (planned: enemy notes) (UI Toolkit: _Depth/UI/Base.uxml + Base.uss)
@@ -145,10 +147,10 @@ Scripts/
                               (UI Toolkit: _Depth/UI/Map.uxml + Map.uss + Popup.uss)
 ```
 
-UI files: `_Depth/UI/` holds `Hud.uxml/.uss`, `Base.uxml/.uss`, `Results.uxml`, `Pause.uxml` (two pause pages:
+UI files: `_Depth/UI/` holds `MainMenu.uxml/.uss`, `Hud.uxml/.uss`, `Base.uxml/.uss`, `Results.uxml`, `Pause.uxml` (two pause pages:
 the menu and the controls), `Map.uxml/.uss`, `Popup.uss`
 (the look shared by both popups) and `Fade.uxml/.uss` (GameFlow's screen fade).
-The screen prefabs (BaseScreen, HUD, ResultScreen, PauseMenu, MapScreen) are in `_Depth/Prefabs/UI/`.
+The screen prefabs (MainMenu, BaseScreen, HUD, ResultScreen, PauseMenu, MapScreen) are in `_Depth/Prefabs/UI/`.
 Data assets (the files made from the `[data]` classes) live in `Assets/_Depth/Data/`.
 
 ## 3. Who owns what, and how the pieces talk
@@ -158,9 +160,10 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 
 | Class | Owns (the one place for these facts) | Never does |
 |---|---|---|
-| **GameFlow** | the phase ((Intro →) AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → reload) and every move between phases; who controls the sub; when the run starts; what ends a dive and why (`DiveEndReason`); pausing (Escape, only while Diving) and freezing the world (`Time.timeScale`: while paused and behind the results); which pause page shows (`PausePage`: Menu, Controls, Map, ExtractionTips) and going back between them (M opens the map); the popups that open by themselves once per game start (intro, controls at the first dive, extraction tips at the first stun); when the Profile is loaded and saved; the screen fade; the scene reload. Inspector: InputReader, RunState, Profile, launch keys/time, pause before the results, fade time, Skip Base, Show Intro At Game Start, Show Controls At First Dive, Show Extraction Tips At First Stun | menus and popups, how the sub moves/fights/dies, HUD values |
-| **BaseScreen** | the base menus, the ShoreView / LoadoutView cameras, the weapon picks (put on the sub; when the base opens, the saved loadout first), the upgrade page (cards and details from the `UpgradeTree`). Shown only AtBase (hidden during Intro, shore camera on); closes itself (cameras off) when the phase moves past the base | deciding phases, controlling the sub (it only *asks* `GameFlow.StartDive()` and `GameFlow.BuyUpgrade()`), deciding what can be bought (the `UpgradeTree`), saving |
-| **Hud** | showing the RunState's values. Hidden during Intro and AtBase | changing anything |
+| **GameFlow** | the phase ((MainMenu →) (Intro →) AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → reload) and every move between phases; who controls the sub; when the run starts; what ends a dive and why (`DiveEndReason`); pausing (Escape, only while Diving) and freezing the world (`Time.timeScale`: while paused and behind the results); which pause page shows (`PausePage`: Menu, Controls, Map, ExtractionTips) and going back between them (M opens the map); the popups that open by themselves once per game start (main menu, intro, controls at the first dive, extraction tips at the first stun); when the Profile is loaded and saved; starting a new journal (deleting the save) and quitting; the screen fade; the scene reload. Inspector: InputReader, RunState, Profile, launch keys/time, pause before the results, fade time, Skip Base, Show Main Menu At Game Start, Show Intro At Game Start, Show Controls At First Dive, Show Extraction Tips At First Stun | menus and popups, how the sub moves/fights/dies, HUD values |
+| **MainMenu** | the main menu page (contents, the researcher's last entry, the player's notes from the Profile), its motion (sway, bubbles), changing what the page says (settings, the "Tear out every page?" check: the old text washes out, the new soaks in) and its leaving animation. Shown during MainMenu. Inspector: Profile, sway, bubbles, wash and leave times | deciding phases, deleting the save or quitting (it only *asks* `ContinueFromMainMenu()`, `StartNewJournal()`, `QuitGame()`) |
+| **BaseScreen** | the base menus, the ShoreView / LoadoutView cameras, the weapon picks (put on the sub; when the base opens, the saved loadout first), the upgrade page (cards and details from the `UpgradeTree`). Shown only AtBase (hidden during MainMenu and Intro, shore camera on); closes itself (cameras off) when the phase moves past the base | deciding phases, controlling the sub (it only *asks* `GameFlow.StartDive()` and `GameFlow.BuyUpgrade()`), deciding what can be bought (the `UpgradeTree`), saving |
+| **Hud** | showing the RunState's values. Hidden during MainMenu, Intro and AtBase | changing anything |
 | **ResultsScreen** | the popup after a dive: why it ended (from GameFlow), salvage and deepest depth (from the RunState). Shown during Results and ReturningToBase | deciding anything (RETURN TO BASE only *asks* `GameFlow.ReturnToBase()`) |
 | **PauseMenu** | the pause menu page (RESUME, CONTROLS, MAP, END DIVE), the controls page, the extraction tips, the intro. Pages shown while `GetPausePage()` is Menu / Controls / ExtractionTips; the intro while the phase is Intro | pausing, resuming, switching pages or ending anything (the keys are GameFlow's; the buttons only *ask* `Resume()`, `OpenPausePage()`, `ClosePausePage()`, `EndDiveEarly()`, `CloseIntro()`) |
 | **MapScreen** | the map popup; the map's ink drawing of the level and how much of it the sub has revealed this dive. Inspector: reveal radius and softness, background, water and ink colors. Shown while `GetPausePage()` is Map | opening or closing itself (CLOSE only *asks* `ClosePausePage()`), knowing how the level is built (asks the DiveDirector and each Room's `GetRockOutlines`) |
@@ -181,7 +184,7 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 
 ### Direction of knowledge
 ```
- SCREENS         BaseScreen           ResultsScreen          PauseMenu, MapScreen       Hud
+ SCREENS         BaseScreen, MainMenu ResultsScreen          PauseMenu, MapScreen       Hud
  (show, ask)       │ asks StartDive()   │ asks ReturnToBase()  │ ask Resume(), Open/     │
                    │                    │                      │   ClosePausePage(),     │
                    │                    │                      │   EndDiveEarly()        │
@@ -240,10 +243,16 @@ Scene starts (Game scene: the base on the surface, the dive below it)
   every object's Awake + OnEnable   → GameFlow.Awake loads the Profile from the save file;
                                       Submarine.Current, GameFlow.Current are set; each DiveExit registers
   every object's Start              → GameFlow.Start: time scale back to 1, Menu keys on, fade in from black;
-                                      Skip Base ? start diving : (first time since the game started ? EnterIntro : EnterBase)
-                                      BaseScreen / Hud / ResultsScreen .Start: build their UI (they only READ the phase);
+                                      Skip Base ? start diving : (first time since the game started ? EnterMainMenu
+                                      : (intro not shown yet ? EnterIntro : EnterBase))
+                                      MainMenu / BaseScreen / Hud / ResultsScreen .Start: build their UI (they only READ the phase);
                                       BaseScreen puts the saved loadout on the sub, then shows it in the weapon slots
 
+  MainMenu    (once per game start) the sinking journal page covers the screen; base menus hidden; the Sub waits
+     │  NEW JOURNAL → "Tear them out" ───MainMenu asks──► GameFlow.StartNewJournal(): save deleted, scene reloads
+     │                                    (the intro, controls and tips show again; the main menu doesn't)
+     │  QUIT ───MainMenu asks──► GameFlow.QuitGame() (stops Play mode in the editor)
+     │  CONTINUE ───MainMenu asks──► GameFlow.ContinueFromMainMenu(); the page floats up and fades out over the next phase
   Intro       (once per game start) the intro popup (PauseMenu) over the shore view; base menus hidden; the Sub waits
      │  START ───PauseMenu asks──► GameFlow.CloseIntro()
   AtBase      the Sub waits at the surface (no player control, no air used); BaseScreen open;
@@ -297,8 +306,9 @@ No key changes: pressing a slot's key again steps to its next weapon, however ma
 ### Add a game phase
 1. `GamePhase` (in `GameFlow.cs`), with a comment saying what the phase means.
 2. `GameFlow`: an `Update…` method for it (called from `Update`) and a method in "Phase changes" that starts it.
-3. Check **every screen's visibility rule**: `BaseScreen.Update` (open only AtBase, hidden during Intro),
-   `Hud.ShowOnlyDuringDive` (hidden during Intro and AtBase), `ResultsScreen.Update` (shown during Results and ReturningToBase), `PauseMenu.Update` and
+3. Check **every screen's visibility rule**: `MainMenu.Update` (shown during MainMenu, then leaves),
+   `BaseScreen.Update` (open only AtBase, hidden during MainMenu and Intro),
+   `Hud.ShowOnlyDuringDive` (hidden during MainMenu, Intro and AtBase), `ResultsScreen.Update` (shown during Results and ReturningToBase), `PauseMenu.Update` and
    `MapScreen.Update` (shown while paused, by `GetPausePage()`; PauseMenu's intro page by the phase).
    Update the list in GameFlow's header comment.
 4. If the phase must draw the fade, check `GameFlow.ShowFade` (it fades out only during ReturningToBase).
@@ -335,7 +345,8 @@ No key changes: pressing a slot's key again steps to its next weapon, however ma
    A popup reuses `Popup.uss` (classes `popup-screen`, `popup-panel`, `popup-title`, `popup-line`, `popup-button`).
 3. Add it to the "How the others relate to it" list in GameFlow's header comment.
 4. UIDocument **Sort Order** below GameFlow's (the fade must cover every screen). Now: Hud and BaseScreen 0,
-   ResultsScreen, PauseMenu and MapScreen 5 (popups above the HUD; never shown together), GameFlow 10.
+   ResultsScreen, PauseMenu and MapScreen 5 (popups above the HUD; never shown together), MainMenu 6 (fades out
+   over the intro popup), GameFlow 10.
    A new page of the pause (like the map) is a screen like this one that shows itself while `GetPausePage()` is
    its page: add a `PausePage` value too, and a way to open it (a pause-menu button or a key in GameFlow).
 5. Make it a prefab in `_Depth/Prefabs/UI/` and put it in every scene that needs it.
@@ -805,7 +816,7 @@ back toward the target.
   player control, so it never acts on its own.
 - Screens only read the phase and ask: `BaseScreen` is open only AtBase and asks `StartDive()`; when the
   phase changes it closes itself and switches its cameras off (that is what starts the camera blend). The
-  `Hud` hides itself during Intro and AtBase. GameFlow draws the fade itself (`Fade.uxml`), so fade timing and drawing
+  `Hud` hides itself during MainMenu, Intro and AtBase. GameFlow draws the fade itself (`Fade.uxml`), so fade timing and drawing
   can't drift apart.
 - Startup needs no tricks: Unity runs every `OnEnable` before any `Start`, so in `GameFlow.Start` the sub
   is already registered. Every scene load fades in from black.

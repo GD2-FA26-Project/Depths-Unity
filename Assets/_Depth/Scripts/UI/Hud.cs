@@ -13,7 +13,7 @@ namespace Depths.UI
     /// Owns: showing the RunState's values (read every frame).
     /// Never does: change the game. It only reads the RunState and GameFlow's phase.
     ///
-    /// Visibility rule: hidden while GameFlow's phase is Intro or AtBase; shown from the launch on, also behind the
+    /// Visibility rule: hidden while GameFlow's phase is MainMenu, Intro or AtBase; shown from the launch on, also behind the
     /// results popup (the screen fade is drawn by GameFlow, not here).
     ///
     /// The layout is in _Depth/UI/Hud.uxml and its looks in Hud.uss. This script finds the elements
@@ -190,11 +190,11 @@ namespace Depths.UI
 
         // ---------------------------------------------------------------- Each part of the HUD
 
-        // Visibility rule: hidden during the intro and at the base, shown from the launch on.
+        // Visibility rule: hidden during the main menu, the intro and at the base, shown from the launch on.
         private void ShowOnlyDuringDive()
         {
             GamePhase phase = GameFlow.Current.GetPhase();
-            if (phase == GamePhase.Intro || phase == GamePhase.AtBase)
+            if (phase == GamePhase.MainMenu || phase == GamePhase.Intro || phase == GamePhase.AtBase)
             {
                 hud.style.display = DisplayStyle.None;
             }

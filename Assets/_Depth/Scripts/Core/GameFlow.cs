@@ -18,7 +18,10 @@ namespace Depths.Core
     /// </summary>
     public enum GamePhase
     {
-        Intro,            // the intro popup (the game's goal) is open over the shore, before the base; the sub waits.
+        MainMenu,         // the main menu (the sinking journal page) covers the screen; the sub waits at the base.
+                          // Only once per game start (Show Main Menu At Game Start); a new journal or a dive's
+                          // return to the base doesn't show it again.
+        Intro,           // the intro popup (the game's goal) is open over the shore, before the base; the sub waits.
                           // Only once per game start (Show Intro At Game Start); otherwise the game starts AtBase.
         AtBase,           // at the surface: the base menus are open, the sub waits (the player can't steer it)
         Launching,        // the sub drives itself from the base into the sea
@@ -63,7 +66,7 @@ namespace Depths.Core
     /// GAME FLOW: the one place that decides WHAT HAPPENS WHEN. Start reading here.
     ///
     /// Owns:
-    ///   - the phase ((Intro →) AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → scene reload
+    ///   - the phase ((MainMenu →) (Intro →) AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → scene reload
     ///     → AtBase) and every move between phases
     ///   - the popups that open by themselves, once per game start (each has a tick box, to switch it off while
     ///     developing): the intro before the base, the controls page at the first dive (once the launch has come
@@ -80,13 +83,16 @@ namespace Depths.Core
     ///   - WHEN progress is saved: the Profile is loaded every time a scene starts (Awake), the loadout is saved
     ///     when a dive starts, and the dive's salvage is banked and saved when the results open
     ///   - the screen fade (in when the scene starts, out when returning to the base) and the scene reload
+    ///   - starting a new journal (deleting the save) and quitting the game
     /// Never does: menus or popups (BaseScreen, ResultsScreen, PauseMenu), how the sub moves, fights or dies
     /// (Submarine), HUD values (Hud), how the save file is read or written (Profile).
     ///
     /// How the others relate to it (knowledge only points one way: screens → GameFlow → Submarine, DiveExit):
-    ///   - BaseScreen:    shown only while AtBase (hidden behind the intro, its shore camera already on).
+    ///   - MainMenu:      shown during MainMenu (then plays its leaving animation). "Continue the dive" asks for
+    ///                    ContinueFromMainMenu(), "Tear them out" for StartNewJournal(), Quit for QuitGame().
+    ///   - BaseScreen:    shown only while AtBase (hidden behind the main menu and the intro, its shore camera already on).
     ///                    Its START DIVING button asks for StartDive(), its upgrade page's BUY for BuyUpgrade().
-    ///   - Hud:           hidden during Intro and AtBase (shown while paused).
+    ///   - Hud:           hidden during MainMenu, Intro and AtBase (shown while paused).
     ///   - ResultsScreen: shown during Results and ReturningToBase. Its RETURN TO BASE button asks for ReturnToBase().
     ///   - PauseMenu:     its pages show while GetPausePage() is Menu, Controls or ExtractionTips, and its intro page
     ///                    during Intro. RESUME asks for Resume(), CONTROLS and MAP for OpenPausePage(), END DIVE for
@@ -104,7 +110,7 @@ namespace Depths.Core
     ///   - when the game can be paused:   OpenPausePage().   When the world is frozen:   FreezeWorldWhenNeeded().
     ///   - what Escape and M do:          UpdatePauseKeys(). Which keys they are: the Menu map in DepthsControls.inputactions.
     ///   - where closing a page goes:     ClosePausePage().
-    ///   - the popups that open by themselves:  the intro in Start(), the controls in BeginDiving() (and the wait
+    ///   - the popups that open by themselves:  the main menu and the intro in Start(), the controls in BeginDiving() (and the wait
     ///                                    for the launch to come to rest in UpdateLaunching()), the extraction tips in
     ///                                    UpdateDiving(). Their tick boxes: the "Popups that open by themselves" header.
     ///                                    Their text: Pause.uxml.
@@ -124,6 +130,10 @@ namespace Depths.Core
         [SerializeField] private bool skipBase;
 
         [Header("Popups that open by themselves (once per game start; untick them while developing)")]
+        [Tooltip("Show the main menu (the sinking journal page) when the game starts, before the intro and the base. " +
+                 "Not shown with Skip Base.")]
+        [SerializeField] private bool showMainMenuAtGameStart = true;
+
         [Tooltip("Show the intro popup (the goal of the game) before the base. Not shown with Skip Base.")]
         [SerializeField] private bool showIntroAtGameStart = true;
 
@@ -216,6 +226,7 @@ namespace Depths.Core
 
         // Whether each popup has opened by itself since the game started. Static, so they survive the scene
         // reload after each dive: each popup opens once per game start, not once per dive.
+        private static bool mainMenuShownSinceGameStart;
         private static bool introShownSinceGameStart;
         private static bool controlsShownSinceGameStart;
         private static bool extractionTipsShownSinceGameStart;
@@ -225,6 +236,7 @@ namespace Depths.Core
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetWhenGameStarts()
         {
+            mainMenuShownSinceGameStart = false;
             introShownSinceGameStart = false;
             controlsShownSinceGameStart = false;
             extractionTipsShownSinceGameStart = false;
@@ -301,13 +313,13 @@ namespace Depths.Core
                 sub.StartRun(GetOwnedUpgradeChanges());
                 BeginDiving();
             }
-            else if (showIntroAtGameStart && !introShownSinceGameStart)
+            else if (showMainMenuAtGameStart && !mainMenuShownSinceGameStart)
             {
-                EnterIntro();
+                EnterMainMenu();
             }
             else
             {
-                EnterBase();
+                EnterIntroOrBase();
             }
         }
 
@@ -332,7 +344,7 @@ namespace Depths.Core
         ///
         /// Example:  if (GameFlow.Current.GetPhase() == GamePhase.AtBase) { /* hide the HUD */ }
         /// </summary>
-        /// <returns>AtBase, Launching, Diving, DiveEnding, Results or ReturningToBase.</returns>
+        /// <returns>One of the GamePhase values, e.g. MainMenu, AtBase or Diving.</returns>
         public GamePhase GetPhase()
         {
             return phase;
@@ -369,6 +381,62 @@ namespace Depths.Core
         public DiveEndReason GetDiveEndReason()
         {
             return diveEndReason;
+        }
+
+        /// <summary>
+        /// Asks to leave the main menu: the intro opens if it is due (the first time since the game started),
+        /// otherwise the base. The MainMenu calls it for "Continue the dive"; it sees the new phase and plays its
+        /// leaving animation. Ignored unless the main menu is open.
+        ///
+        /// Example:  GameFlow.Current.ContinueFromMainMenu();
+        /// </summary>
+        public void ContinueFromMainMenu()
+        {
+            if (phase != GamePhase.MainMenu)
+            {
+                return;
+            }
+            EnterIntroOrBase();
+        }
+
+        /// <summary>
+        /// Asks to start over as a new player: the save file is deleted (banked salvage, upgrades, loadout, depth
+        /// record, dive count) and the scene reloads. The intro, controls and extraction tips show again as for a
+        /// new player; the main menu doesn't (the player just chose to play).
+        /// The MainMenu calls it after its "Tear out every page?" check. Ignored unless the main menu is open.
+        ///
+        /// Example:  GameFlow.Current.StartNewJournal();
+        /// </summary>
+        public void StartNewJournal()
+        {
+            if (phase != GamePhase.MainMenu)
+            {
+                return;
+            }
+            profile.DeleteSaveFile();
+            introShownSinceGameStart = false;
+            controlsShownSinceGameStart = false;
+            extractionTipsShownSinceGameStart = false;
+            ReloadScene();
+        }
+
+        /// <summary>
+        /// Asks to close the game. In the editor it stops Play mode instead. The MainMenu calls it for Quit.
+        /// Ignored unless the main menu is open (progress is already saved at that point).
+        ///
+        /// Example:  GameFlow.Current.QuitGame();
+        /// </summary>
+        public void QuitGame()
+        {
+            if (phase != GamePhase.MainMenu)
+            {
+                return;
+            }
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         /// <summary>
@@ -577,8 +645,8 @@ namespace Depths.Core
             {
                 UpdateReturningToBase();
             }
-            // Intro, AtBase and Results have nothing to do every frame: they wait for a screen's request
-            // (CloseIntro, StartDive, ReturnToBase).
+            // MainMenu, Intro, AtBase and Results have nothing to do every frame: they wait for a screen's request
+            // (ContinueFromMainMenu / StartNewJournal / QuitGame, CloseIntro, StartDive, ReturnToBase).
         }
 
         // The sub glides along the launch path (BuildLaunchPath). Once it has reached the landing, the player
@@ -717,6 +785,30 @@ namespace Depths.Core
         }
 
         // ---------------------------------------------------------------- Phase changes
+
+        // MainMenu: the main menu covers the screen; the sub waits, like at the base. ContinueFromMainMenu() goes on
+        // to the intro or the base.
+        private void EnterMainMenu()
+        {
+            mainMenuShownSinceGameStart = true;
+            phase = GamePhase.MainMenu;
+            sub.SetPlayerControl(false);
+            sub.SetAutoSteering(Vector2.zero);
+        }
+
+        // After the main menu (or at a scene start without it): the intro the first time since the game started,
+        // otherwise straight to the base.
+        private void EnterIntroOrBase()
+        {
+            if (showIntroAtGameStart && !introShownSinceGameStart)
+            {
+                EnterIntro();
+            }
+            else
+            {
+                EnterBase();
+            }
+        }
 
         // Intro: the intro popup is open over the shore; the sub waits, like at the base. CloseIntro() opens the base.
         private void EnterIntro()

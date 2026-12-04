@@ -239,7 +239,8 @@ namespace Depths.Progression
 
         /// <summary>
         /// For testing: deletes the save file and starts this Profile as a new player. Also in the ⋮ menu at the top
-        /// of the Profile asset's Inspector, and in the DevCheats panel (which then reloads the scene).
+        /// of the Profile asset's Inspector, in the DevCheats panel (which then reloads the scene), and behind the main
+        /// menu's "Start a new journal" (GameFlow.StartNewJournal).
         ///
         /// Example:  profile.DeleteSaveFile();
         /// </summary>

@@ -27,8 +27,8 @@ namespace Depths.UI
     ///       GameFlow.BuyUpgrade(); it never takes salvage or marks an upgrade owned itself.
     ///       It only reads the Profile (GameFlow loads and saves it, and saves the loadout when the dive starts).
     ///
-    /// Visibility rule: shown only while GameFlow's phase is AtBase (hidden during the Intro before it, with the
-    /// shore camera already on). When the phase moves past the base (the launch),
+    /// Visibility rule: shown only while GameFlow's phase is AtBase (hidden during the MainMenu and Intro before it,
+    /// with the shore camera already on). When the phase moves past the base (the launch),
     /// it closes itself: the menu hides and both base cameras switch off, so Cinemachine blends to the
     /// DiveCamera (the zoom-out that follows the sub). It never reopens in the same scene: every return
     /// to the base reloads the scene.
@@ -236,10 +236,10 @@ namespace Depths.UI
 
         private void Update()
         {
-            // Visibility rule: the base is only open while the game is at the base. During the intro (before the
-            // base) the menus wait hidden, with the shore camera already on behind the intro popup.
+            // Visibility rule: the base is only open while the game is at the base. During the main menu and the
+            // intro (before the base) the menus wait hidden, with the shore camera already on behind them.
             GamePhase phase = GameFlow.Current.GetPhase();
-            if (phase == GamePhase.Intro)
+            if (phase == GamePhase.MainMenu || phase == GamePhase.Intro)
             {
                 screen.style.display = DisplayStyle.None;
             }
