@@ -124,7 +124,8 @@ Scripts/
 │   ├── RoomEditor.cs         the Room Inspector (problems, "Build greybox walls", painting cells in the Scene view,
 │   │                         "Build cave walls"); menu Depths > Rooms > Create Test Rooms
 │   │                         (greybox test rooms, their RoomData, a test zone, a door cap)
-│   └── RoomWallBuilder.cs    turns a room's painted cells into smooth SpriteShape walls and their colliders
+│   └── RoomWallBuilder.cs    turns a room's painted cells into smooth SpriteShape walls and their colliders;
+│                             menu Depths > Build Seabed (the rock between the base and the entrance room)
 │
 └── UI/                       SCREENS: show things, ask systems to act; never decide
     ├── Hud.cs                the dive HUD (UI Toolkit: _Depth/UI/Hud.uxml + Hud.uss)

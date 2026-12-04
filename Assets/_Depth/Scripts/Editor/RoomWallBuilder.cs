@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Depths.World;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.U2D;
 
@@ -21,10 +22,15 @@ namespace Depths.EditorTools
     /// Used by the Room Inspector (RoomEditor): MakeOutlines for the live preview while painting, Build for the
     /// "Build cave walls" button.
     ///
+    /// Also builds the SEABED (menu Depths > Build Seabed): the rock between the base and the entrance room, so the
+    /// sea above the entrance isn't open water with the cave floating under it. Same look and steps as room walls,
+    /// but from hand-placed points (LeftSeabed, RightSeabed) instead of painted cells.
+    ///
     /// To change...
     ///   - how round / bumpy one room's walls are:   the room's Smoothing and Bumpiness (Room Inspector)
     ///   - how long the bumps are (every room):     BumpScale
     ///   - the look (textures):       the two SpriteShape profiles at FillProfilePath and InkProfilePath
+    ///   - the seabed's shape:        LeftSeabed and RightSeabed, then run Depths > Build Seabed again
     /// </summary>
     public static class RoomWallBuilder
     {
@@ -44,6 +50,33 @@ namespace Depths.EditorTools
         private const float PointSpacing = 0.5f;    // units between the points handed to SpriteShape
         private const int FillSortingOrder = 0;
         private const int InkSortingOrder = 1;
+
+        // The seabed's name in the scene (Build Seabed replaces it).
+        private const string SeabedName = "Seabed";
+
+        // The seabed's top edges, in units from the entrance's top door (where the DiveDirector is). Each line runs
+        // with the rock on its left, like a room outline: up out of the entrance's rock, along the top, and back down
+        // into it. The straight bottom that closes the shape is never seen: it lies 0.5 units inside the entrance
+        // room's top rock (which reaches 1 unit above the room, to y = +1 here).
+        //   Left:  from the door's left side, west under the sub's launch curve, to under the base island.
+        //   Right: from the room's right edge, west along a slope that rises to 5 units above the door, to the door's right side.
+        // Keep the left line at least 3 units below the launch curve (GameFlow > Launch, cyan in the Scene view with
+        // GameFlow selected), or the sub hits it on the way in.
+        private static readonly Vector2[] LeftSeabed =
+        {
+            new Vector2(-3f, -0.5f), new Vector2(-3f, 0.4f), new Vector2(-3.8f, 1.1f), new Vector2(-5.5f, 1.6f),
+            new Vector2(-8f, 2.1f), new Vector2(-11f, 3f), new Vector2(-14f, 4.5f), new Vector2(-18f, 6.1f),
+            new Vector2(-22f, 7.4f), new Vector2(-28f, 8.4f), new Vector2(-33f, 8f), new Vector2(-33f, -0.5f),
+        };
+        private static readonly Vector2[] RightSeabed =
+        {
+            new Vector2(33f, -0.5f), new Vector2(33f, 5.3f), new Vector2(30f, 5.2f), new Vector2(23f, 4.8f),
+            new Vector2(17f, 4.1f), new Vector2(12f, 3.1f), new Vector2(8f, 2f), new Vector2(5.5f, 1.4f),
+            new Vector2(3.8f, 1.1f), new Vector2(3f, 0.4f), new Vector2(3f, -0.5f),
+        };
+        private const int SeabedSmoothing = 2;     // corner cuts, like a room's Smoothing
+        private const float SeabedBumpiness = 0.6f; // units, like a room's Bumpiness
+        private const int SeabedSeed = 7;           // picks the bump pattern
 
         // ---------------------------------------------------------------- Public API
 
@@ -140,6 +173,119 @@ namespace Depths.EditorTools
                 }
             }
             return true;
+        }
+
+        /// <summary>
+        /// Builds the seabed in the open scene: rock (with a collider) and ink from the base down to the entrance
+        /// room's top door, placed from the scene's DiveDirector. Replaces the "Seabed" object if there is one.
+        /// Run it again after moving the DiveDirector or changing LeftSeabed / RightSeabed. Undo removes it.
+        ///
+        /// Usage:  open the Game scene, then Depths > Build Seabed, then save the scene.
+        /// </summary>
+        [MenuItem("Depths/Build Seabed")]
+        public static void BuildSeabed()
+        {
+            DiveDirector director = Object.FindAnyObjectByType<DiveDirector>();
+            if (director == null)
+            {
+                Debug.LogError("Build Seabed: the open scene has no DiveDirector. Open the scene with the dive (Game) first.");
+                return;
+            }
+            SpriteShape fillProfile = AssetDatabase.LoadAssetAtPath<SpriteShape>(FillProfilePath);
+            SpriteShape inkProfile = AssetDatabase.LoadAssetAtPath<SpriteShape>(InkProfilePath);
+            if (fillProfile == null || inkProfile == null)
+            {
+                Debug.LogError($"Build Seabed: missing wall profiles at {FillProfilePath} or {InkProfilePath}.");
+                return;
+            }
+
+            GameObject old = GameObject.Find(SeabedName);
+            if (old != null && old.transform.parent == null)
+            {
+                Undo.DestroyObjectImmediate(old);
+            }
+            GameObject seabed = new GameObject(SeabedName);
+            MoveToSceneOf(seabed, director.gameObject);
+            Undo.RegisterCreatedObjectUndo(seabed, "Build seabed");
+
+            int wallLayer = LayerMask.NameToLayer("Walls");
+            if (wallLayer < 0)
+            {
+                wallLayer = 0;
+            }
+
+            // The seabed sits on the entrance room's corner: the rock texture repeats from each object's own origin
+            // (every 5.12 units), so the same origin makes the two textures line up where the rocks overlap.
+            Vector2 door = director.transform.position;
+            Vector2 origin = FindEntranceCorner(director);
+            seabed.transform.position = origin;
+
+            Vector2[][] lines = { LeftSeabed, RightSeabed };
+            for (int i = 0; i < lines.Length; i++)
+            {
+                List<Vector2> line = new List<Vector2>();
+                foreach (Vector2 offset in lines[i])
+                {
+                    line.Add(door + offset);
+                }
+                for (int pass = 0; pass < SeabedSmoothing; pass++)
+                {
+                    line = SmoothLine(line);
+                }
+                AddLineBumps(line);
+                line = SimplifyLine(line);
+                for (int p = 0; p < line.Count; p++)
+                {
+                    line[p] -= origin; // world -> the seabed's own space
+                }
+
+                // The rock: the line closed by a straight bottom (hidden in the entrance's rock), and its collider.
+                GameObject rock = CreateShape("Rock", seabed.transform, fillProfile, line, true, FillSortingOrder);
+                rock.layer = wallLayer;
+                PolygonCollider2D collider = rock.AddComponent<PolygonCollider2D>();
+                collider.pathCount = 1;
+                collider.SetPath(0, line.ToArray());
+
+                // The ink: the line itself, so every edge that faces water gets it, and the hidden bottom doesn't.
+                CreateShape("Ink", seabed.transform, inkProfile, line, false, InkSortingOrder);
+            }
+
+            EditorSceneManager.MarkSceneDirty(seabed.scene);
+            Selection.activeGameObject = seabed;
+            Debug.Log("Build Seabed: built from the DiveDirector at " + door + ". Save the scene to keep it.", seabed);
+        }
+
+        // Where the DiveDirector will put the entrance room's bottom-left corner: its top door minus that door's
+        // offset in the room (the same sum as DiveDirector.Build). Falls back to the door itself, with a warning,
+        // if the zone or its entrance room isn't set (the textures may then show a seam).
+        private static Vector2 FindEntranceCorner(DiveDirector director)
+        {
+            Vector2 door = director.transform.position;
+            ZoneData zone = new SerializedObject(director).FindProperty("zone").objectReferenceValue as ZoneData;
+            Room entrance = (zone != null && zone.entranceRoom != null) ? zone.entranceRoom.prefab : null;
+            if (entrance != null)
+            {
+                for (int i = 0; i < entrance.GetDoorCount(); i++)
+                {
+                    if (entrance.GetDoorSide(i) == DoorSide.Top)
+                    {
+                        return door - entrance.GetDoorOffset(i);
+                    }
+                }
+            }
+            Debug.LogWarning("Build Seabed: couldn't find the zone's entrance room or its top door, so the rock " +
+                             "texture may not line up with the entrance's.", director);
+            return door;
+        }
+
+        // New objects go to the active scene; put the seabed in the DiveDirector's scene instead, in case another
+        // scene is open alongside it.
+        private static void MoveToSceneOf(GameObject created, GameObject inScene)
+        {
+            if (created.scene != inScene.scene)
+            {
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(created, inScene.scene);
+            }
         }
 
         // ---------------------------------------------------------------- Step 1: trace
@@ -399,6 +545,71 @@ namespace Depths.EditorTools
                 }
             }
             return true;
+        }
+
+        // ---------------------------------------------------------------- Seabed: smooth, bumps, simplify an open line
+
+        // Chaikin corner cutting for an open line: like Smooth, but the two end points stay exactly where they are
+        // (they must line up with the entrance room's rock).
+        private static List<Vector2> SmoothLine(List<Vector2> line)
+        {
+            List<Vector2> result = new List<Vector2>();
+            result.Add(line[0]);
+            for (int i = 0; i < line.Count - 1; i++)
+            {
+                result.Add(Vector2.Lerp(line[i], line[i + 1], 0.25f));
+                result.Add(Vector2.Lerp(line[i], line[i + 1], 0.75f));
+            }
+            result.Add(line[line.Count - 1]);
+            return result;
+        }
+
+        // Like AddBumps, for an open line: no bumps at the two ends (inside the entrance's rock), full bumps from
+        // BumpFadeDistance units along the line.
+        private static void AddLineBumps(List<Vector2> line)
+        {
+            List<Vector2> original = new List<Vector2>(line);
+            int count = original.Count;
+
+            float[] distanceFromStart = new float[count];
+            for (int i = 1; i < count; i++)
+            {
+                distanceFromStart[i] = distanceFromStart[i - 1] + Vector2.Distance(original[i - 1], original[i]);
+            }
+            float length = distanceFromStart[count - 1];
+
+            for (int i = 1; i < count - 1; i++)
+            {
+                Vector2 point = original[i];
+                Vector2 along = (original[i + 1] - original[i - 1]).normalized;
+                Vector2 outward = new Vector2(along.y, -along.x); // right of travel = away from the rock
+
+                float noise = Mathf.PerlinNoise(point.x * BumpScale + SeabedSeed * 10f, point.y * BumpScale) * 2f - 1f;
+                float distanceToEnd = Mathf.Min(distanceFromStart[i], length - distanceFromStart[i]);
+                float fade = Mathf.Clamp01(distanceToEnd / BumpFadeDistance);
+                line[i] = point + outward * noise * SeabedBumpiness * fade;
+            }
+        }
+
+        // Like Simplify, for an open line: always keeps the last point (an end that lines up with the room's rock).
+        private static List<Vector2> SimplifyLine(List<Vector2> line)
+        {
+            List<Vector2> result = new List<Vector2>();
+            result.Add(line[0]);
+            for (int i = 1; i < line.Count - 1; i++)
+            {
+                if (Vector2.Distance(line[i], result[result.Count - 1]) >= PointSpacing)
+                {
+                    result.Add(line[i]);
+                }
+            }
+            Vector2 last = line[line.Count - 1];
+            if (result.Count > 1 && Vector2.Distance(result[result.Count - 1], last) < PointSpacing)
+            {
+                result.RemoveAt(result.Count - 1); // too close to the end: drop it, not the end
+            }
+            result.Add(last);
+            return result;
         }
     }
 }

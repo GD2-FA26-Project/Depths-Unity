@@ -1103,7 +1103,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 4028670129466225668, guid: 7925f7571d7835c41b09da457f0ba3dc, type: 3}
       propertyPath: m_Name
-      value: 'Surge Shine '
+      value: Surge Shine
       objectReference: {fileID: 0}
     - target: {fileID: 8798854115981307827, guid: 7925f7571d7835c41b09da457f0ba3dc, type: 3}
       propertyPath: m_LocalPosition.x
