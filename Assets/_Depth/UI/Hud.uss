@@ -75,7 +75,9 @@
 
 /* The filled part of a bar: pencil hatching in ink (Art/UI/pencil_hatch.png, a small white tile that repeats;
    the tint colours it), with an ink line on its moving edge (the right) so the level reads clearly.
-   Hud.cs changes its width (0% - 100%). */
+   Hud.cs changes its width (0% - 100%).
+   The Stun Meter under the creatures copies this look and the .panel paper tag in the world (StunMeterBar.cs,
+   sizes as constants there): change both together. */
 .bar-fill {
     height: 100%;
     width: 100%;

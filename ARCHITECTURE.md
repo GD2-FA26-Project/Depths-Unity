@@ -101,6 +101,7 @@ Scripts/
 ├── Enemies/
 │   ├── Enemy.cs              base enemy: AI (Idle/Chase/Stunned/Tugged), stun meter, contact damage, extraction + fleeing
 │   ├── EnemyData.cs          [data] one species: speed, senses, stun threshold/duration, salvage, tug profile
+│   ├── StunMeterBar.cs       the bar under a creature (Prefabs/Sprites/Stun Meter): its stun meter, then the stun time left
 │   └── Worm.cs               subclass: random maneuvers, train-like body (segments follow the head's exact path), swings on the rope
 │                             (more subclasses ONLY when a species moves in a truly different way)
 │
@@ -172,6 +173,7 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 | **RunState** | the current dive's numbers | any logic |
 | **Profile** | the saved progress (banked salvage, loadout as weapon ids, owned upgrade ids, deepest depth record) and the save file: reading and writing it | deciding when to load or save (GameFlow), turning ids back into weapons (BaseScreen), what anything costs |
 | **Enemy / Worm** | how a species moves, attacks, gets stunned and extracted | — |
+| **StunMeterBar** | how the bar under a creature looks and stays level under its body | deciding when it shows or what it shows (Enemy calls `Show` / `Hide` every frame) |
 | **Claw** | the claw's journey (flying, latched, reeling), whether it has latched (the sub polls `HasLatched()`), starting and ending the duel, how the rope looks, the kicks | the rules of the duel, slowing the sub |
 | **TugDuel** | how fast the creature moves on the rope, how hard the rope pulls the sub, the tug bar, the time limit, which phase plays | tuning numbers, knowing what a phase does, deciding what happens when the duel ends (the Claw does), drawing |
 | **TugPhase / DrummerPhase / ChargePhase** | how the creature moves while that phase plays, its warning color, and when the phase ends | the rope; the bar, except through `TugDuel.LoseBar` and `TugDuel.GainBar` |
@@ -616,6 +618,14 @@ back toward the target.
 ### Weapons stun, they never kill (team decision)
 - Enemies have a **stun meter**. Each hit fills it by `WeaponData.stun`; when full, the enemy is
   stunned for a while. Tougher enemies need more hits. Weapons deal no damage to enemies.
+- What the player sees: a **Stun Meter** bar under the body (the `StunMeterBar` prefab, a child of the enemy's
+  root) fills as hits add up. It is drawn like a HUD bar on its paper tag, with the same art and sizes
+  (`paper_card.png` 9-sliced, an ink box, ink hatching from `pencil_hatch.png`), so a look change to the HUD's
+  tags or bars means one here too. While stunned the
+  hatching turns the stamp colour and drains as the stun wears off,
+  so it also says how long is left to latch the claw on, and a switched-off child named **Stun Effect**
+  (`stun_effect_0000` prefab, looping) plays on the creature, placed by hand like the Surge Shine. On the rope or
+  fleeing neither shows: the stun no longer counts there. Both are optional per prefab.
 - `HitInfo` carries `Damage` (used when enemies hit the sub), `Stun` (used by the sub's weapons)
   and `Push` (knockback). Every hittable object implements `IHittable.Hit(HitInfo)` and decides
   what the hit means for itself.

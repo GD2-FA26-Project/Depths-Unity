@@ -14,7 +14,8 @@ namespace Depths.Enemies
     ///   - Stun:       weapon hits fill a stun meter; when full, the enemy is stunned. Weapons never kill.
     ///   - Extraction: while stunned, the claw can latch onto its core; the tug of war decides whether it
     ///                 gives salvage and flees, or breaks free.
-    ///   - Visuals:    the sprites turn more yellow as the meter fills, and blue while stunned. On the rope the
+    ///   - Visuals:    a Stun Meter bar under the body fills as hits add up; while stunned it drains as the stun
+    ///                 wears off, and the Stun Effect plays (looping) on the creature. On the rope the
     ///                 art shakes under strain, swells and takes the move's warning color when a move is coming
     ///                 (red = surge), sags when tired,
     ///                 and rattles and flashes at the big moments. Just before a surge's dodge window it plays
@@ -33,6 +34,10 @@ namespace Depths.Enemies
     /// Surge Shine (found automatically), move and scale it until it sits well on the art, and switch it off.
     /// Put it under a Visuals object, so it moves with the drawn art (shakes, swells, and swings with a worm's body).
     /// Without one there is no shine.
+    /// Stun look: drag Prefabs/Projectiles/stun_effect_0000 in as a child, name it Stun Effect (found automatically),
+    /// place it on the creature (e.g. over the head) and switch it off, the same way as the Surge Shine.
+    /// Drag Prefabs/Sprites/Stun Meter in as a child of the root and move it just under the body (see StunMeterBar).
+    /// Without them there is no stun look and no bar.
     /// </summary>
     public class Enemy : MonoBehaviour, IHittable
     {
@@ -58,6 +63,9 @@ namespace Depths.Enemies
         // The name of the switched-off child that plays the surge cue (see the prefab setup above).
         private const string SurgeShineName = "Surge Shine";
 
+        // The name of the switched-off child that plays (looping) while the creature is stunned.
+        private const string StunEffectName = "Stun Effect";
+
         // How fast the art shakes on the rope. Higher = a faster shiver.
         private const float TugShakeSpeed = 30f;
 
@@ -75,8 +83,6 @@ namespace Depths.Enemies
 
         [SerializeField] protected EnemyData data;
 
-        private static readonly Color StunnedColor = new Color(0.45f, 0.75f, 1f);
-        private static readonly Color AlmostStunnedColor = new Color(1f, 0.9f, 0.3f);
         private static readonly Color TugTiredTint = new Color(0.6f, 0.6f, 0.7f);
 
         /// <summary>The body that moves and chases (for a worm: the head).</summary>
@@ -109,6 +115,8 @@ namespace Depths.Enemies
         private GameObject surgeShine;   // the Surge Shine child, or null if the prefab has none
         private float shineLength;       // seconds its animation runs
         private float shineTimeLeft;     // seconds until it switches off again, 0 = not playing
+        private GameObject stunEffect;   // the Stun Effect child, or null if the prefab has none
+        private StunMeterBar stunMeterBar; // the Stun Meter child, or null if the prefab has none
 
         // Every switched-on enemy in the scene (for AnyStunned). Each one adds itself in OnEnable and removes
         // itself in OnDisable.
@@ -122,7 +130,9 @@ namespace Depths.Enemies
             body = GetComponentInChildren<Rigidbody2D>();
             colliders = GetComponentsInChildren<Collider2D>();
 
-            FindSurgeShine(); // First, so it is switched off and the color changes below leave it alone.
+            // First, so they are switched off and the color changes below leave them alone.
+            FindSurgeShine();
+            FindStunLooks();
 
             // All sprites, so multi-part enemies change color as a whole.
             spriteRenderers = GetComponentsInChildren<SpriteRenderer>();
@@ -132,7 +142,7 @@ namespace Depths.Enemies
                 normalColors[i] = spriteRenderers[i].color;
             }
 
-            DrawShineOnTop();
+            DrawEffectsOnTop();
             FindVisuals();
             shakeSeed = Random.value * 100f;
         }
@@ -176,6 +186,7 @@ namespace Depths.Enemies
         protected virtual void Update()
         {
             UpdateColor();
+            UpdateStunLooks();
             UpdateTugLooks();
             UpdateShine();
         }
@@ -671,33 +682,53 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
 
         // ---------------------------------------------------------------- Visuals
 
-        // Placeholder feedback until we have real effects: yellow-ish as the meter fills, blue when stunned,
-        // the move's warning color when a move is coming on the rope, normal colors while fleeing.
+        // On the rope: tired tint, the move's warning color when a move is coming, and flashes. Otherwise the normal
+        // colors, plus a flash that may still be fading (e.g. while fleeing). The stun shows on the bar and the
+        // Stun Effect instead (UpdateStunLooks).
         private void UpdateColor()
         {
-            float fill = stunMeter / data.stunThreshold;  // 0 = empty, 1 = full
             flashAmount = Mathf.MoveTowards(flashAmount, 0f, FlashFadeSpeed * Time.deltaTime);
 
             for (int i = 0; i < spriteRenderers.Length; i++)
             {
-                if (state == State.Stunned)
-                {
-                    spriteRenderers[i].color = StunnedColor;
-                }
-                else if (state == State.Tugged)
+                if (state == State.Tugged)
                 {
                     Color tugColor = Color.Lerp(normalColors[i], normalColors[i] * TugTiredTint, tugTiredness);
                     tugColor = Color.Lerp(tugColor, tugWarningColor, tugWarning);
                     spriteRenderers[i].color = Color.Lerp(tugColor, flashColor, flashAmount);
                 }
-                else if (state == State.Fleeing)
+                else
                 {
                     spriteRenderers[i].color = Color.Lerp(normalColors[i], flashColor, flashAmount);
                 }
-                else
-                {
-                    spriteRenderers[i].color = Color.Lerp(normalColors[i], AlmostStunnedColor, fill);
-                }
+            }
+        }
+
+        // The bar fills as hits add up and drains as a stun wears off; the Stun Effect plays while stunned.
+        // On the rope or fleeing the stun no longer counts, so neither shows.
+        private void UpdateStunLooks()
+        {
+            bool stunned = state == State.Stunned;
+            if (stunEffect != null && stunEffect.activeSelf != stunned)
+            {
+                stunEffect.SetActive(stunned); // Switching it on starts its animation from the first frame.
+            }
+
+            if (stunMeterBar == null)
+            {
+                return;
+            }
+            if (stunned)
+            {
+                stunMeterBar.Show(stunTimer / data.stunDuration, true);
+            }
+            else if (state == State.Idle || state == State.Chase)
+            {
+                stunMeterBar.Show(stunMeter / data.stunThreshold, false); // Hides itself when empty.
+            }
+            else
+            {
+                stunMeterBar.Hide();
             }
         }
 
@@ -779,22 +810,58 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
             }
         }
 
-        // The shine is drawn in front of every part of the creature, whatever order the art uses.
-        private void DrawShineOnTop()
+        // Finds the Stun Effect child (switched off, like the Surge Shine) and the Stun Meter bar, and switches both
+        // off until they are needed. Both are optional.
+        private void FindStunLooks()
         {
-            if (surgeShine == null)
+            foreach (Transform child in GetComponentsInChildren<Transform>(true))
             {
-                return;
+                if (child.name == StunEffectName)
+                {
+                    stunEffect = child.gameObject;
+                    stunEffect.SetActive(false);
+                    break;
+                }
             }
 
+            stunMeterBar = GetComponentInChildren<StunMeterBar>(true);
+            if (stunMeterBar != null)
+            {
+                stunMeterBar.Follow(body.transform); // Stays under the moving body (for a worm: the head).
+                stunMeterBar.Hide();
+            }
+        }
+
+        // The shine, the stun effect and the bar are drawn in front of every part of the creature, whatever order
+        // the art uses. The bar's own parts keep their order among themselves (outline, paper, fill, edge).
+        private void DrawEffectsOnTop()
+        {
             int frontOrder = 0;
             for (int i = 0; i < spriteRenderers.Length; i++)
             {
                 frontOrder = Mathf.Max(frontOrder, spriteRenderers[i].sortingOrder);
             }
-            foreach (SpriteRenderer shineRenderer in surgeShine.GetComponentsInChildren<SpriteRenderer>(true))
+
+            if (surgeShine != null)
             {
-                shineRenderer.sortingOrder = frontOrder + 1;
+                foreach (SpriteRenderer shineRenderer in surgeShine.GetComponentsInChildren<SpriteRenderer>(true))
+                {
+                    shineRenderer.sortingOrder = frontOrder + 1;
+                }
+            }
+            if (stunEffect != null)
+            {
+                foreach (SpriteRenderer effectRenderer in stunEffect.GetComponentsInChildren<SpriteRenderer>(true))
+                {
+                    effectRenderer.sortingOrder = frontOrder + 1;
+                }
+            }
+            if (stunMeterBar != null)
+            {
+                foreach (SpriteRenderer barRenderer in stunMeterBar.GetComponentsInChildren<SpriteRenderer>(true))
+                {
+                    barRenderer.sortingOrder += frontOrder + 2;
+                }
             }
         }
 

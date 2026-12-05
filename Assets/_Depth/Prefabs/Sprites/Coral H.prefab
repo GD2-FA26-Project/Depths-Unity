@@ -37,6 +37,7 @@ Transform:
   - {fileID: 8980917951859989919}
   - {fileID: 6012440186216859591}
   - {fileID: 5891185537521080082}
+  - {fileID: 4064355978484446388}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!50 &4757723974112998074
@@ -126,8 +127,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Enemies.Coral
   data: {fileID: 11400000, guid: 5a571136ac05e4e4788d9d713eb9a3b1, type: 2}
   bulletPrefab: {fileID: 1905480555694227821, guid: 403b9f71a9ac4cd4f90d72092426f234, type: 3}
-  fireRate: 3
-  aimErrorDegrees: 18
   holdTime: 1
   audioSource: {fileID: 5494245373725109276}
   shootSound: {fileID: 8300000, guid: 2f7cdd111c72b544ca18aa181b40ccdb, type: 3}
@@ -525,3 +524,65 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
   m_BlendShapeWeights: []
+--- !u!1001 &7220996217940321056
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 7967546411912401539}
+    m_Modifications:
+    - target: {fileID: 6652203642227611540, guid: e0716436956140c78da471ea8dabeb9f, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.182
+      objectReference: {fileID: 0}
+    - target: {fileID: 6652203642227611540, guid: e0716436956140c78da471ea8dabeb9f, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -1.271
+      objectReference: {fileID: 0}
+    - target: {fileID: 6652203642227611540, guid: e0716436956140c78da471ea8dabeb9f, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6652203642227611540, guid: e0716436956140c78da471ea8dabeb9f, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6652203642227611540, guid: e0716436956140c78da471ea8dabeb9f, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6652203642227611540, guid: e0716436956140c78da471ea8dabeb9f, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6652203642227611540, guid: e0716436956140c78da471ea8dabeb9f, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6652203642227611540, guid: e0716436956140c78da471ea8dabeb9f, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6652203642227611540, guid: e0716436956140c78da471ea8dabeb9f, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6652203642227611540, guid: e0716436956140c78da471ea8dabeb9f, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7739106109681984467, guid: e0716436956140c78da471ea8dabeb9f, type: 3}
+      propertyPath: m_Name
+      value: Stun Meter
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: e0716436956140c78da471ea8dabeb9f, type: 3}
+--- !u!4 &4064355978484446388 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6652203642227611540, guid: e0716436956140c78da471ea8dabeb9f, type: 3}
+  m_PrefabInstance: {fileID: 7220996217940321056}
+  m_PrefabAsset: {fileID: 0}
