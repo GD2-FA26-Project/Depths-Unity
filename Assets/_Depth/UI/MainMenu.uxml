@@ -1,0 +1,81 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- The main menu: a weathered page of a former researcher's field journal, sinking through the deep sea.
+         Structure only: how it looks is in MainMenu.uss, the behavior (and the motion) in MainMenu.cs.
+         Elements with a "name" are the ones MainMenu.cs looks up; don't rename them without changing MainMenu.cs.
+         The page has three sides, one shown at a time: the front (the contents = the menu), the back (settings),
+         and the "tear out every page?" check before a new journal. -->
+    <Style src="MainMenu.uss" />
+
+    <ui:VisualElement name="main-menu" class="main-menu">
+        <!-- MainMenu.cs adds the rising bubbles in here. -->
+        <ui:VisualElement name="bubbles" class="bubbles" picking-mode="Ignore" />
+
+        <ui:VisualElement name="page" class="page">
+
+            <!-- FRONT: the contents page. Each entry is one button. -->
+            <ui:VisualElement name="page-front" class="page-side">
+                <ui:Label text="FIELD JOURNAL · DEEP SURVEY" class="kicker" />
+                <ui:VisualElement class="owner-row" picking-mode="Ignore">
+                    <ui:Label text="property of Dr." class="hand owner" />
+                    <ui:VisualElement class="smudge" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:Label text="DEPTHS" class="title" />
+
+                <ui:VisualElement class="entries">
+                    <ui:Button name="continue-button" class="entry entry--main">
+                        <ui:Label text="I." class="entry-number" />
+                        <ui:Label text="Continue the dive" class="entry-name" />
+                    </ui:Button>
+                    <ui:Button name="new-journal-button" class="entry">
+                        <ui:Label text="II." class="entry-number" />
+                        <ui:Label text="Start a new journal" class="entry-name" />
+                    </ui:Button>
+                    <ui:Button name="settings-button" class="entry">
+                        <ui:Label text="III." class="entry-number" />
+                        <ui:Label text="Settings" class="entry-name" />
+                    </ui:Button>
+                    <ui:Button name="quit-button" class="entry">
+                        <ui:Label text="IV." class="entry-number" />
+                        <ui:Label text="Quit" class="entry-name" />
+                    </ui:Button>
+                </ui:VisualElement>
+
+                <!-- The researcher's last entry, half washed out. PLACEHOLDER story text: replace with the real clue. -->
+                <ui:VisualElement class="last-entry" picking-mode="Ignore">
+                    <ui:Label text="Day 41. The lights below the last marker" class="hand faded" />
+                    <ui:Label text="are not ours. Going down to see. If anyone" class="hand faded" />
+                    <ui:VisualElement class="owner-row">
+                        <ui:Label text="finds this" class="hand faded" />
+                        <ui:VisualElement class="smudge smudge--long" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <!-- The player's own notes, in fresher pencil (from the Profile). -->
+                <ui:VisualElement class="records" picking-mode="Ignore">
+                    <ui:Label name="deepest-label" text="deepest yet: 0 m" class="hand record" />
+                    <ui:Label name="banked-label" text="banked: 0" class="hand record" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- BACK: settings ("inside cover"). Nothing to set yet. -->
+            <ui:VisualElement name="page-back" class="page-side">
+                <ui:Label text="INSIDE COVER" class="kicker" />
+                <ui:Label text="Settings" class="side-title" />
+                <ui:Label text="Nothing to set here yet." class="hand side-line" />
+                <ui:Label text="(sound, screen and keys will go here)" class="hand side-line faded" />
+                <ui:Button name="settings-back-button" text="Back" class="menu-button" />
+            </ui:VisualElement>
+
+            <!-- The check before a new journal: it deletes the save. -->
+            <ui:VisualElement name="page-confirm" class="page-side">
+                <ui:Label text="A NEW JOURNAL" class="kicker" />
+                <ui:Label text="Tear out every page?" class="side-title" />
+                <ui:Label text="Your salvage, upgrades and depth record will be gone for good." class="hand side-line" />
+                <ui:VisualElement class="menu-buttons">
+                    <ui:Button name="confirm-new-button" text="Tear them out" class="menu-button menu-button--stamp" />
+                    <ui:Button name="cancel-new-button" text="Keep them" class="menu-button" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

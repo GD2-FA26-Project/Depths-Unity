@@ -189,7 +189,8 @@ namespace Depths.Player
         // controls the sub (see Update in Submarine.cs). UpdateMovement then eases the extra speed away.
         private void UpdateDodge()
         {
-            if (!input.DodgePressedThisFrame() || Time.time < nextDodgeTime)
+            // No dash before the Dash upgrade (hasDash is set when the dive starts).
+            if (!hasDash || !input.DodgePressedThisFrame() || Time.time < nextDodgeTime)
             {
                 return;
             }
@@ -203,6 +204,7 @@ namespace Depths.Player
             nextDodgeTime = Time.time + dodgeCooldown;
             dodgeCount++;
             body.linearVelocity += GetDodgeDirection() * dodgeSpeed;
+            StartDashAfterimages();            // Submarine.Visuals.cs
         }
 
         // The direction of the held keys, length 1. No key held: the way the hull is facing.

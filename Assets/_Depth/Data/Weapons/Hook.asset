@@ -24,6 +24,7 @@ MonoBehaviour:
   kind: 1
   projectilePrefab: {fileID: 0}
   clawPrefab: {fileID: 7754333627790714852, guid: a4ac503cbbb2ead44bfeb120e1db2a7c, type: 3}
+  clawKind: 1
   fireCooldown: 0.6
   muzzleDistance: 1.08
   projectileSpeed: 14

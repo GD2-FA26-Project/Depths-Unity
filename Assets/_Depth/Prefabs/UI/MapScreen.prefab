@@ -68,3 +68,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 07bb3cbdd0ce46feab6916261a580934, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Depths.UI.MapScreen
+  revealRadius: 12
+  revealSoftness: 4
+  backgroundColor: {r: 0.914, g: 0.878, b: 0.788, a: 1}
+  waterColor: {r: 0.847, g: 0.804, b: 0.69, a: 1}
+  inkColor: {r: 0.227, g: 0.165, b: 0.133, a: 1}

@@ -1,0 +1,289 @@
+/* How the main menu looks: a researcher's journal page sinking through the deep sea.
+   Sizes are for the Panel Settings' 1920x1080 reference resolution.
+   The sway, the bubbles and the ink wash between the page's sides are animated in MainMenu.cs (it sets translate,
+   rotate and opacity), so don't add transitions on .page or .page-side here: they would fight the script.
+   Art (Art/UI): menu_sea.png (the background), menu_page.png (the torn, stained page with its ruled lines),
+   ink_smudge.png (white, tinted here).
+   Colours: the Base.uss palette, plus a darker "fresh pencil" for the player's own notes:
+     ink         rgb(58, 42, 34)     the contents
+     soft ink    rgb(107, 88, 72)    header, the owner line
+     washed ink  rgb(110, 95, 76)    the researcher's last entry
+     pencil      rgb(47, 59, 58)     the player's notes (deepest, banked)
+     stamp       rgb(184, 65, 15)    Continue, hover, Tear them out */
+
+/* ---------- Background ---------- */
+
+.main-menu {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-image: url("project://database/Assets/_Depth/Art/UI/menu_sea.png");
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+/* MainMenu.cs fills this with .bubble elements and moves them up. */
+.bubbles {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.bubble {
+    position: absolute;
+    border-width: 2px;
+    border-color: rgba(181, 212, 244, 0.55);
+}
+
+/* ---------- The page ---------- */
+
+/* Centred, tilted. Its children are the three sides (front, back, confirm); one shows at a time. */
+.page {
+    position: absolute;
+    left: 50%;
+    top: 80px;
+    width: 760px;
+    height: 920px;
+    margin-left: -380px;
+    background-image: url("project://database/Assets/_Depth/Art/UI/menu_page.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    rotate: -5deg;
+}
+
+/* One side of the page. The left padding keeps text right of the red margin line baked into the art. */
+.page-side {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    padding: 60px 48px 48px 112px;
+    flex-direction: column;
+}
+
+/* ---------- Header ---------- */
+
+.kicker {
+    margin: 0;
+    padding: 0;
+    font-size: 18px;
+    letter-spacing: 5px;
+    color: rgb(107, 88, 72);
+}
+
+/* A label followed by a smudged-out word (the researcher's name, the end of the last entry). */
+.owner-row {
+    flex-direction: row;
+    align-items: center;
+}
+
+.owner {
+    margin: 4px 0 0 0;
+    font-size: 28px;
+    color: rgb(107, 88, 72);
+}
+
+/* A word the water washed out: a soft ink blot. */
+.smudge {
+    width: 150px;
+    height: 40px;
+    margin-left: 6px;
+    background-image: url("project://database/Assets/_Depth/Art/UI/ink_smudge.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-background-image-tint-color: rgb(58, 42, 34);
+    opacity: 0.8;
+}
+
+.smudge--long {
+    width: 300px;
+    -unity-background-image-tint-color: rgb(110, 95, 76);
+}
+
+.title {
+    margin: 6px 0 0 0;
+    padding: 0;
+    font-size: 96px;
+    letter-spacing: 5px;
+    color: rgb(58, 42, 34);
+}
+
+/* ---------- Contents (the menu) ---------- */
+
+/* Grows to push the last entry and the notes down to the bottom of the page. */
+.entries {
+    flex-grow: 1;
+    margin-top: 34px;
+}
+
+/* One contents line: number and name. A button without the button look. */
+.entry {
+    flex-direction: row;
+    align-items: flex-end;
+    margin: 0 0 14px 0;
+    padding: 6px 0;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    color: rgb(58, 42, 34);
+}
+
+/* ":hover:active" and ":focus" too, or Unity's default button look wins. */
+.entry:hover,
+.entry:active,
+.entry:hover:active,
+.entry:focus {
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+}
+
+.entry-number {
+    width: 52px;
+    margin: 0;
+    padding: 0 0 4px 0;
+    font-size: 26px;
+    color: rgb(58, 42, 34);
+}
+
+.entry-name {
+    margin: 0;
+    padding: 0;
+    font-size: 34px;
+    color: rgb(58, 42, 34);
+}
+
+/* Hover: the line turns to rust ink and nudges right, like a finger running down the page. */
+.entry:hover .entry-name,
+.entry:hover .entry-number {
+    color: rgb(184, 65, 15);
+}
+
+.entry-name,
+.entry-number {
+    transition-property: color, translate;
+    transition-duration: 0.12s;
+}
+
+.entry:hover .entry-name {
+    translate: 6px 0;
+}
+
+/* Continue: bigger, in rust ink. */
+.entry--main {
+    padding: 10px 0;
+}
+
+.entry--main .entry-name {
+    font-size: 42px;
+    color: rgb(184, 65, 15);
+}
+
+.entry--main .entry-number {
+    color: rgb(184, 65, 15);
+}
+
+.entry--main:hover .entry-name {
+    color: rgb(140, 45, 8);
+}
+
+/* ---------- The researcher's last entry and the player's notes ---------- */
+
+.last-entry {
+    rotate: -1.5deg;
+}
+
+.faded {
+    margin: 0;
+    padding: 0;
+    font-size: 26px;
+    color: rgb(110, 95, 76);
+    opacity: 0.85;
+}
+
+.records {
+    flex-direction: row;
+    margin-top: 22px;
+}
+
+.record {
+    margin: 0 40px 0 0;
+    padding: 0;
+    font-size: 28px;
+    color: rgb(47, 59, 58);
+}
+
+/* ---------- Back of the page (settings) and the new-journal check ---------- */
+
+.side-title {
+    margin: 24px 0 18px 0;
+    font-size: 56px;
+    color: rgb(58, 42, 34);
+}
+
+.side-line {
+    margin: 0 0 12px 0;
+    font-size: 28px;
+    color: rgb(107, 88, 72);
+    white-space: normal;
+}
+
+.menu-buttons {
+    flex-direction: row;
+    margin-top: 24px;
+}
+
+.menu-button {
+    align-self: flex-start;
+    margin: 24px 24px 0 0;
+    padding: 10px 28px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 3px;
+    border-color: rgb(58, 42, 34);
+    border-radius: 4px;
+    color: rgb(58, 42, 34);
+    font-size: 30px;
+    transition-property: background-color, translate;
+    transition-duration: 0.12s;
+}
+
+.menu-button:hover {
+    background-color: rgba(58, 42, 34, 0.08);
+    border-color: rgb(58, 42, 34);
+    translate: 0 -3px;
+}
+
+.menu-button:active,
+.menu-button:hover:active {
+    background-color: rgba(58, 42, 34, 0.16);
+    border-color: rgb(58, 42, 34);
+    translate: 0 0;
+}
+
+.menu-button--stamp {
+    border-color: rgb(184, 65, 15);
+    color: rgb(184, 65, 15);
+    rotate: -1.5deg;
+}
+
+.menu-button--stamp:hover,
+.menu-button--stamp:active,
+.menu-button--stamp:hover:active {
+    border-color: rgb(184, 65, 15);
+    background-color: rgba(184, 65, 15, 0.1);
+}
+
+/* ---------- Fonts ----------
+   All text uses the typewriter font, like the base screen. ".hand" marks handwritten text (the owner line,
+   the last entry, the player's notes); it uses the same font until a handwriting font is added, then
+   only this rule changes. "-unity-font-definition: initial" is needed or the theme's font asset wins. */
+.main-menu .unity-text-element {
+    -unity-font: url("project://database/Assets/_Depth/Art/Fonts/SpecialElite-Regular.ttf");
+    -unity-font-definition: initial;
+    -unity-font-style: normal;
+}
+
+.main-menu .hand {
+    -unity-font: url("project://database/Assets/_Depth/Art/Fonts/SpecialElite-Regular.ttf");
+    -unity-font-definition: initial;
+}

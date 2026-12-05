@@ -1,9 +1,8 @@
+using System.Collections.Generic;
 using Depths.Combat;
-using Depths.Enemies;
 using Depths.Player;
 using Depths.Progression;
 using Depths.World;
-using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
@@ -17,7 +16,10 @@ namespace Depths.Core
     /// </summary>
     public enum GamePhase
     {
-        Intro,            // the intro popup (the game's goal) is open over the shore, before the base; the sub waits.
+        MainMenu,         // the main menu (the sinking journal page) covers the screen; the sub waits at the base.
+                          // Only once per game start (Show Main Menu At Game Start); a new journal or a dive's
+                          // return to the base doesn't show it again.
+        Intro,           // the intro popup (the game's goal) is open over the shore, before the base; the sub waits.
                           // Only once per game start (Show Intro At Game Start); otherwise the game starts AtBase.
         AtBase,           // at the surface: the base menus are open, the sub waits (the player can't steer it)
         Launching,        // the sub drives itself from the base into the sea
@@ -36,10 +38,9 @@ namespace Depths.Core
     public enum PausePage
     {
         None,      // not paused: the dive runs
-        Menu,      // the pause menu (PauseMenu): RESUME, CONTROLS, MAP, END DIVE. Escape opens it.
-        Controls,  // the list of keys (PauseMenu). Also opens by itself the first time the player takes over the sub.
+        Menu,      // the pause menu (PauseMenu): RESUME, TUTORIAL, MAP, END DIVE. Escape opens it.
+        Tutorial,  // the list of small animated tutorials (PauseMenu). TUTORIAL in the pause menu opens it.
         Map,       // the map, revealed where the sub has been (MapScreen). M opens it.
-        ExtractionTips,  // how to extract from a stunned creature (PauseMenu). Opens by itself at the first stun.
     }
 
     /// <summary>
@@ -62,36 +63,37 @@ namespace Depths.Core
     /// GAME FLOW: the one place that decides WHAT HAPPENS WHEN. Start reading here.
     ///
     /// Owns:
-    ///   - the phase ((Intro →) AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → scene reload
+    ///   - the phase ((MainMenu →) (Intro →) AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → scene reload
     ///     → AtBase) and every move between phases
     ///   - the popups that open by themselves, once per game start (each has a tick box, to switch it off while
-    ///     developing): the intro before the base, the controls page at the first dive (once the launch has come
-    ///     to rest), the extraction tips at the first stun
+    ///     developing): the main menu and the intro before the base
     ///   - who controls the sub: GameFlow at the base, during the launch, while paused and after the dive;
     ///     the player during the dive
     ///   - when the run starts (full hull and air)
     ///   - what ends a dive and why (back at an exit, hull broken, air gone, END DIVE in the pause menu)
     ///   - pausing (Escape, only during the dive) and freezing the world (Time.timeScale): the world is frozen
     ///     while paused and behind the results popup. Nothing else sets Time.timeScale.
-    ///   - which page the pause shows (PausePage: the menu, the controls, the map) and going back between them:
+    ///   - which page the pause shows (PausePage: the menu, the tutorial, the map) and going back between them:
     ///     M opens the map; closing a page (Escape, M on the map, a CLOSE button) goes back to the page the pause
     ///     started on, and closing that one resumes the dive.
     ///   - WHEN progress is saved: the Profile is loaded every time a scene starts (Awake), the loadout is saved
     ///     when a dive starts, and the dive's salvage is banked and saved when the results open
     ///   - the screen fade (in when the scene starts, out when returning to the base) and the scene reload
+    ///   - starting a new journal (deleting the save) and quitting the game
     /// Never does: menus or popups (BaseScreen, ResultsScreen, PauseMenu), how the sub moves, fights or dies
     /// (Submarine), HUD values (Hud), how the save file is read or written (Profile).
     ///
     /// How the others relate to it (knowledge only points one way: screens → GameFlow → Submarine, DiveExit):
-    ///   - BaseScreen:    shown only while AtBase (hidden behind the intro, its shore camera already on).
-    ///                    Its START DIVING button asks for StartDive().
-    ///   - Hud:           hidden during Intro and AtBase (shown while paused).
+    ///   - MainMenu:      shown during MainMenu (then plays its leaving animation). "Continue the dive" asks for
+    ///                    ContinueFromMainMenu(), "Tear them out" for StartNewJournal(), Quit for QuitGame().
+    ///   - BaseScreen:    shown only while AtBase (hidden behind the main menu and the intro, its shore camera already on).
+    ///                    Its START DIVING button asks for StartDive(), its upgrade page's BUY for BuyUpgrade().
+    ///   - Hud:           hidden during MainMenu, Intro and AtBase (shown while paused).
     ///   - ResultsScreen: shown during Results and ReturningToBase. Its RETURN TO BASE button asks for ReturnToBase().
-    ///   - PauseMenu:     its pages show while GetPausePage() is Menu, Controls or ExtractionTips, and its intro page
-    ///                    during Intro. RESUME asks for Resume(), CONTROLS and MAP for OpenPausePage(), END DIVE for
-    ///                    EndDiveEarly(), CLOSE / GOT IT for ClosePausePage(), the intro's button for CloseIntro().
+    ///   - PauseMenu:     its pages show while GetPausePage() is Menu or Tutorial, and its intro page during Intro.
+    ///                    RESUME asks for Resume(), TUTORIAL and MAP for OpenPausePage(), END DIVE for EndDiveEarly(),
+    ///                    the tutorial page's X for ClosePausePage(), the intro's button for CloseIntro().
     ///   - MapScreen:     shown while GetPausePage() is Map. Its CLOSE button asks for ClosePausePage().
-    ///   - Enemy:         doesn't know GameFlow exists. GameFlow asks Enemy.AnyStunned() while diving (extraction tips).
     ///   - Submarine:     doesn't know GameFlow exists. GameFlow controls it with SetPlayerControl /
     ///                    SetAutoSteering / SetAutoPath / StartRun and checks IsDestroyed() every frame.
     ///   - DiveExit:      doesn't know GameFlow exists. GameFlow asks it whether the sub is at an exit.
@@ -103,10 +105,8 @@ namespace Depths.Core
     ///   - when the game can be paused:   OpenPausePage().   When the world is frozen:   FreezeWorldWhenNeeded().
     ///   - what Escape and M do:          UpdatePauseKeys(). Which keys they are: the Menu map in DepthsControls.inputactions.
     ///   - where closing a page goes:     ClosePausePage().
-    ///   - the popups that open by themselves:  the intro in Start(), the controls in BeginDiving() (and the wait
-    ///                                    for the launch to come to rest in UpdateLaunching()), the extraction tips in
-    ///                                    UpdateDiving(). Their tick boxes: the "Popups that open by themselves" header.
-    ///                                    Their text: Pause.uxml.
+    ///   - the popups that open by themselves:  the main menu and the intro in Start(). Their tick boxes: the
+    ///                                    "Popups that open by themselves" header. The intro's text: Pause.uxml.
     ///   - when progress is saved:        the "Saved progress" section. What is saved: the Profile.
     ///
     /// Setup: exactly ONE per scene that has a sub (there is a GameFlow prefab). A GameObject with a UIDocument
@@ -123,15 +123,12 @@ namespace Depths.Core
         [SerializeField] private bool skipBase;
 
         [Header("Popups that open by themselves (once per game start; untick them while developing)")]
+        [Tooltip("Show the main menu (the sinking journal page) when the game starts, before the intro and the base. " +
+                 "Not shown with Skip Base.")]
+        [SerializeField] private bool showMainMenuAtGameStart = true;
+
         [Tooltip("Show the intro popup (the goal of the game) before the base. Not shown with Skip Base.")]
         [SerializeField] private bool showIntroAtGameStart = true;
-
-        [Tooltip("Show the controls page (the game paused) the first time the player takes over the sub, once the " +
-                 "launch has come to rest.")]
-        [SerializeField] private bool showControlsAtFirstDive = true;
-
-        [Tooltip("Show the extraction tips (the game paused) the first time the player stuns a creature.")]
-        [SerializeField] private bool showExtractionTipsAtFirstStun = true;
 
         [Header("Shared assets (in _Depth/Settings)")]
         [Tooltip("The InputReader asset. GameFlow only reads the menu keys from it " +
@@ -143,6 +140,10 @@ namespace Depths.Core
 
         [Tooltip("The Profile asset: the saved progress (banked salvage, loadout). GameFlow loads it and decides when to save it.")]
         [SerializeField] private Profile profile;
+
+        [Tooltip("The UpgradeTree asset (in _Depth/Data/Upgrades): every upgrade. When a dive starts, GameFlow hands " +
+                 "the changes of the owned ones to the sub. Empty = dives start without upgrades (fine in a test scene).")]
+        [SerializeField] private UpgradeTree upgradeTree;
 
         [Header("Launch (from the base into the zone)")]
         [Tooltip("The zone's entrance, in world units: put it where the DiveDirector is (the entrance room's top door). " +
@@ -181,9 +182,6 @@ namespace Depths.Core
         // Launch: how many points the curve to the entrance is made of. More = smoother.
         private const int LaunchCurvePoints = 32;
 
-        // Launch: below this speed (units per second) the sub counts as stopped.
-        private const float RestSpeed = 0.05f;
-
         /// <summary>
         /// The scene's GameFlow, or null if the scene has none.
         ///
@@ -207,22 +205,18 @@ namespace Depths.Core
         private float fadeInStartTime;    // when this scene started (a Time.unscaledTime value): the screen fades in from black
         private float fadeOutStartTime;   // ReturningToBase: when the screen starts going black (a Time.unscaledTime value)
 
-        private CinemachineBrain cameraBrain;   // on the Main Camera; null if the scene has none
-
         // Whether each popup has opened by itself since the game started. Static, so they survive the scene
         // reload after each dive: each popup opens once per game start, not once per dive.
+        private static bool mainMenuShownSinceGameStart;
         private static bool introShownSinceGameStart;
-        private static bool controlsShownSinceGameStart;
-        private static bool extractionTipsShownSinceGameStart;
 
         // Static fields also survive between Play sessions in the editor (domain reload is off), so Unity calls this
         // each time Play mode starts (and once when a built game starts) to reset them.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetWhenGameStarts()
         {
+            mainMenuShownSinceGameStart = false;
             introShownSinceGameStart = false;
-            controlsShownSinceGameStart = false;
-            extractionTipsShownSinceGameStart = false;
         }
 
         // ---------------------------------------------------------------- Unity events
@@ -285,24 +279,18 @@ namespace Depths.Core
                                  "Add one where the sub dives in.");
             }
 
-            // Only the Main Camera's brain knows whether the view is still blending (see HasLaunchComeToRest).
-            if (Camera.main != null)
-            {
-                cameraBrain = Camera.main.GetComponent<CinemachineBrain>();
-            }
-
             if (skipBase)
             {
-                sub.StartRun();
+                sub.StartRun(GetOwnedUpgradeChanges());
                 BeginDiving();
             }
-            else if (showIntroAtGameStart && !introShownSinceGameStart)
+            else if (showMainMenuAtGameStart && !mainMenuShownSinceGameStart)
             {
-                EnterIntro();
+                EnterMainMenu();
             }
             else
             {
-                EnterBase();
+                EnterIntroOrBase();
             }
         }
 
@@ -327,7 +315,7 @@ namespace Depths.Core
         ///
         /// Example:  if (GameFlow.Current.GetPhase() == GamePhase.AtBase) { /* hide the HUD */ }
         /// </summary>
-        /// <returns>AtBase, Launching, Diving, DiveEnding, Results or ReturningToBase.</returns>
+        /// <returns>One of the GamePhase values, e.g. MainMenu, AtBase or Diving.</returns>
         public GamePhase GetPhase()
         {
             return phase;
@@ -349,7 +337,7 @@ namespace Depths.Core
         ///
         /// Example:  if (GameFlow.Current.GetPausePage() == PausePage.Map) { /* show the map */ }
         /// </summary>
-        /// <returns>Menu, Controls or Map while paused; None while not paused.</returns>
+        /// <returns>Menu, Tutorial or Map while paused; None while not paused.</returns>
         public PausePage GetPausePage()
         {
             return pausePage;
@@ -364,6 +352,60 @@ namespace Depths.Core
         public DiveEndReason GetDiveEndReason()
         {
             return diveEndReason;
+        }
+
+        /// <summary>
+        /// Asks to leave the main menu: the intro opens if it is due (the first time since the game started),
+        /// otherwise the base. The MainMenu calls it for "Continue the dive"; it sees the new phase and plays its
+        /// leaving animation. Ignored unless the main menu is open.
+        ///
+        /// Example:  GameFlow.Current.ContinueFromMainMenu();
+        /// </summary>
+        public void ContinueFromMainMenu()
+        {
+            if (phase != GamePhase.MainMenu)
+            {
+                return;
+            }
+            EnterIntroOrBase();
+        }
+
+        /// <summary>
+        /// Asks to start over as a new player: the save file is deleted (banked salvage, upgrades, loadout, depth
+        /// record, dive count) and the scene reloads. The intro shows again as for a new player; the main menu
+        /// doesn't (the player just chose to play).
+        /// The MainMenu calls it after its "Tear out every page?" check. Ignored unless the main menu is open.
+        ///
+        /// Example:  GameFlow.Current.StartNewJournal();
+        /// </summary>
+        public void StartNewJournal()
+        {
+            if (phase != GamePhase.MainMenu)
+            {
+                return;
+            }
+            profile.DeleteSaveFile();
+            introShownSinceGameStart = false;
+            ReloadScene();
+        }
+
+        /// <summary>
+        /// Asks to close the game. In the editor it stops Play mode instead. The MainMenu calls it for Quit.
+        /// Ignored unless the main menu is open (progress is already saved at that point).
+        ///
+        /// Example:  GameFlow.Current.QuitGame();
+        /// </summary>
+        public void QuitGame()
+        {
+            if (phase != GamePhase.MainMenu)
+            {
+                return;
+            }
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         /// <summary>
@@ -399,9 +441,30 @@ namespace Depths.Core
 
             phase = GamePhase.Launching;
             launchGiveUpTime = Time.time + launchMaxSeconds;
-            sub.StartRun();
+            sub.StartRun(GetOwnedUpgradeChanges());
             sub.SetAutoPath(BuildLaunchPath(sub.GetPhysicsPosition()), launchSpeed);
             SaveLoadout();
+        }
+
+        /// <summary>
+        /// Asks to buy an upgrade: if the tree's rules allow it (not owned, its required upgrade owned, deep enough,
+        /// enough salvage), the salvage is taken, the upgrade is owned, and both are saved at once. What it changes
+        /// only applies from the next dive (the sub gets it in StartRun).
+        /// The BaseScreen's upgrade page calls it when BUY is clicked, then shows the new state.
+        /// Ignored unless the game is at the base.
+        ///
+        /// Example:  bool bought = GameFlow.Current.BuyUpgrade(upgrade);
+        /// </summary>
+        /// <param name="upgrade">An upgrade from the UpgradeTree asset.</param>
+        /// <returns>true if it was bought; false if something stopped it (UpgradeTree.GetBlockReason says what).</returns>
+        public bool BuyUpgrade(Upgrade upgrade)
+        {
+            if (phase != GamePhase.AtBase || upgradeTree == null || !upgradeTree.CanBuy(upgrade, profile))
+            {
+                return false;
+            }
+            SavePurchase(upgrade);
+            return true;
         }
 
         /// <summary>
@@ -415,16 +478,16 @@ namespace Depths.Core
         }
 
         /// <summary>
-        /// Asks to show a page of the pause (the menu, the controls or the map).
+        /// Asks to show a page of the pause (the menu, the tutorial or the map).
         ///   - Not paused yet: pauses on that page. The world freezes (nothing moves, no air is used, every timer
         ///     stops) and the player can't steer, aim or fire. Closing this page resumes the dive.
         ///   - Already paused: switches to that page. Closing it goes back to the page the pause started on.
-        /// The pause menu's CONTROLS and MAP buttons and the M key call it.
+        /// The pause menu's TUTORIAL and MAP buttons and the M key call it.
         /// Pausing is ignored unless the player is diving (not at the base, during the launch or after the dive).
         ///
         /// Example:  GameFlow.Current.OpenPausePage(PausePage.Map);
         /// </summary>
-        /// <param name="page">Menu, Controls or Map. None is ignored (use Resume() to unpause).</param>
+        /// <param name="page">Menu, Tutorial or Map. None is ignored (use Resume() to unpause).</param>
         public void OpenPausePage(PausePage page)
         {
             if (page == PausePage.None)
@@ -551,14 +614,12 @@ namespace Depths.Core
             {
                 UpdateReturningToBase();
             }
-            // Intro, AtBase and Results have nothing to do every frame: they wait for a screen's request
-            // (CloseIntro, StartDive, ReturnToBase).
+            // MainMenu, Intro, AtBase and Results have nothing to do every frame: they wait for a screen's request
+            // (ContinueFromMainMenu / StartNewJournal / QuitGame, CloseIntro, StartDive, ReturnToBase).
         }
 
         // The sub glides along the launch path (BuildLaunchPath). Once it has reached the landing, the player
         // takes over. The launch also ends if it takes too long (the sub got stuck), or if the sub is destroyed on the way.
-        // When the controls page is about to open, the player takes over only once the launch has come to rest
-        // (the sub stopped, the camera done blending), so the page doesn't freeze the picture mid-move.
         private void UpdateLaunching()
         {
             if (sub.IsDestroyed())
@@ -577,21 +638,7 @@ namespace Depths.Core
             {
                 return;
             }
-
-            if (IsControlsPageDue() && !HasLaunchComeToRest())
-            {
-                return;   // The sub holds still on the landing point until then.
-            }
             BeginDiving();
-        }
-
-        // Whether the launch has fully come to rest: the sub has stopped and the camera has finished blending
-        // (from the entrance's door view to the room view).
-        private bool HasLaunchComeToRest()
-        {
-            bool subStopped = sub.GetVelocity().magnitude <= RestSpeed;
-            bool cameraBlending = cameraBrain != null && cameraBrain.IsBlending;
-            return subStopped && !cameraBlending;
         }
 
         // ---------------------------------------------------------------- Launch path
@@ -644,19 +691,11 @@ namespace Depths.Core
         // What ends a dive: the sub is destroyed (it decides when), or it comes back to an exit.
         // When the dive begins the sub may still be inside the exit it dove in through, so an exit
         // only counts once the sub has been outside every exit.
-        // The first time since the game started that a creature is stunned, the extraction tips open (paused).
         private void UpdateDiving()
         {
             if (sub.IsDestroyed())
             {
                 EndDiveBecauseSubDestroyed();
-                return;
-            }
-
-            if (showExtractionTipsAtFirstStun && !extractionTipsShownSinceGameStart && Enemy.AnyStunned())
-            {
-                extractionTipsShownSinceGameStart = true;
-                OpenPausePage(PausePage.ExtractionTips);
                 return;
             }
 
@@ -692,6 +731,30 @@ namespace Depths.Core
 
         // ---------------------------------------------------------------- Phase changes
 
+        // MainMenu: the main menu covers the screen; the sub waits, like at the base. ContinueFromMainMenu() goes on
+        // to the intro or the base.
+        private void EnterMainMenu()
+        {
+            mainMenuShownSinceGameStart = true;
+            phase = GamePhase.MainMenu;
+            sub.SetPlayerControl(false);
+            sub.SetAutoSteering(Vector2.zero);
+        }
+
+        // After the main menu (or at a scene start without it): the intro the first time since the game started,
+        // otherwise straight to the base.
+        private void EnterIntroOrBase()
+        {
+            if (showIntroAtGameStart && !introShownSinceGameStart)
+            {
+                EnterIntro();
+            }
+            else
+            {
+                EnterBase();
+            }
+        }
+
         // Intro: the intro popup is open over the shore; the sub waits, like at the base. CloseIntro() opens the base.
         private void EnterIntro()
         {
@@ -710,26 +773,12 @@ namespace Depths.Core
         }
 
         // Diving: the player takes over. After a launch the sub keeps its speed, so it's one smooth move.
-        // The first time since the game started, the controls page opens first (paused), so the player
-        // reads the keys before anything can happen; closing it starts the dive.
         private void BeginDiving()
         {
             phase = GamePhase.Diving;
             subHasLeftExit = false;
             sub.SetAutoSteering(Vector2.zero);
             sub.SetPlayerControl(true);
-
-            if (IsControlsPageDue())
-            {
-                controlsShownSinceGameStart = true;
-                OpenPausePage(PausePage.Controls);
-            }
-        }
-
-        // Whether the controls page will open when the player takes over (the first dive since the game started).
-        private bool IsControlsPageDue()
-        {
-            return showControlsAtFirstDive && !controlsShownSinceGameStart;
         }
 
         // DiveEnding: the player loses control (no more steering, firing or air use) and the sub coasts to a stop.
@@ -748,7 +797,7 @@ namespace Depths.Core
         private void ShowResults()
         {
             phase = GamePhase.Results;
-            SaveBankedSalvage();
+            SaveDiveResults();
         }
 
         // The sub decides when it is destroyed; it also tells us whether the air or the hull gave out.
@@ -789,6 +838,30 @@ namespace Depths.Core
             profile.Save();
         }
 
+        // Called when an upgrade is bought (BuyUpgrade, after the rules were checked): saved at once, so quitting
+        // the game right after a purchase keeps it, and the salvage can't be spent twice.
+        private void SavePurchase(Upgrade upgrade)
+        {
+            if (!profile.SpendSalvage(upgrade.cost))
+            {
+                return;
+            }
+            profile.AddUpgrade(upgrade.id);
+            profile.Save();
+        }
+
+        // The changes of every upgrade the player owns, for sub.StartRun. Without an UpgradeTree (a test scene
+        // that left it empty) the dive starts without upgrades.
+        private List<UpgradeChange> GetOwnedUpgradeChanges()
+        {
+            if (upgradeTree == null)
+            {
+                Debug.LogWarning("GameFlow: no Upgrade Tree assigned, so this dive starts without upgrades.", this);
+                return null;
+            }
+            return upgradeTree.GetOwnedChanges(profile);
+        }
+
         // What the save file remembers a weapon by: its id, or "" for an empty place.
         private string GetWeaponId(WeaponData weapon)
         {
@@ -802,9 +875,12 @@ namespace Depths.Core
         // Called when the results open (ShowResults), not when the dive ended: during DiveEnding the world
         // still runs, so a claw reeling in could still add salvage. From here on the world is frozen,
         // so the amount is final. Salvage is kept however the dive ended (team decision, for now).
-        private void SaveBankedSalvage()
+        // The dive's deepest point counts toward the depth record however the dive ended, too: upgrades that
+        // need a depth are unlocked by it.
+        private void SaveDiveResults()
         {
             profile.BankSalvage(run.Salvage);
+            profile.RecordDepth(run.DeepestDepth);
             profile.Save();
         }
 

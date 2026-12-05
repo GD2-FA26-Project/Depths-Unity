@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Depths.Combat;
 using Depths.Core;
 using Depths.Progression;
@@ -36,7 +37,12 @@ namespace Depths.Player
     ///   - Submarine.Health.cs    the hull (hits, invulnerability after a hit) and the oxygen (drains while
     ///                            the player has control): at 0 the sub is destroyed.
     ///   - Submarine.Visuals.cs   the hull faces where it moves (on the rope: away from the creature while pulling)
-    ///                            and shakes while pulling hard; it blinks after a hit; HUD-only values (depth).
+    ///                            and shakes while pulling hard; it blinks after a hit; a dash leaves fading
+    ///                            afterimages of the hull; HUD-only values (depth).
+    ///   - Submarine.Cheats.cs    testing only: the hooks the DevCheats panel uses (no damage, endless air, no
+    ///                            cooldowns, refill, teleport, win the tug). Never called by game code.
+    /// This file also applies the player's upgrades when a dive starts (StartRun → "Upgrades" section): the
+    /// Inspector values are the starting values (no upgrades), and owned upgrades set some of them for the dive.
     /// Every field stays in this file: the Inspector lists fields in the order they are written, and across
     /// several files that order isn't guaranteed. The other files only hold methods.
     ///
@@ -46,7 +52,7 @@ namespace Depths.Player
     /// Setup on the Sub root object, together with a Rigidbody2D (Gravity Scale 0,
     /// Freeze Rotation Z) and a collider. Assign the InputReader and RunState assets, the Turret child,
     /// the Weapon SpriteRenderer (under Turret), the weapons of both slots, the Aim Arc Line (a LineRenderer on a
-    /// child of the Sub, not of the Turret, with Use World Space OFF), the Aim Camera (a CinemachineCamera child,
+    /// child of the Sub, not of the Turret, with Use World Space OFF) and its Aim Arc Pointer (a sprite under it), the Aim Camera (a CinemachineCamera child,
     /// see its tooltip) and the hull SpriteRenderer (on Visuals).
     /// The scene also needs a GameFlow, or the sub never gets player control.
     /// </summary>
@@ -92,12 +98,30 @@ namespace Depths.Player
         [Tooltip("How quickly up/down speed fades after letting go. Lower = longer drift.")]
         [SerializeField] private float verticalDeceleration = 3f;
 
-        [Header("Dodge (Space)")]
-        [Tooltip("Speed added at once by a dodge, in units per second. The sub's normal movement eases it away again.")]
+        // The dash. Players see it as "Dash"; the code still calls it "dodge" (dodgeSpeed, UpdateDodge, ...).
+        [Header("Dash (Space)")]
+        [Tooltip("Whether the sub can dash when a dive starts. Off for the real game: the Dash upgrade turns it on " +
+                 "(StartRun). Tick it on a test scene's sub to dash without the upgrade.")]
+        [SerializeField] private bool hasDash = false;
+
+        [Tooltip("Speed added at once by a dash, in units per second. The sub's normal movement eases it away again.")]
         [SerializeField] private float dodgeSpeed = 6f;
 
-        [Tooltip("Seconds before the sub can dodge again.")]
+        [Tooltip("Seconds before the sub can dash again.")]
         [SerializeField] private float dodgeCooldown = 1.2f;
+
+        [Tooltip("How many afterimages (faded copies of the hull) a dash leaves along its path. 0 = none.")]
+        [Min(0)]
+        [SerializeField] private int dashAfterimageCount = 3;
+
+        [Tooltip("Seconds between two afterimages of one dash. The first appears the moment the dash starts.")]
+        [SerializeField] private float dashAfterimageInterval = 0.07f;
+
+        [Tooltip("Seconds an afterimage takes to fade away.")]
+        [SerializeField] private float dashAfterimageFadeTime = 0.45f;
+
+        [Tooltip("The afterimage's tint. Its alpha is how see-through it starts (0.45 = a bit less than half).")]
+        [SerializeField] private Color dashAfterimageColor = new Color(0.85f, 0.93f, 1f, 0.45f);
 
         [Header("Aiming")]
         [Tooltip("The object that rotates. Place it at the mount point on the hull.")]
@@ -133,9 +157,14 @@ namespace Depths.Player
         [Tooltip("How far from the turret the aiming arc is drawn, in units.")]
         [SerializeField] private float aimArcRadius = 2.5f;
 
-        [Tooltip("Draws the aiming arc: the curved bracket the claw can be aimed inside. " +
-                 "A LineRenderer on a child of the Sub, with Use World Space OFF.")]
+        [Tooltip("Draws the aiming arc: a strip of paper with tick marks (the AimGauge material), bent along the " +
+                 "directions the claw can be aimed in. A LineRenderer on a child of the Sub, with Use World Space OFF " +
+                 "and Texture Mode Stretch. Its Width is the strip's width.")]
         [SerializeField] private LineRenderer aimArcLine;
+
+        [Tooltip("The rust pointer that slides along the outside of the arc to show the aim. A SpriteRenderer on a " +
+                 "child of the Aim Arc Line's object, its sprite drawn pointing left (at the turret).")]
+        [SerializeField] private SpriteRenderer aimArcPointer;
 
         [Tooltip("The zoomed-in camera, switched on only while aiming: a CinemachineCamera child of the Sub (not of " +
                  "the Turret) with no Tracking Target, no Position or Rotation Control, Z = -10, a smaller Lens " +
@@ -212,6 +241,11 @@ namespace Depths.Player
         private float nextExtractionFireTime;        // Weapons
         private float nextDodgeTime;                 // Movement; Visuals (the HUD's dodge bar)
         private int dodgeCount;                      // Movement
+        private int dashAfterimagesLeft;             // Movement starts a dash's afterimages; Visuals places them
+        private float nextDashAfterimageTime;        // Visuals; when the next afterimage of this dash appears
+        private SpriteRenderer[] dashAfterimages;    // Visuals; the copies of the hull, reused dash after dash
+        private float[] dashAfterimageStartTimes;    // Visuals; when each one appeared (it fades from then)
+        private int nextDashAfterimage;              // Visuals; which copy the next afterimage uses
         private float accelerationBoost = 1f;        // Movement; used up by the next physics step
         private Claw activeClaw;                     // Weapons; the claw that is out right now, or null
         private float aimHoldStartTime = -1f;        // Weapons; when left click went down in the extraction slot; -1 = not held
@@ -236,6 +270,10 @@ namespace Depths.Player
         private float autoPathSpeed;                 // Movement; the cruising speed along autoPath, in units per second
         private float autoPathLength;                // this file; Movement; the whole length of autoPath, in units
         private float autoPathTravelled;             // this file; Movement; how far along autoPath the sub is, in units
+        private float dashWindowBonus;               // this file (upgrades); seconds added to every duel's dodge window
+        private bool cheatNoDamage;                  // Cheats; Health: hits still push, but take no hull
+        private bool cheatInfiniteAir;               // Cheats; Health: the air doesn't drain
+        private bool cheatNoCooldowns;               // Cheats; Weapons: both slots fire again right away
 
         // The sub has finished its auto path once it is this close to the last point, in units.
         private const float AutoPathEndDistance = 0.3f;
@@ -252,6 +290,7 @@ namespace Depths.Player
             hullRestPosition = hullRenderer.transform.localPosition;
             weaponRestPosition = weaponRenderer.transform.localPosition;
             RememberHullAttachments();         // Submarine.Visuals.cs
+            CreateDashAfterimages();           // Submarine.Visuals.cs
 
             CheckWeaponSetup();               // Submarine.Weapons.cs
             ResetWeaponSelection();            // Submarine.Weapons.cs; shows the first stun weapon on the turret
@@ -275,6 +314,12 @@ namespace Depths.Player
             }
         }
 
+        // The afterimages aren't children of the sub (they stay where it was), so they go away with it here.
+        private void OnDestroy()
+        {
+            DestroyDashAfterimages();          // Submarine.Visuals.cs
+        }
+
         // Physics goes in FixedUpdate, which runs in step with the physics engine.
         private void FixedUpdate()
         {
@@ -288,6 +333,8 @@ namespace Depths.Player
         // Everything the player sees goes in Update, which runs once per rendered frame.
         private void Update()
         {
+            UpdateDashAfterimages();           // Submarine.Visuals.cs; first, so the last ones still fade if the sub is destroyed
+
             if (isDestroyed)
             {
                 return;
@@ -328,12 +375,56 @@ namespace Depths.Player
         /// Starts a new dive in the RunState: full hull and air, no salvage, this sub's weapons,
         /// the stun slot active and the first weapon of each slot selected. GameFlow calls it when the dive begins.
         ///
-        /// Example:  sub.StartRun();
+        /// First it applies the player's upgrades, in this order:
+        ///   1. every equipped weapon is swapped for a copy of itself (UseWeaponCopies), so the upgrades
+        ///      change the copies and never the WeaponData assets;
+        ///   2. each change sets one value (ApplyUpgradeChange), in list order: a later change to the same
+        ///      value wins (so the highest owned Hull level is the one that counts);
+        ///   3. the RunState gets the upgraded hull, air and weapons.
+        /// The sub doesn't know where the changes come from (GameFlow asks the UpgradeTree for them).
+        /// The scene reloads after every dive, so each dive starts again from the Sub prefab's values.
+        ///
+        /// Example:  sub.StartRun(upgradeTree.GetOwnedChanges(profile));
         /// </summary>
-        public void StartRun()
+        /// <param name="upgradeChanges">The changes of every owned upgrade, in list order.
+        /// Empty or null = no upgrades (a new player, or a test scene without an UpgradeTree).</param>
+        public void StartRun(List<UpgradeChange> upgradeChanges)
         {
+            UseWeaponCopies();
+            if (upgradeChanges != null)
+            {
+                foreach (UpgradeChange change in upgradeChanges)
+                {
+                    ApplyUpgradeChange(change);
+                }
+            }
+
             run.StartRun(maxHull, maxOxygen, stunWeapons, extractionWeapons);
+            run.HasDash = hasDash;
             ResetWeaponSelection();
+        }
+
+        /// <summary>
+        /// Seconds the Reflex upgrade adds to every creature's dodge window in a duel. 0 without it.
+        /// Set when the dive starts (StartRun).
+        ///
+        /// Example (in TugDuel):  return sub.GetDashWindowBonus();
+        /// </summary>
+        /// <returns>Seconds to add, 0 or more.</returns>
+        public float GetDashWindowBonus()
+        {
+            return dashWindowBonus;
+        }
+
+        /// <summary>
+        /// Whether the sub can dash this dive (the Dash upgrade, or Has Dash ticked on a test sub).
+        ///
+        /// Example:  if (!sub.HasDash()) { /* a duel move can't be answered with a dash */ }
+        /// </summary>
+        /// <returns>true if Space dashes.</returns>
+        public bool HasDash()
+        {
+            return hasDash;
         }
 
         /// <summary>
@@ -437,6 +528,160 @@ namespace Depths.Player
             {
                 sfxSource.PlayOneShot(clip, volume);
             }
+        }
+
+        // ---------------------------------------------------------------- Upgrades (applied by StartRun)
+
+        // Swaps every equipped weapon for a copy of itself. Upgrades then change the copies, never the WeaponData
+        // assets: a changed asset would keep the change on disk (in the Editor, even after Play stops) and would
+        // be upgraded again on the next dive. The copies keep the same id, so the saved loadout and the HUD see
+        // the same weapons. They are gone when the scene reloads after the dive.
+        private void UseWeaponCopies()
+        {
+            CopyWeapons(stunWeapons);
+            CopyWeapons(extractionWeapons);
+        }
+
+        private void CopyWeapons(WeaponData[] weapons)
+        {
+            for (int i = 0; i < weapons.Length; i++)
+            {
+                if (weapons[i] != null)
+                {
+                    weapons[i] = Instantiate(weapons[i]);
+                }
+            }
+        }
+
+        // Sets the one value a change is about. With GetStartingValue below, the only place that knows which field
+        // each UpgradeStat sets: a new stat needs a case in both (CHANGE CHECKLIST, see ARCHITECTURE.md "Add an upgrade").
+        // A change to a weapon the sub isn't carrying does nothing (e.g. a Torpedo upgrade while the torpedo
+        // stays at the base).
+        private void ApplyUpgradeChange(UpgradeChange change)
+        {
+            if (change == null)
+            {
+                return;
+            }
+
+            // The sub's own stats.
+            if (!UpgradeTree.IsWeaponStat(change.stat))
+            {
+                switch (change.stat)
+                {
+                    case UpgradeStat.MaxHull:
+                        maxHull = change.value;
+                        break;
+                    case UpgradeStat.MaxOxygen:
+                        maxOxygen = change.value;
+                        break;
+                    case UpgradeStat.DashCooldown:
+                        dodgeCooldown = change.value;
+                        break;
+                    case UpgradeStat.DashSpeed:
+                        dodgeSpeed = change.value;
+                        break;
+                    case UpgradeStat.DashWindowBonus:
+                        dashWindowBonus = change.value;
+                        break;
+                    case UpgradeStat.HasDash:
+                        hasDash = change.value > 0f;
+                        break;
+                    default:
+                        Debug.LogWarning("Submarine: the upgrade stat " + change.stat + " has no case in " +
+                                         "ApplyUpgradeChange, so it does nothing.", this);
+                        break;
+                }
+                return;
+            }
+
+            // Weapon stats: they change the sub's copy of that weapon.
+            WeaponData weapon = FindEquippedWeapon(change.weapon);
+            if (weapon == null)
+            {
+                return;
+            }
+            switch (change.stat)
+            {
+                case UpgradeStat.WeaponFireCooldown:
+                    weapon.fireCooldown = change.value;
+                    break;
+                case UpgradeStat.WeaponStun:
+                    weapon.stun = change.value;
+                    break;
+                case UpgradeStat.WeaponClawRange:
+                    weapon.clawRange = change.value;
+                    break;
+                case UpgradeStat.WeaponRecoveryBoost:
+                    weapon.recoveryBoost = change.value;
+                    break;
+                default:
+                    Debug.LogWarning("Submarine: the upgrade stat " + change.stat + " has no case in " +
+                                     "ApplyUpgradeChange, so it does nothing.", this);
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// The value a change's stat has without any upgrade: this sub's own field (the Sub prefab's value, as long
+        /// as no dive has started in this scene) or the weapon asset's field. The upgrade page shows it as the
+        /// "before" of the first upgrade to that stat ("Hull 100 -> 125").
+        /// Mirrors ApplyUpgradeChange: a new stat needs a case here too (CHANGE CHECKLIST, see ARCHITECTURE.md
+        /// "Add an upgrade").
+        ///
+        /// Example (in BaseScreen):  float start = sub.GetStartingValue(change);
+        /// </summary>
+        /// <param name="change">The change whose stat (and weapon) to read.</param>
+        /// <returns>The starting value; HasDash gives 1 or 0; 0 if the change names no weapon for a weapon stat.</returns>
+        public float GetStartingValue(UpgradeChange change)
+        {
+            switch (change.stat)
+            {
+                case UpgradeStat.MaxHull:         return maxHull;
+                case UpgradeStat.MaxOxygen:       return maxOxygen;
+                case UpgradeStat.DashCooldown:    return dodgeCooldown;
+                case UpgradeStat.DashSpeed:       return dodgeSpeed;
+                case UpgradeStat.DashWindowBonus: return dashWindowBonus;
+                case UpgradeStat.HasDash:         return hasDash ? 1f : 0f;
+            }
+
+            if (change.weapon == null)
+            {
+                return 0f;
+            }
+            switch (change.stat)
+            {
+                case UpgradeStat.WeaponFireCooldown:  return change.weapon.fireCooldown;
+                case UpgradeStat.WeaponStun:          return change.weapon.stun;
+                case UpgradeStat.WeaponClawRange:     return change.weapon.clawRange;
+                case UpgradeStat.WeaponRecoveryBoost: return change.weapon.recoveryBoost;
+                default:                              return 0f;
+            }
+        }
+
+        // The sub's own copy of a weapon (both slots), found by id: the change names the asset, the sub carries a
+        // copy. null if the sub isn't carrying it, or no weapon was given.
+        private WeaponData FindEquippedWeapon(WeaponData asset)
+        {
+            if (asset == null)
+            {
+                return null;
+            }
+            foreach (WeaponData weapon in stunWeapons)
+            {
+                if (weapon != null && weapon.id == asset.id)
+                {
+                    return weapon;
+                }
+            }
+            foreach (WeaponData weapon in extractionWeapons)
+            {
+                if (weapon != null && weapon.id == asset.id)
+                {
+                    return weapon;
+                }
+            }
+            return null;
         }
 
         //Method to play the constant engine sound

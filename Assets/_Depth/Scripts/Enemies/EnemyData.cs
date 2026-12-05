@@ -52,6 +52,10 @@ namespace Depths.Enemies
         public float stunDecayPerSecond = 15f;
 
         [Header("Extraction")]
+        [Tooltip("Which claw can extract it: only an extraction weapon whose Claw Kind is this latches onto its " +
+                 "core. Harpoon for most creatures; Hook for crabs and worms.")]
+        public ClawKind extractedBy = ClawKind.Harpoon;
+
         [Tooltip("How much salvage the claw brings back when this enemy's core is extracted.")]
         public int salvageAmount = 3;
 

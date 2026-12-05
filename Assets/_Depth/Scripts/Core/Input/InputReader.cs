@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Depths.Core
 {
@@ -135,6 +136,23 @@ namespace Depths.Core
         public Vector2 GetAimScreenPosition()
         {
             return controls.Sub.Aim.ReadValue<Vector2>();
+        }
+
+        /// <summary>
+        /// Moves the mouse cursor to a point on the screen, e.g. to keep it inside an area.
+        /// GetAimScreenPosition reports the new position from the next frame on.
+        /// Does nothing without a mouse.
+        ///
+        /// Example:  input.MoveAimCursor(mainCamera.WorldToScreenPoint(allowedWorldPoint));
+        /// </summary>
+        /// <param name="screenPosition">Position in pixels, as GetAimScreenPosition returns it
+        /// ((0, 0) = bottom-left corner of the screen).</param>
+        public void MoveAimCursor(Vector2 screenPosition)
+        {
+            if (Mouse.current != null)
+            {
+                Mouse.current.WarpCursorPosition(screenPosition);
+            }
         }
 
         /// <summary>

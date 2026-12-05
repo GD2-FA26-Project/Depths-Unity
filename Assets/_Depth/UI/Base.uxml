@@ -6,20 +6,27 @@
 
     <ui:VisualElement name="base-screen" class="base-screen" picking-mode="Ignore">
 
-        <!-- Shore view: the banked salvage (top right), and the menu stacked above GO DIVING (bottom right) -->
+        <!-- Shore view: the banked salvage (top right: the coin and the number, like the upgrades page and the HUD),
+             and the menu stacked above GO DIVING (bottom right) -->
         <ui:VisualElement name="menu-panel" class="base-panel" picking-mode="Ignore">
             <ui:VisualElement class="salvage-chip">
+                <ui:VisualElement class="tape" picking-mode="Ignore" />
                 <ui:VisualElement class="salvage-icon" />
-                <ui:Label text="Salvage" class="salvage-caption" />
                 <ui:Label name="banked-salvage-label" text="0" class="salvage-amount" />
             </ui:VisualElement>
 
             <ui:VisualElement class="dive-stack" picking-mode="Ignore">
                 <ui:VisualElement class="side-buttons" picking-mode="Ignore">
-                    <ui:Button name="upgrades-button" text="Upgrades" class="side-button" />
-                    <ui:Button name="creature-log-button" text="Creature Log" class="side-button" />
+                    <ui:Button name="upgrades-button" text="Upgrades" class="side-button">
+                        <ui:VisualElement class="tape tape--left" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Button name="creature-log-button" text="Creature Log" class="side-button">
+                        <ui:VisualElement class="tape tape--right" picking-mode="Ignore" />
+                    </ui:Button>
                 </ui:VisualElement>
-                <ui:Button name="go-diving-button" text="Go Diving" class="dive-button" />
+                <ui:Button name="go-diving-button" text="Go Diving" class="dive-button">
+                    <ui:VisualElement class="stamp-ring" picking-mode="Ignore" />
+                </ui:Button>
             </ui:VisualElement>
         </ui:VisualElement>
 
@@ -33,7 +40,8 @@
 
             <ui:VisualElement class="dive-stack" picking-mode="Ignore">
                 <ui:VisualElement class="weapon-blocks" picking-mode="Ignore">
-                    <ui:VisualElement class="weapon-block">
+                    <ui:VisualElement class="weapon-block weapon-block--stun">
+                        <ui:VisualElement class="tape" picking-mode="Ignore" />
                         <ui:Label text="STUN" class="weapon-block-title" />
                         <ui:VisualElement class="weapon-block-row">
                             <ui:Button name="stun-0-slot" class="weapon-slot">
@@ -46,7 +54,8 @@
                             </ui:Button>
                         </ui:VisualElement>
                     </ui:VisualElement>
-                    <ui:VisualElement class="weapon-block">
+                    <ui:VisualElement class="weapon-block weapon-block--extraction">
+                        <ui:VisualElement class="tape" picking-mode="Ignore" />
                         <ui:Label text="EXTRACTION" class="weapon-block-title" />
                         <ui:VisualElement class="weapon-block-row">
                             <ui:Button name="extraction-0-slot" class="weapon-slot">
@@ -60,7 +69,9 @@
                         </ui:VisualElement>
                     </ui:VisualElement>
                 </ui:VisualElement>
-                <ui:Button name="start-diving-button" text="Go Diving" class="dive-button" />
+                <ui:Button name="start-diving-button" text="Go Diving" class="dive-button">
+                    <ui:VisualElement class="stamp-ring" picking-mode="Ignore" />
+                </ui:Button>
             </ui:VisualElement>
         </ui:VisualElement>
 
@@ -68,11 +79,88 @@
              BaseScreen.cs fills picker-choices with one button per weapon (picture + name) each time it opens. -->
         <ui:VisualElement name="weapon-picker" class="picker-screen">
             <ui:VisualElement class="picker-panel">
+                <ui:VisualElement class="tape tape--left" picking-mode="Ignore" />
+                <ui:VisualElement class="tape tape--right" picking-mode="Ignore" />
                 <ui:VisualElement class="picker-header">
                     <ui:Label name="picker-title" text="Choose a weapon" class="picker-title" />
                     <ui:Button name="picker-close-button" text="X" class="picker-close-button" />
                 </ui:VisualElement>
                 <ui:VisualElement name="picker-choices" class="picker-choices" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Upgrades page: opened by UPGRADES on the shore view. Two tabs: the skill tree (three columns) and the
+             hull and oxygen levels (two rows). BaseScreen.cs fills every "column-..." element with one card per
+             upgrade of that UpgradeColumn (column-stun, column-extraction, column-dash, column-hull,
+             column-oxygen), in the UpgradeTree asset's order. Clicking a card shows it in the details bar at the
+             bottom, where BUY is. -->
+        <ui:VisualElement name="upgrades-page" class="picker-screen">
+            <ui:VisualElement class="upgrades-panel">
+                <ui:VisualElement class="tape tape--left" picking-mode="Ignore" />
+                <ui:VisualElement class="tape tape--right" picking-mode="Ignore" />
+                <ui:VisualElement class="upgrades-header">
+                    <ui:Label text="Upgrades" class="picker-title" />
+                    <ui:VisualElement class="upgrades-tabs">
+                        <ui:Button name="skill-tree-tab" text="Skill Tree" class="upgrades-tab" />
+                        <ui:Button name="hull-oxygen-tab" text="Hull &amp; Oxygen" class="upgrades-tab" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="upgrades-header-right">
+                        <!-- The deepest dive (needed for the depth-locked upgrades) and the banked salvage (a coin). -->
+                        <ui:VisualElement class="upgrades-stat">
+                            <ui:Label text="Deepest" class="upgrades-stat-caption" />
+                            <ui:Label name="upgrades-depth-label" text="0 m" class="upgrades-stat-number" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="upgrades-stat">
+                            <ui:VisualElement class="upgrade-icon upgrade-icon--coin" />
+                            <ui:Label name="upgrades-salvage-label" text="0" class="upgrades-stat-number" />
+                        </ui:VisualElement>
+                        <ui:Button name="upgrades-close-button" text="X" class="picker-close-button" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement name="skill-tree-page" class="upgrades-columns">
+                    <ui:VisualElement class="upgrade-column">
+                        <ui:Label text="STUN" class="weapon-block-title" />
+                        <ui:VisualElement name="column-stun" class="upgrade-column-cards" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="upgrade-column">
+                        <ui:Label text="EXTRACTION" class="weapon-block-title" />
+                        <ui:VisualElement name="column-extraction" class="upgrade-column-cards" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="upgrade-column">
+                        <ui:Label text="DASH" class="weapon-block-title" />
+                        <ui:VisualElement name="column-dash" class="upgrade-column-cards" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement name="hull-oxygen-page" class="upgrades-rows">
+                    <ui:VisualElement class="upgrade-row">
+                        <ui:Label text="HULL" class="weapon-block-title upgrade-row-title" />
+                        <ui:VisualElement name="column-hull" class="upgrade-row-cards" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="upgrade-row">
+                        <ui:Label text="OXYGEN" class="weapon-block-title upgrade-row-title" />
+                        <ui:VisualElement name="column-oxygen" class="upgrade-row-cards" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <!-- The details note, read from the top: the upgrade's name (small), what it changes (the big line,
+                     e.g. "Hull 125 -> 150", one row per change, made by BaseScreen.cs in upgrade-details-changes),
+                     then the description in quieter text for players who want more. BUY on the right: a label, an
+                     icon (coin or lock) and an amount, filled by BaseScreen.cs. -->
+                <ui:VisualElement class="upgrade-details">
+                    <ui:VisualElement class="upgrade-details-text">
+                        <ui:Label name="upgrade-details-name" text="Pick an upgrade" class="upgrade-details-name" />
+                        <ui:VisualElement name="upgrade-details-changes" class="upgrade-details-changes" />
+                        <ui:Label name="upgrade-details-description" text="" class="upgrade-details-description" />
+                    </ui:VisualElement>
+                    <ui:Button name="upgrade-buy-button" class="upgrade-buy-button">
+                        <ui:VisualElement class="stamp-ring" picking-mode="Ignore" />
+                        <ui:Label name="upgrade-buy-label" text="Buy" class="upgrade-buy-label" picking-mode="Ignore" />
+                        <ui:VisualElement name="upgrade-buy-icon" class="upgrade-icon" picking-mode="Ignore" />
+                        <ui:Label name="upgrade-buy-amount" text="" class="upgrade-buy-amount" picking-mode="Ignore" />
+                    </ui:Button>
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
 

@@ -16,6 +16,9 @@ namespace Depths.Combat
     ///   Surge timing, from the first glow (Crab: Warning Time 0.8, Dodge Window 0.5):
     ///     0.0 glow starts ─── 0.15 SHINE ─── 0.3 window opens (glow full) ─────────── 0.8 SURGE hits
     ///                          └ presses land 0.2 to 0.6 s after the shine ┘  = inside 0.3 to 0.8
+    ///     With the Reflex upgrade (+0.1 s, TugDuel.GetDashWindowBonus) only the end moves: the surge hits at 0.9,
+    ///     so the window is 0.3 to 0.9. The glow and the shine come at the same moments.
+    ///     (Players see the dodge as "Dash"; the code still calls it dodge.)
     ///   - Tired:     ends the phase, only if the player dodged the last surge. Otherwise the phase just ends.
     /// A surge waits until the player's dodge will be ready for its window, so a correct dodge is never blocked.
     ///
@@ -114,6 +117,7 @@ namespace Depths.Combat
         private class Run : TugPhaseRun
         {
             private readonly DrummerPhase phase;
+            private readonly float reflexBonus;   // the Reflex upgrade's extra seconds (0 without it); see WarningTime
 
             private Move move;
             private float moveTimeLeft;
@@ -127,6 +131,7 @@ namespace Depths.Combat
             public Run(DrummerPhase phase, TugDuel duel) : base(duel)
             {
                 this.phase = phase;
+                reflexBonus = duel.GetDashWindowBonus();
                 surgesLeft = Random.Range(phase.minSurges, phase.maxSurges + 1);
                 StartRound();
             }
@@ -134,7 +139,7 @@ namespace Depths.Combat
             public override void Step()
             {
                 moveTimeLeft -= Time.fixedDeltaTime;
-                if (move == Move.Warning && !shineShown && moveTimeLeft <= phase.dodgeWindow + ShineBeforeWindow)
+                if (move == Move.Warning && !shineShown && moveTimeLeft <= DodgeWindow() + ShineBeforeWindow)
                 {
                     shineShown = true;
                     duel.ReportMoment(TugMoment.SurgeShine);
@@ -215,7 +220,7 @@ namespace Depths.Combat
                     return;
                 }
 
-                if (moveTimeLeft <= phase.dodgeWindow)
+                if (moveTimeLeft <= DodgeWindow())
                 {
                     duel.ReportMoment(TugMoment.SurgeDodged);
                     StartMove(Move.DodgePull, phase.dodgePullTime);
@@ -233,8 +238,8 @@ namespace Depths.Combat
                 {
                     return 0f;
                 }
-                float buildUpTime = Mathf.Max(phase.warningTime - phase.dodgeWindow, 0.01f);
-                return Mathf.Clamp01((phase.warningTime - moveTimeLeft) / buildUpTime);
+                float buildUpTime = Mathf.Max(WarningTime() - DodgeWindow(), 0.01f);
+                return Mathf.Clamp01((WarningTime() - moveTimeLeft) / buildUpTime);
             }
 
             public override bool IsResting()
@@ -262,14 +267,28 @@ namespace Depths.Combat
                 {
                     pressedTooEarly = false;
                     shineShown = false;
-                    StartMove(Move.Warning, phase.warningTime);
+                    StartMove(Move.Warning, WarningTime());
                 }
             }
 
             private bool IsDodgeReadyForWindow()
             {
-                float timeUntilWindow = Mathf.Max(phase.warningTime - phase.dodgeWindow, 0f);
+                float timeUntilWindow = Mathf.Max(WarningTime() - DodgeWindow(), 0f);
                 return duel.GetDodgeCooldownLeft() <= timeUntilWindow;
+            }
+
+            // The Reflex upgrade adds its seconds to BOTH the warning and the dodge window: the glow and the shine
+            // come exactly as without it, and the surge only hits later, so the player gets more time after the
+            // shine (a late dash still counts). The wait before the window (WarningTime - DodgeWindow) doesn't
+            // change, so the "dash ready in time" rule (IsDodgeReadyForWindow) stays as it is.
+            private float WarningTime()
+            {
+                return phase.warningTime + reflexBonus;
+            }
+
+            private float DodgeWindow()
+            {
+                return phase.dodgeWindow + reflexBonus;
             }
 
             // Tired has to be earned: a missed last surge ends the phase without it.

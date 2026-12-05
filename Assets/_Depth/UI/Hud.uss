@@ -1,5 +1,17 @@
 /* How the dive HUD looks. Works like CSS: ".name" styles every element with that class,
-   "#name" styles the one element with that name. Edit here or visually in the UI Builder. */
+   "#name" styles the one element with that name. Edit here or visually in the UI Builder.
+   Look: the "salvage journal" style, kept light so it doesn't cover the play area: small paper tags at
+   the screen edges, ink-hatched bars.
+   Colours (Base.uss and Hud.uss use the same ones; change both when one changes):
+     paper       rgb(233, 224, 201)  cards, panels, buttons
+     paper dark  rgb(216, 205, 176)  hover, the details note on the upgrades page
+     tape        rgb(201, 184, 143)  tape strips, tabs that aren't showing, pressed buttons
+     ink         rgb(58, 42, 34)     text, outlines, bar fills
+     soft ink    rgb(107, 88, 72)    quiet text for players who want more (upgrade descriptions)
+     dim         rgb(154, 143, 122)  locked or not available yet, like faded pencil
+     stamp       rgb(184, 65, 15)    the main actions (GO DIVING, BUY), "Owned", PULL AWAY
+     urgent      rgb(225, 40, 20)    the extraction time's last seconds
+   Fonts: see the Fonts section at the end. */
 
 /* ---------- Layout ---------- */
 
@@ -24,16 +36,23 @@
     align-items: flex-end;
 }
 
-/* ---------- Panels (the dark boxes) ---------- */
+/* ---------- Panels (the paper tags) ----------
+   Paper cards are drawn with Art/UI/paper_card.png (9-sliced: the 20 px corners stay sharp, the rest stretches);
+   paper_card_dim.png and paper_card_stamp.png are the faded and stamp-coloured versions. Base.uss explains them. */
 
 .panel {
-    background-color: rgba(20, 22, 30, 0.75);
-    border-radius: 4px;
-    padding: 8px 12px;
+    padding: 10px 16px 14px 12px;
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_card.png");
+    -unity-slice-left: 20;
+    -unity-slice-right: 20;
+    -unity-slice-top: 20;
+    -unity-slice-bottom: 20;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
 }
 
 .panel Label {
-    color: rgb(235, 235, 235);
+    color: rgb(58, 42, 34);
     font-size: 18px;
     padding: 0;
     margin: 0;
@@ -46,24 +65,33 @@
 
 /* ---------- Bars ---------- */
 
-/* The empty part of a bar. */
+/* The empty part of a bar: an ink box on the paper. */
 .bar {
-    height: 14px;
-    background-color: rgba(255, 255, 255, 0.15);
+    height: 16px;
+    background-color: rgb(233, 224, 201);
+    border-width: 2px;
+    border-color: rgb(58, 42, 34);
 }
 
-/* The filled part of a bar. Hud.cs changes its width (0% - 100%). */
+/* The filled part of a bar: pencil hatching in ink (Art/UI/pencil_hatch.png, a small white tile that repeats;
+   the tint colours it), with an ink line on its moving edge (the right) so the level reads clearly.
+   Hud.cs changes its width (0% - 100%).
+   The Stun Meter under the creatures copies this look and the .panel paper tag in the world (StunMeterBar.cs,
+   sizes as constants there): change both together. */
 .bar-fill {
     height: 100%;
     width: 100%;
+    border-right-width: 2px;
+    border-color: rgb(58, 42, 34);
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("project://database/Assets/_Depth/Art/UI/pencil_hatch.png");
+    background-repeat: repeat;
+    background-size: 12px 12px;
+    -unity-background-image-tint-color: rgb(58, 42, 34);
 }
 
 .hull-panel {
     width: 320px;
-}
-
-.bar-fill--hull {
-    background-color: rgb(220, 220, 220);
 }
 
 /* ---------- Salvage and depth (top right) ----------
@@ -105,17 +133,23 @@
 
 /* ---------- Extraction meter (center of the screen, hidden unless latched) ---------- */
 
+/* The one tag that tilts and uses the stamp colour: it's the moment that needs the player's attention. */
 .extract-panel {
     position: absolute;
     left: 35%;
     right: 35%;
     bottom: 30%;
     display: none;
+    rotate: -1deg;
+}
+
+/* "EXTRACTING - PULL AWAY!" and the time left, in stamp colour. (".panel" in front so it wins over ".panel Label".) */
+.panel.extract-panel .panel-title {
+    color: rgb(184, 65, 15);
 }
 
 .bar-fill--extract {
     width: 0%;
-    background-color: rgb(255, 200, 60);
 }
 
 /* The title on the left, the time left on the right. */
@@ -124,14 +158,9 @@
     justify-content: space-between;
 }
 
-/* Time left, in whole seconds. (".panel" in front so it wins over ".panel Label".) */
-.panel .extract-time {
-    color: rgb(255, 200, 60);
-}
-
-/* The last seconds: blinks red. Hud.cs adds/removes this class. */
-.panel .extract-time--urgent {
-    color: rgb(255, 70, 60);
+/* The last seconds: blinks bright red. Hud.cs adds/removes this class. (Listed after the rule above so it wins.) */
+.panel.extract-panel .extract-time--urgent {
+    color: rgb(225, 40, 20);
 }
 
 /* ---------- Dodge bar (above the weapon slots) ---------- */
@@ -140,39 +169,180 @@
     width: 220px;
 }
 
-.bar-fill--dodge {
-    background-color: rgb(120, 220, 160);
-}
-
-/* Not ready yet: grayed out. Hud.cs adds/removes this class. */
+/* Not ready yet: faded pencil. Hud.cs adds/removes this class. */
 .bar-fill--dodge-charging {
-    background-color: rgb(150, 150, 150);
+    border-color: rgb(154, 143, 122);
+    -unity-background-image-tint-color: rgb(154, 143, 122);
 }
 
-/* ---------- Weapon slots ---------- */
+/* ---------- Weapon slots (Q above E) ----------
+   Each slot is a stack of paper cards, one per weapon. The selected weapon's card is in front; the other one sits
+   behind it, nudged up and to the right and tilted, so only its edge shows. Hud.cs gives each card its class:
+   --front or --back, and --out for a moment when the selected weapon changes (the old front card slides out to
+   the left, then tucks behind while the other comes forward). The moves are transitions, so they animate. */
 
+/* A slot that isn't active is faded. Its height leaves room for the back card's edge above the front card. */
 .slot {
     width: 220px;
-    margin-top: 8px;
-    opacity: 0.5;
+    height: 104px;
+    margin-top: 12px;
+    opacity: 0.62;
+    transition-property: opacity;
+    transition-duration: 0.15s;
 }
 
-/* The active slot (Q / E): fully visible, with a colored edge. Hud.cs adds/removes this class. */
+/* The active slot (Q / E): fully visible. Hud.cs adds/removes this class. */
 .slot--active {
     opacity: 1;
-    border-left-width: 4px;
-    border-color: rgb(255, 200, 60);
 }
 
-/* One weapon in a slot. Faded unless it is the slot's selected one. */
-.slot-weapon {
-    opacity: 0.5;
+/* Holds the cards; they all sit at the same spot inside it. */
+.slot-cards {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
 }
 
-/* The selected weapon of a slot. Hud.cs adds/removes this class. */
-.slot-weapon--selected {
-    opacity: 1;
-    -unity-font-style: bold;
+/* One weapon's card (also a .panel, so it gets the paper card picture). */
+.weapon-card {
+    position: absolute;
+    left: 0;
+    top: 10px;
+    width: 180px;
+    height: 88px;
+    transition-property: translate, rotate, -unity-background-image-tint-color;
+    transition-duration: 0.17s;
+    transition-timing-function: ease-out;
+}
+
+.weapon-card--front {
+    translate: 0 0;
+    rotate: -1deg;
+}
+
+/* Behind the front card: only its top and right edges show. A darker paper, its picture and name faded. */
+.weapon-card--back {
+    translate: 16px -8px;
+    rotate: 3deg;
+    -unity-background-image-tint-color: rgb(222, 211, 186);
+}
+
+.weapon-card--back .weapon-card-picture,
+.weapon-card--back .weapon-card-name {
+    opacity: 0.55;
+}
+
+/* The old front card, for a moment while swapping: pulled out to the left before it tucks behind. */
+.weapon-card--out {
+    translate: -70px 4px;
+    rotate: -8deg;
+}
+
+/* The active slot's front card gets the stamp-coloured outline. */
+.slot--active .weapon-card--front {
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_card_stamp.png");
+}
+
+/* No weapon in this place of the slot (not unlocked yet): the faded card, name "Empty". */
+.weapon-card--empty {
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_card_dim.png");
+}
+
+/* The weapon's name, top left of the card, just right of the key badge (.slot-key) so the badge doesn't cover it.
+   (".panel" in front so it wins over ".panel Label".) */
+.panel .weapon-card-name {
+    position: absolute;
+    left: 32px;
+    top: 8px;
+    font-size: 16px;
+}
+
+.panel.weapon-card--empty .weapon-card-name {
+    color: rgb(154, 143, 122);
+}
+
+/* The weapon's turret sprite lying on its side (Hud.cs sets it as the background image).
+   The turret sprites are 600x600, drawn pointing down with the mount at the center, so this element shows
+   the part from just above the mount down to the tip (0.75x the size), then turns it a quarter left so it
+   points right. It sits in the middle of the card, a bit below the name.
+   The crop is 96 sprite pixels wide around x = 310 (where the weapons are drawn, a little right of the canvas
+   center), so the round mount fits; after the turn, that width is the picture's height. If a weapon is cut off,
+   widen width (and margin-left = -width / 2, background-position-x = -(232 - width / 2)).
+   When trimmed sideways pictures exist, replace the three background lines with:
+   -unity-background-scale-mode: scale-to-fit; and remove the rotate. */
+.weapon-card-picture {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 72px;
+    height: 130px;
+    margin-left: -36px;
+    margin-top: -59px;
+    background-size: 450px 450px;
+    background-position-x: left -196px;
+    background-position-y: top -200px;
+    rotate: -90deg;
+}
+
+/* Reloading: pencil hatching over the front card that clears from left to right as the slot's cooldown runs
+   out. This element is the area it can cover (inside the card's drawn edges); Hud.cs sets the fill's width
+   (100% = just fired, 0% = ready). The fill sits at the right end, so the hatching clears from the left. */
+.weapon-card-reload {
+    position: absolute;
+    left: 5px;
+    right: 12px;
+    top: 5px;
+    bottom: 13px;
+    flex-direction: row;
+    justify-content: flex-end;
+}
+
+.weapon-card-reload-fill {
+    width: 0;
+    height: 100%;
+    background-image: url("project://database/Assets/_Depth/Art/UI/pencil_hatch.png");
+    background-repeat: repeat;
+    background-size: 12px 12px;
+    -unity-background-image-tint-color: rgba(58, 42, 34, 0.6);
+}
+
+/* "on the line": shown on the extraction card while a claw is out (Hud.cs shows/hides it), when the slot
+   can't fire until the claw is back. The card's picture switches to the turret without its claw at the same time. */
+.panel .weapon-card-note {
+    position: absolute;
+    right: 18px;
+    bottom: 16px;
+    color: rgb(184, 65, 15);
+    font-size: 16px;
+    rotate: -4deg;
+    display: none;
+}
+
+/* The slot's key, in a round badge over the top left corner: faded, or stamp-coloured on the active slot. */
+.panel .slot-key,
+.slot-key {
+    position: absolute;
+    left: -10px;
+    top: 0;
+    width: 32px;
+    height: 32px;
+    border-width: 2px;
+    border-radius: 16px;
+    border-color: rgb(154, 143, 122);
+    background-color: rgb(233, 224, 201);
+    color: rgb(154, 143, 122);
+    font-size: 18px;
+    -unity-text-align: middle-center;
+    padding: 0;
+    margin: 0;
+}
+
+.slot--active .slot-key {
+    border-color: rgb(184, 65, 15);
+    background-color: rgb(184, 65, 15);
+    color: rgb(233, 224, 201);
 }
 
 /* ---------- Oxygen (vertical bar) ---------- */
@@ -182,18 +352,55 @@
     width: 100px;
 }
 
-/* The empty part; the fill sits at the bottom and grows upward. */
+/* The empty part: an ink box; the fill sits at the bottom and grows upward. */
 .oxygen-bar {
     width: 32px;
     height: 160px;
     margin: 4px 0;
-    background-color: rgba(255, 255, 255, 0.15);
+    background-color: rgb(233, 224, 201);
+    border-width: 2px;
+    border-color: rgb(58, 42, 34);
     justify-content: flex-end;
 }
 
-/* Hud.cs changes its height (0% - 100%). */
+/* Like the other bars: pencil hatching, with an ink line on its moving edge (the top).
+   Hud.cs changes its height (0% - 100%). */
 .oxygen-fill {
     width: 100%;
     height: 100%;
-    background-color: rgb(120, 200, 255);
+    border-top-width: 2px;
+    border-color: rgb(58, 42, 34);
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("project://database/Assets/_Depth/Art/UI/pencil_hatch.png");
+    background-repeat: repeat;
+    background-size: 12px 12px;
+    -unity-background-image-tint-color: rgb(58, 42, 34);
+}
+
+/* ---------- Cooldown ring (around the mouse) ----------
+   Shown while the active slot is reloading, and drawn by Hud.cs: a dark ring that fills up in paper colour as the
+   cooldown runs out (its colours and line width are on the HUD prefab's Hud component). Hud.cs moves it to the
+   mouse every frame; the translate centers it there.
+   CHANGE CHECKLIST: it sits around the crosshair (Art/UI/cursor.png, 44 px), so keep it about 20 px bigger
+   than the crosshair or the ring covers it. */
+.cooldown-ring {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 64px;
+    height: 64px;
+    translate: -50% -50%;
+    display: none;
+}
+
+/* ---------- Fonts ----------
+   Every text on the HUD (titles, labels and numbers: salvage, depth, oxygen %, the extraction time) uses the
+   typewriter font (Special Elite, Art/Fonts), like the base screen. ".unity-text-element" is the class Unity gives
+   every Label and Button, so new text gets it without being listed here. "-unity-font-definition: initial" is
+   needed, or the theme's font asset wins. The font has no bold, so the style is set back to normal (Unity would
+   fake a heavy bold). */
+.hud .unity-text-element {
+    -unity-font: url("project://database/Assets/_Depth/Art/Fonts/SpecialElite-Regular.ttf");
+    -unity-font-definition: initial;
+    -unity-font-style: normal;
 }

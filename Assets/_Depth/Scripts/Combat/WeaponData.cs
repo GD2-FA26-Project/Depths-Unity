@@ -14,6 +14,17 @@ namespace Depths.Combat
     }
 
     /// <summary>
+    /// Which creatures an extraction weapon's claw can hold. A claw only latches onto a stunned creature whose
+    /// EnemyData.extractedBy is the same kind; any other core it bounces off, like an awake one.
+    /// Add a kind here for a new claw that holds a different group of creatures.
+    /// </summary>
+    public enum ClawKind
+    {
+        Harpoon,  // most creatures (fish, coral, ...): the starting claw
+        Hook,     // crabs and worms: bought in the skill tree
+    }
+
+    /// <summary>
     /// The definition of one weapon: how it looks on the turret, what it fires, and its numbers.
     /// Each weapon is one asset (e.g. Torpedo.asset, Harpoon.asset) in _Depth/Data/Weapons.
     ///
@@ -94,6 +105,10 @@ namespace Depths.Combat
         public float push = 2f;
 
         [Header("Extraction (Claw only)")]
+        [Tooltip("Which creatures this claw can hold: it only latches onto a stunned creature whose Extracted By " +
+                 "(on its EnemyData) is this kind. Any other core it bounces off.")]
+        public ClawKind clawKind = ClawKind.Harpoon;
+
         [Tooltip("How far the claw flies before it gives up and reels back, in units.")]
         public float clawRange = 9f;
 

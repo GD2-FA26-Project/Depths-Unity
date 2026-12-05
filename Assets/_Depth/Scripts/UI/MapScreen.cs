@@ -9,10 +9,10 @@ namespace Depths.UI
 {
     /// <summary>
     /// THE MAP SCREEN: the popup that shows the level (M during the dive, or MAP in the pause menu; the game is
-    /// paused while it's open). The whole level is drawn when the dive is built, in a hand-drawn style: light ink
-    /// lines along the real cave walls, on a dark water wash. It starts hidden under fog; the sub reveals it like a
-    /// brush as it swims: everything within Reveal Radius of the sub shows up, with a soft edge. A gold dot marks
-    /// the sub.
+    /// paused while it's open). It looks like a chart taped into the journal: the whole level is drawn when the dive
+    /// is built, in a hand-drawn style: ink lines along the real cave walls, on a paper wash for the open water. It
+    /// starts hidden under fog (blank paper); the sub reveals it like a brush as it swims: everything within Reveal
+    /// Radius of the sub shows up, with a soft edge. A rust dot marks the sub.
     ///
     /// How it works, in three layers inside the map area (back to front):
     ///   1. THE DRAWING: drawn once, when the level is built, with UI Toolkit's vector painter (Painter2D):
@@ -27,7 +27,7 @@ namespace Depths.UI
     ///
     /// Owns: the map's drawing of the level, how much of it the sub has revealed this dive (updated every frame,
     ///       also while the map is closed), and showing the map.
-    /// Never does: open or close itself (GameFlow decides the pause page; CLOSE only ASKS GameFlow.ClosePausePage()),
+    /// Never does: open or close itself (GameFlow decides the pause page; its X only ASKS GameFlow.ClosePausePage()),
     ///       or know how the level is built (it asks the DiveDirector: GetRooms, GetDoorLinks; and each Room: its box,
     ///       its doors, GetRockOutlines).
     ///
@@ -39,7 +39,7 @@ namespace Depths.UI
     ///   - the brush (how far it reveals, how soft its edge is), the background, water and ink colors:
     ///                                                  the Inspector of the MapScreen prefab
     ///   - how thick and how wobbly the ink is:         InkWidth, SketchWidth, SketchWobble, SketchAlpha below
-    ///   - the sub's dot, the map area's border:        Map.uss
+    ///   - the page, the taped sheet, the key, the dot: Map.uxml / Map.uss
     ///   - how big the map is:                          MapAreaWidth, MapAreaHeight below
     ///   - what gets drawn:                             BuildDrawing() (works out the shapes), DrawLevel() (draws them)
     ///   If another screen ever needs what has been revealed (e.g. a minimap on the HUD), move the reveal out of
@@ -66,13 +66,13 @@ namespace Depths.UI
 
         [Header("Colors")]
         [Tooltip("The map's background: the rock, the fog over unexplored parts, and everything outside the level.")]
-        [SerializeField] private Color backgroundColor = new Color(0.059f, 0.090f, 0.141f, 1f);
+        [SerializeField] private Color backgroundColor = new Color(0.914f, 0.878f, 0.788f, 1f);   // the journal paper
 
         [Tooltip("The wash of open water the sub can swim in.")]
-        [SerializeField] private Color waterColor = new Color(0.141f, 0.224f, 0.353f, 1f);
+        [SerializeField] private Color waterColor = new Color(0.847f, 0.804f, 0.690f, 1f);   // a slightly darker paper wash
 
         [Tooltip("The ink lines: the cave walls and the capped doors.")]
-        [SerializeField] private Color inkColor = new Color(0.910f, 0.886f, 0.824f, 1f);
+        [SerializeField] private Color inkColor = new Color(0.227f, 0.165f, 0.133f, 1f);   // the journal ink
 
         // Element names in Map.uxml. If you rename an element there, change it here too.
         private const string ScreenName = "map-screen";
@@ -86,7 +86,7 @@ namespace Depths.UI
 
         // The map area's size, in UI pixels (the screens are laid out for 1920 × 1080). Set here, not in Map.uss,
         // so the map can be laid out without waiting for UI Toolkit to measure the area.
-        private const float MapAreaWidth = 1300f;
+        private const float MapAreaWidth = 1180f;
         private const float MapAreaHeight = 640f;
 
         // Pixels kept free between the level and the edges of the map area.
@@ -595,7 +595,7 @@ namespace Depths.UI
 
         // ---------------------------------------------------------------- Buttons
 
-        // CLOSE: only a request. GameFlow goes back to the pause menu, or to the dive if the map was opened with M;
+        // The X tag: only a request. GameFlow goes back to the pause menu, or to the dive if the map was opened with M;
         // Update then hides the screen.
         private void Close()
         {

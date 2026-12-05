@@ -76,3 +76,4 @@ MonoBehaviour:
   - {fileID: 11400000, guid: ef9a377931bc71344a5074d56354faac, type: 2}
   - {fileID: 11400000, guid: 93cf6131718bcd24e957ec1767cbcb05, type: 2}
   profile: {fileID: 11400000, guid: a0a34f61c9b624b419e5603676a51fcb, type: 2}
+  upgradeTree: {fileID: 11400000, guid: 8332ead6da4349f09c7b0a73d9ab581c, type: 2}

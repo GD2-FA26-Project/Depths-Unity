@@ -33,21 +33,57 @@
         </ui:VisualElement>
         <ui:VisualElement picking-mode="Ignore" class="row row--bottom">
             <ui:VisualElement picking-mode="Ignore" class="slots">
-                <ui:VisualElement class="panel dodge-panel">
-                    <ui:Label text="DODGE" class="panel-title"/>
+                <ui:VisualElement name="dash-panel" class="panel dodge-panel">
+                    <ui:Label text="DASH" class="panel-title"/>
                     <ui:VisualElement class="bar">
                         <ui:VisualElement name="dodge-fill" class="bar-fill bar-fill--dodge"/>
                     </ui:VisualElement>
                 </ui:VisualElement>
-                <ui:VisualElement name="extraction-slot" class="panel slot">
-                    <ui:Label text="E  EXTRACTION" class="panel-title"/>
-                    <ui:Label name="extraction-0" text="-" class="slot-weapon"/>
-                    <ui:Label name="extraction-1" text="-" class="slot-weapon"/>
+                <!-- The weapon slots, Q (stun) above E (extraction). Each slot is a stack of paper cards, one per weapon
+                     (stun-card-N and extraction-card-N, N = 0 to Submarine.WeaponsPerSlot - 1): the selected weapon's
+                     card in front, the other behind it. Hud.cs fills the cards and swaps them when the selected weapon
+                     changes. Changing the number of weapons per slot: see the change checklist in ARCHITECTURE.md.
+                     Each card also has a reload hatching (weapon-card-reload) that Hud.cs shrinks as the slot's cooldown
+                     runs out, and the extraction cards an "on the line" note shown while a claw is out. -->
+                <ui:VisualElement name="stun-slot" picking-mode="Ignore" class="slot">
+                    <ui:VisualElement picking-mode="Ignore" class="slot-cards">
+                        <ui:VisualElement name="stun-card-0" class="panel weapon-card">
+                            <ui:VisualElement class="weapon-card-picture" picking-mode="Ignore" />
+                            <ui:Label text="-" class="weapon-card-name" />
+                            <ui:VisualElement class="weapon-card-reload" picking-mode="Ignore">
+                                <ui:VisualElement class="weapon-card-reload-fill" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:VisualElement name="stun-card-1" class="panel weapon-card">
+                            <ui:VisualElement class="weapon-card-picture" picking-mode="Ignore" />
+                            <ui:Label text="-" class="weapon-card-name" />
+                            <ui:VisualElement class="weapon-card-reload" picking-mode="Ignore">
+                                <ui:VisualElement class="weapon-card-reload-fill" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:Label text="Q" class="slot-key" />
                 </ui:VisualElement>
-                <ui:VisualElement name="stun-slot" class="panel slot">
-                    <ui:Label text="Q  STUN" class="panel-title"/>
-                    <ui:Label name="stun-0" text="-" class="slot-weapon"/>
-                    <ui:Label name="stun-1" text="-" class="slot-weapon"/>
+                <ui:VisualElement name="extraction-slot" picking-mode="Ignore" class="slot">
+                    <ui:VisualElement picking-mode="Ignore" class="slot-cards">
+                        <ui:VisualElement name="extraction-card-0" class="panel weapon-card">
+                            <ui:VisualElement class="weapon-card-picture" picking-mode="Ignore" />
+                            <ui:Label text="-" class="weapon-card-name" />
+                            <ui:Label text="on the line" class="weapon-card-note" />
+                            <ui:VisualElement class="weapon-card-reload" picking-mode="Ignore">
+                                <ui:VisualElement class="weapon-card-reload-fill" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:VisualElement name="extraction-card-1" class="panel weapon-card">
+                            <ui:VisualElement class="weapon-card-picture" picking-mode="Ignore" />
+                            <ui:Label text="-" class="weapon-card-name" />
+                            <ui:Label text="on the line" class="weapon-card-note" />
+                            <ui:VisualElement class="weapon-card-reload" picking-mode="Ignore">
+                                <ui:VisualElement class="weapon-card-reload-fill" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:Label text="E" class="slot-key" />
                 </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement class="panel oxygen-panel">
@@ -58,5 +94,7 @@
                 <ui:Label name="oxygen-label" text="100%"/>
             </ui:VisualElement>
         </ui:VisualElement>
+        <!-- The cooldown ring around the mouse, while the active slot is reloading. Hud.cs places and draws it. -->
+        <ui:VisualElement name="cooldown-ring" picking-mode="Ignore" class="cooldown-ring"/>
     </ui:VisualElement>
 </ui:UXML>

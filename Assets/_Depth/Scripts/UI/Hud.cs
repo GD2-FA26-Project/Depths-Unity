@@ -8,13 +8,18 @@ using UnityEngine.UIElements;
 namespace Depths.UI
 {
     /// <summary>
-    /// THE DIVE HUD: hull, salvage, depth, weapon slots, dodge, oxygen and the extraction meter.
+    /// THE DIVE HUD: hull, salvage, depth, weapon slots, dash, oxygen and the extraction meter. Also the mouse
+    /// pointer: the crosshair (Art/UI/cursor.png) replaces the system's arrow for the whole game, menus too.
     ///
-    /// Owns: showing the RunState's values (read every frame).
+    /// Owns: showing the RunState's values (read every frame), and setting the mouse pointer once at the start.
     /// Never does: change the game. It only reads the RunState and GameFlow's phase.
     ///
-    /// Visibility rule: hidden while GameFlow's phase is Intro or AtBase; shown from the launch on, also behind the
-    /// results popup (the screen fade is drawn by GameFlow, not here).
+    /// Visibility rule: hidden while GameFlow's phase is MainMenu, Intro or AtBase; shown from the launch on, also behind the
+    /// results popup (the screen fade is drawn by GameFlow, not here). The crosshair is always shown.
+    ///
+    /// CHANGE CHECKLIST (crosshair size): the cooldown ring (.cooldown-ring in Hud.uss) is drawn around the
+    /// crosshair, so it must stay bigger than the crosshair picture. A new picture also needs the import settings
+    /// listed on the Crosshair field's tooltip.
     ///
     /// The layout is in _Depth/UI/Hud.uxml and its looks in Hud.uss. This script finds the elements
     /// by the names given in Hud.uxml (the constants below) and fills in their values.
@@ -26,6 +31,23 @@ namespace Depths.UI
     public class Hud : MonoBehaviour
     {
         [SerializeField] private RunState run;
+
+        [Header("Mouse pointer")]
+        [Tooltip("The picture shown instead of the system's mouse arrow, for the whole game. The middle of the " +
+                 "picture is the point that aims and clicks. Import settings it needs: Read/Write ticked, " +
+                 "Compression None, no Mip Maps. Empty = the system's arrow.")]
+        [SerializeField] private Texture2D crosshair;
+
+        [Header("Cooldown ring (around the mouse)")]
+        [Tooltip("The part of the ring that has filled up (the cooldown that has run out). The journal paper.")]
+        [SerializeField] private Color ringFillColor = new Color(0.914f, 0.878f, 0.788f, 1f);
+
+        [Tooltip("The empty ring behind it. The journal ink, a little see-through.")]
+        [SerializeField] private Color ringTrackColor = new Color(0.227f, 0.165f, 0.133f, 0.75f);
+
+        [Tooltip("How thick the filled line is, in pixels (at the 1920x1080 reference size). The track is a bit thicker.")]
+        [Min(1f)]
+        [SerializeField] private float ringLineWidth = 4f;
 
         // Element names in Hud.uxml. If you rename an element there, change it here too.
         private const string HudName = "hud";
@@ -39,14 +61,27 @@ namespace Depths.UI
         private const string ExtractFillName = "extract-fill";
         private const string ExtractTimeName = "extract-time";
         private const string DodgeFillName = "dodge-fill";
+        private const string DashPanelName = "dash-panel";
         private const string StunSlotName = "stun-slot";
         private const string ExtractionSlotName = "extraction-slot";
-        private const string StunWeaponName = "stun-";             // + index: "stun-0", "stun-1"; one per Submarine.WeaponsPerSlot
-        private const string ExtractionWeaponName = "extraction-"; // + index: "extraction-0", "extraction-1"
+        private const string StunCardName = "stun-card-";             // + index: "stun-card-0", "stun-card-1"; one per Submarine.WeaponsPerSlot
+        private const string ExtractionCardName = "extraction-card-"; // + index: "extraction-card-0", "extraction-card-1"
+        private const string CooldownRingName = "cooldown-ring";
 
-        // The classes Hud.uss uses to highlight the active slot, and the selected weapon of each slot.
+        // Class names in Hud.uss: the parts of a weapon card this script finds by class, and the classes it sets.
+        private const string CardPictureClass = "weapon-card-picture";
+        private const string CardNameClass = "weapon-card-name";
+        private const string CardReloadFillClass = "weapon-card-reload-fill";
+        private const string CardNoteClass = "weapon-card-note";        // only on the extraction cards
         private const string ActiveSlotClass = "slot--active";
-        private const string SelectedWeaponClass = "slot-weapon--selected";
+        private const string CardFrontClass = "weapon-card--front";
+        private const string CardBackClass = "weapon-card--back";
+        private const string CardOutClass = "weapon-card--out";
+        private const string CardEmptyClass = "weapon-card--empty";
+
+        // How long the old front card is pulled out to the side before it tucks behind (a bit longer than the
+        // .weapon-card transition in Hud.uss, so it reaches the side first).
+        private const long SwapOutMilliseconds = 170;
 
         // The class Hud.uss uses to gray out the dodge bar until the dodge is ready again.
         private const string DodgeChargingClass = "bar-fill--dodge-charging";
@@ -67,10 +102,27 @@ namespace Depths.UI
         private VisualElement extractFill;
         private Label extractTimeLabel;
         private VisualElement dodgeFill;
-        private VisualElement stunSlot;
-        private VisualElement extractionSlot;
-        private Label[] stunWeaponLabels = new Label[Submarine.WeaponsPerSlot];
-        private Label[] extractionWeaponLabels = new Label[Submarine.WeaponsPerSlot];
+        private VisualElement dashPanel;
+        private SlotCards stunSlot;
+        private SlotCards extractionSlot;
+        private VisualElement cooldownRing;
+        private float ringCharge = 1f;    // what the ring shows: 0 = just fired, 1 = ready
+
+        // One weapon slot on the HUD: a stack of cards, one per weapon of the slot.
+        private class SlotCards
+        {
+            public VisualElement root;                                          // the slot (gets slot--active)
+            public VisualElement[] cards = new VisualElement[Submarine.WeaponsPerSlot];
+            public VisualElement[] pictures = new VisualElement[Submarine.WeaponsPerSlot];
+            public Label[] names = new Label[Submarine.WeaponsPerSlot];
+            public VisualElement[] reloadFills = new VisualElement[Submarine.WeaponsPerSlot];
+            public Label[] notes = new Label[Submarine.WeaponsPerSlot];         // null on the stun cards
+            public WeaponData[] shownWeapons = new WeaponData[Submarine.WeaponsPerSlot]; // what each card shows now
+            public bool[] shownClawOut = new bool[Submarine.WeaponsPerSlot];   // whether it shows the claw-out look
+            public bool[] filled = new bool[Submarine.WeaponsPerSlot];         // false until the card was filled once
+            public int front = -1;                                              // the card in front; -1 = none yet
+            public bool swapping;                                               // true while the swap plays
+        }
 
         // ---------------------------------------------------------------- Unity events
 
@@ -91,24 +143,62 @@ namespace Depths.UI
             extractFill = root.Q<VisualElement>(ExtractFillName);
             extractTimeLabel = root.Q<Label>(ExtractTimeName);
             dodgeFill = root.Q<VisualElement>(DodgeFillName);
+            dashPanel = root.Q<VisualElement>(DashPanelName);
 
-            stunSlot = root.Q<VisualElement>(StunSlotName);
-            extractionSlot = root.Q<VisualElement>(ExtractionSlotName);
+            stunSlot = FindSlot(root, StunSlotName, StunCardName);
+            extractionSlot = FindSlot(root, ExtractionSlotName, ExtractionCardName);
+
+            cooldownRing = root.Q<VisualElement>(CooldownRingName);
+            cooldownRing.generateVisualContent += DrawCooldownRing;
+        }
+
+        private void OnDisable()
+        {
+            if (cooldownRing != null)
+            {
+                cooldownRing.generateVisualContent -= DrawCooldownRing;
+            }
+        }
+
+        // Finds one slot and its cards (each card's picture and name are found by class inside the card).
+        private static SlotCards FindSlot(VisualElement root, string slotName, string cardName)
+        {
+            SlotCards slot = new SlotCards();
+            slot.root = root.Q<VisualElement>(slotName);
             for (int i = 0; i < Submarine.WeaponsPerSlot; i++)
             {
-                stunWeaponLabels[i] = root.Q<Label>(StunWeaponName + i);
-                extractionWeaponLabels[i] = root.Q<Label>(ExtractionWeaponName + i);
+                slot.cards[i] = root.Q<VisualElement>(cardName + i);
+                slot.pictures[i] = slot.cards[i].Q<VisualElement>(className: CardPictureClass);
+                slot.names[i] = slot.cards[i].Q<Label>(className: CardNameClass);
+                slot.reloadFills[i] = slot.cards[i].Q<VisualElement>(className: CardReloadFillClass);
+                slot.notes[i] = slot.cards[i].Q<Label>(className: CardNoteClass);
             }
+            return slot;
         }
 
         // Start runs after every object's OnEnable, so a GameFlow in the scene has registered itself by now.
         private void Start()
         {
+            ShowCrosshair();
+
             if (GameFlow.Current == null)
             {
                 Debug.LogError("Hud: the scene needs a GameFlow.");
                 enabled = false;
             }
+        }
+
+        // Puts the crosshair in place of the system's mouse arrow. Its hot spot (the point that clicks) is the
+        // picture's middle, counted from its top left corner. It stays until the game closes.
+        private void ShowCrosshair()
+        {
+            if (crosshair == null)
+            {
+                Debug.LogWarning("Hud: no Crosshair picture assigned, the system's mouse arrow is used.");
+                return;
+            }
+            Vector2 middle = new Vector2(crosshair.width / 2f, crosshair.height / 2f);
+            UnityEngine.Cursor.SetCursor(crosshair, middle, CursorMode.Auto);  // UnityEngine's, not UI Toolkit's Cursor
         }
 
         // Show the current values. Reading a few numbers every frame is cheap and keeps this simple.
@@ -119,17 +209,18 @@ namespace Depths.UI
             ShowSalvageAndDepth();
             ShowOxygen();
             ShowWeaponSlots();
+            ShowCooldownRing();
             ShowExtraction();
             ShowDodge();
         }
 
         // ---------------------------------------------------------------- Each part of the HUD
 
-        // Visibility rule: hidden during the intro and at the base, shown from the launch on.
+        // Visibility rule: hidden during the main menu, the intro and at the base, shown from the launch on.
         private void ShowOnlyDuringDive()
         {
             GamePhase phase = GameFlow.Current.GetPhase();
-            if (phase == GamePhase.Intro || phase == GamePhase.AtBase)
+            if (phase == GamePhase.MainMenu || phase == GamePhase.Intro || phase == GamePhase.AtBase)
             {
                 hud.style.display = DisplayStyle.None;
             }
@@ -162,36 +253,175 @@ namespace Depths.UI
 
         private void ShowWeaponSlots()
         {
-            ShowSlot(stunSlot, stunWeaponLabels, run.StunWeapons, run.SelectedStunWeapon,
-                run.ActiveSlot == WeaponKind.Stun);
-            ShowSlot(extractionSlot, extractionWeaponLabels, run.ExtractionWeapons, run.SelectedExtractionWeapon,
-                run.ActiveSlot == WeaponKind.Extraction);
+            ShowSlot(stunSlot, run.StunWeapons, run.SelectedStunWeapon, run.ActiveSlot == WeaponKind.Stun,
+                run.StunCharge, false);
+            ShowSlot(extractionSlot, run.ExtractionWeapons, run.SelectedExtractionWeapon,
+                run.ActiveSlot == WeaponKind.Extraction, run.ExtractionCharge, run.ClawOut);
         }
 
-        // The active slot is highlighted. Each weapon of the slot shows its name; the selected one is highlighted.
-        private void ShowSlot(VisualElement slot, Label[] labels, WeaponData[] weapons, int selected, bool isActive)
+        // The active slot is highlighted. Each card shows its weapon (picture lying on its side, and name); the
+        // selected weapon's card is in front. When the selection changes, the cards swap with a short animation.
+        // The front card also shows the slot's cooldown (pencil hatching that clears as it runs out) and, on the
+        // extraction slot, the claw-out look while a claw is out (it is always the selected weapon's claw).
+        // charge: 0 = just fired, 1 = ready.
+        private void ShowSlot(SlotCards slot, WeaponData[] weapons, int selected, bool isActive, float charge,
+            bool clawOut)
         {
-            slot.EnableInClassList(ActiveSlotClass, isActive);
+            slot.root.EnableInClassList(ActiveSlotClass, isActive);
 
-            for (int i = 0; i < labels.Length; i++)
+            if (selected < 0 || selected >= slot.cards.Length)
+            {
+                selected = 0;
+            }
+
+            for (int i = 0; i < slot.cards.Length; i++)
             {
                 WeaponData weapon = null;
                 if (weapons != null && i < weapons.Length)
                 {
                     weapon = weapons[i];
                 }
+                ShowCard(slot, i, weapon, clawOut && i == selected);
 
-                if (weapon != null)
+                // Only the front card shows the cooldown; the cards behind are covered anyway.
+                float hatched = 0f;
+                if (i == slot.front)
                 {
-                    labels[i].text = weapon.displayName;
+                    hatched = 1f - charge;
                 }
-                else
-                {
-                    labels[i].text = "-"; // Empty.
-                }
-
-                labels[i].EnableInClassList(SelectedWeaponClass, i == selected);
+                slot.reloadFills[i].style.width = Length.Percent(hatched * 100f);
             }
+
+            if (slot.swapping || slot.front == selected)
+            {
+                return;
+            }
+
+            // The first time: no animation, just put the selected card in front.
+            if (slot.front < 0)
+            {
+                PutInFront(slot, selected);
+                return;
+            }
+
+            // A swap: the old front card is pulled out to the side (still on top), then the selected card is
+            // brought to the front and the old one tucks behind it. Hud.uss animates both moves.
+            VisualElement oldFront = slot.cards[slot.front];
+            oldFront.AddToClassList(CardOutClass);
+            slot.swapping = true;
+            oldFront.schedule.Execute(() =>
+            {
+                oldFront.RemoveFromClassList(CardOutClass);
+                PutInFront(slot, selected);
+                slot.swapping = false;
+            }).StartingIn(SwapOutMilliseconds);
+        }
+
+        // Fills one card with its weapon, only when something changed (setting a picture every frame is wasteful).
+        // No weapon: the faded card named "Empty". Claw out: the turret without its claw (if the weapon has that
+        // art) and the "on the line" note.
+        private static void ShowCard(SlotCards slot, int index, WeaponData weapon, bool clawOut)
+        {
+            if (slot.filled[index] && slot.shownWeapons[index] == weapon && slot.shownClawOut[index] == clawOut)
+            {
+                return;
+            }
+            slot.filled[index] = true;
+            slot.shownWeapons[index] = weapon;
+            slot.shownClawOut[index] = clawOut;
+
+            slot.cards[index].EnableInClassList(CardEmptyClass, weapon == null);
+            if (slot.notes[index] != null)
+            {
+                slot.notes[index].style.display = clawOut ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+            if (weapon == null)
+            {
+                slot.pictures[index].style.backgroundImage = StyleKeyword.Null;   // back to Hud.uss (no picture)
+                slot.names[index].text = "Empty";
+                return;
+            }
+
+            Sprite picture = weapon.turretSprite;
+            if (clawOut && weapon.turretEmptySprite != null)
+            {
+                picture = weapon.turretEmptySprite;
+            }
+            slot.pictures[index].style.backgroundImage = new StyleBackground(picture);
+            slot.names[index].text = weapon.displayName;
+        }
+
+        // The ring around the mouse: shown only during the dive while the active slot is reloading (not while a
+        // claw is out: the extraction card says so instead). It fills up as the cooldown runs out.
+        private void ShowCooldownRing()
+        {
+            float charge = run.StunCharge;
+            bool waitingForClaw = false;
+            if (run.ActiveSlot == WeaponKind.Extraction)
+            {
+                charge = run.ExtractionCharge;
+                waitingForClaw = run.ClawOut;
+            }
+
+            bool show = GameFlow.Current.GetPhase() == GamePhase.Diving && charge < 1f && !waitingForClaw;
+            cooldownRing.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!show || cooldownRing.panel == null)
+            {
+                return;
+            }
+
+            // The mouse's screen position (0, 0 = bottom left) into the HUD's own coordinates (0, 0 = top left).
+            Vector2 screen = run.AimScreenPosition;
+            Vector2 panelPosition = RuntimePanelUtils.ScreenToPanel(cooldownRing.panel,
+                new Vector2(screen.x, Screen.height - screen.y));
+            Vector2 local = cooldownRing.parent.WorldToLocal(panelPosition);
+            cooldownRing.style.left = local.x;    // Hud.uss's translate centers the ring on this point
+            cooldownRing.style.top = local.y;
+
+            if (!Mathf.Approximately(ringCharge, charge))
+            {
+                ringCharge = charge;
+                cooldownRing.MarkDirtyRepaint();  // draw it again (DrawCooldownRing)
+            }
+        }
+
+        // Draws the ring: the empty track all the way round, then the filled part clockwise from the top.
+        private void DrawCooldownRing(MeshGenerationContext context)
+        {
+            Rect area = cooldownRing.contentRect;
+            Vector2 center = area.center;
+            float radius = Mathf.Min(area.width, area.height) / 2f - ringLineWidth - 1f;
+
+            Painter2D painter = context.painter2D;
+            painter.lineCap = LineCap.Round;
+
+            painter.lineWidth = ringLineWidth + 3f;
+            painter.strokeColor = ringTrackColor;
+            painter.BeginPath();
+            painter.Arc(center, radius, Angle.Degrees(0f), Angle.Degrees(360f));
+            painter.Stroke();
+
+            if (ringCharge <= 0f)
+            {
+                return;
+            }
+            painter.lineWidth = ringLineWidth;
+            painter.strokeColor = ringFillColor;
+            painter.BeginPath();
+            painter.Arc(center, radius, Angle.Degrees(-90f), Angle.Degrees(-90f + 360f * ringCharge));
+            painter.Stroke();
+        }
+
+        // Puts one card in front (drawn last, so on top) and every other card behind it.
+        private static void PutInFront(SlotCards slot, int index)
+        {
+            for (int i = 0; i < slot.cards.Length; i++)
+            {
+                slot.cards[i].EnableInClassList(CardFrontClass, i == index);
+                slot.cards[i].EnableInClassList(CardBackClass, i != index);
+            }
+            slot.cards[index].BringToFront();
+            slot.front = index;
         }
 
         // The meter is only shown while the claw is latched (progress 0 to 1; -1 = not latched), with the time left.
@@ -226,9 +456,11 @@ namespace Depths.UI
             extractTimeLabel.EnableInClassList(ExtractTimeUrgentClass, urgent && blinkOn);
         }
 
-        // The bar refills after a dodge, and is grayed out until the dodge is ready again.
+        // The dash bar: hidden until the Dash upgrade is owned. It refills after a dash, and is grayed out until
+        // the dash is ready again.
         private void ShowDodge()
         {
+            dashPanel.style.display = run.HasDash ? DisplayStyle.Flex : DisplayStyle.None;
             dodgeFill.style.width = Length.Percent(run.DodgeCharge * 100f);
             dodgeFill.EnableInClassList(DodgeChargingClass, run.DodgeCharge < 1f);
         }

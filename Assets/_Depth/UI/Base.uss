@@ -1,8 +1,18 @@
 /* How the base screen looks. Works like CSS: ".name" styles every element with that class,
    "#name" styles the one element with that name. Edit here or visually in the UI Builder.
    Sizes are for the Panel Settings' 1920x1080 reference resolution (UI Toolkit scales them to the screen).
-   Placeholder look: flat colors and the default font, made to be replaced by real art later
-   (most elements can take a background-image). */
+   Look: the "salvage journal" style. Paper cards with ink outlines, and an ink stamp for the main actions.
+   Flat placeholder shapes for now: most elements can take a background-image when the paper and stamp art is drawn.
+   Colours (Base.uss and Hud.uss use the same ones; change both when one changes):
+     paper       rgb(233, 224, 201)  cards, panels, buttons
+     paper dark  rgb(216, 205, 176)  hover, the details note on the upgrades page
+     tape        rgb(201, 184, 143)  tape strips, tabs that aren't showing, pressed buttons
+     ink         rgb(58, 42, 34)     text, outlines, bar fills
+     soft ink    rgb(107, 88, 72)    quiet text for players who want more (upgrade descriptions)
+     dim         rgb(154, 143, 122)  locked or not available yet, like faded pencil
+     stamp       rgb(184, 65, 15)    the main actions (GO DIVING, BUY), "Owned", PULL AWAY
+     urgent      rgb(225, 40, 20)    the extraction time's last seconds
+   Fonts: see the Fonts section at the end. */
 
 /* ---------- Layout ---------- */
 
@@ -29,43 +39,110 @@
     align-items: flex-end;
 }
 
-/* ---------- GO DIVING (the main button, on both views) ---------- */
+/* A strip of see-through tape with torn ends (Art/UI/tape.png) holding a card or page on.
+   Base.uxml puts these as the first child of a card; they don't catch clicks.
+   .tape sits across the top middle; .tape--left and .tape--right go diagonally over a top corner. */
+.tape {
+    position: absolute;
+    top: -16px;
+    left: 50%;
+    width: 112px;
+    height: 33px;
+    margin-left: -56px;
+    background-image: url("project://database/Assets/_Depth/Art/UI/tape.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    rotate: -3deg;
+}
+
+.tape--left {
+    top: -8px;
+    left: -30px;
+    margin-left: 0;
+    rotate: -38deg;
+}
+
+.tape--right {
+    top: -8px;
+    left: auto;
+    right: -30px;
+    margin-left: 0;
+    rotate: 36deg;
+}
+
+/* ---------- Paper cards ----------
+   These elements are drawn with Art/UI/paper_card.png: a paper card with a wobbly ink outline, aged edges
+   and a small shadow. It is 9-sliced (-unity-slice-*: the 20 px corners stay sharp, the rest stretches), so it
+   fits any size. Other states swap the picture: paper_card_dim.png (locked, not available) and
+   paper_card_stamp.png (picked, active). To make another element a paper card, add it to this list.
+   Placeholder art: the artist can redraw these three files at any size, keeping 20 px corners. */
+.salvage-chip,
+.side-button,
+.back-button,
+.weapon-block,
+.picker-panel,
+.picker-close-button,
+.picker-choice,
+.upgrades-panel,
+.upgrade-card,
+.upgrade-details {
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_card.png");
+    -unity-slice-left: 20;
+    -unity-slice-right: 20;
+    -unity-slice-top: 20;
+    -unity-slice-bottom: 20;
+    background-color: rgba(0, 0, 0, 0);    /* no flat fill or border: the picture is the card */
+    border-width: 0;
+}
+
+/* ---------- GO DIVING (the main button, on both views): an ink stamp ---------- */
 
 .dive-button {
     width: 570px;
     height: 150px;
     margin: 0;
-    padding: 0 45px;
-    background-color: rgb(245, 184, 61);
-    border-width: 3px;
-    border-bottom-width: 9px;    /* the darker bottom edge makes it look raised */
-    border-color: rgb(245, 184, 61);
-    border-bottom-color: rgb(196, 138, 26);
-    border-radius: 12px;
-    color: rgb(26, 26, 26);
+    padding: 0;
+    background-color: rgb(233, 224, 201);
+    border-width: 5px;
+    border-color: rgb(184, 65, 15);
+    border-radius: 6px;
+    color: rgb(184, 65, 15);
     font-size: 51px;
     -unity-font-style: bold;
-    -unity-text-align: middle-left;
-    transition-property: background-color, border-color, translate;
+    -unity-text-align: middle-center;
+    letter-spacing: 6px;
+    rotate: -1.5deg;
+    transition-property: background-color, translate, scale;
     transition-duration: 0.12s;
 }
 
 .dive-button:hover {
-    background-color: rgb(255, 211, 107);
-    border-color: rgb(255, 211, 107);
-    border-bottom-color: rgb(196, 138, 26);
+    background-color: rgb(216, 205, 176);
+    scale: 1.03 1.03;
 }
 
-/* Pressed: the button sinks onto its bottom edge. (":hover:active" too, or Unity's default button look wins.) */
+/* Pressed: stamped down. (":hover:active" too, or Unity's default button look wins.) */
 .dive-button:active,
 .dive-button:hover:active {
-    border-bottom-width: 3px;
-    translate: 0 6px;
+    background-color: rgb(201, 184, 143);
+    scale: 0.97 0.97;
+}
+
+/* The thin inner ring of a stamp (GO DIVING and BUY): with the button's own thick border it makes the
+   double-ring stamp look. Base.uxml puts one inside each stamp button; it doesn't catch clicks. */
+.stamp-ring {
+    position: absolute;
+    left: 5px;
+    top: 5px;
+    right: 5px;
+    bottom: 5px;
+    border-width: 2px;
+    border-color: rgb(184, 65, 15);
+    border-radius: 3px;
 }
 
 /* ---------- Shore view ---------- */
 
-/* The banked salvage, top right. */
+/* The banked salvage, top right: a paper tag. */
 .salvage-chip {
     position: absolute;
     right: 96px;
@@ -74,30 +151,24 @@
     flex-direction: row;
     align-items: center;
     padding: 0 27px 0 15px;
-    background-color: rgba(30, 34, 41, 0.9);
-    border-radius: 9px;
+    rotate: 1.5deg;
 }
 
-/* Empty for now: give it a background-image when the salvage icon is drawn. */
+/* Salvage is shown as the coin everywhere (this chip, the upgrades page, the HUD): the same core art the claw
+   carries back. Bigger here than on the upgrades page, as this chip is the shore view's main number. */
 .salvage-icon {
-    width: 45px;
-    height: 45px;
-    margin-right: 18px;
-}
-
-.salvage-caption {
-    margin: 0 18px 0 0;
-    padding: 0;
-    color: rgb(184, 190, 200);
-    font-size: 21px;
+    width: 48px;
+    height: 48px;
+    margin-right: 12px;
+    background-image: url("project://database/Assets/_Depth/Art/Projectiles/core.png?fileID=-2255356125184915743&guid=a261e5185b1bc2f47844dcbfc04beea7&type=3#core_0");
+    -unity-background-scale-mode: scale-to-fit;
 }
 
 .salvage-amount {
     margin: 0;
     padding: 0;
-    color: rgb(242, 242, 242);
-    font-size: 33px;
-    -unity-font-style: bold;
+    color: rgb(58, 42, 34);
+    font-size: 36px;
 }
 
 /* UPGRADES and CREATURE LOG: narrower than GO DIVING (60%) so it stays the main button. */
@@ -106,40 +177,51 @@
     margin-bottom: 36px;
 }
 
+/* A paper card (see Paper cards below). */
 .side-button {
     height: 114px;
-    margin: 0 0 12px 0;
+    margin: 0 0 18px 0;
     padding: 0 27px;
-    background-color: rgba(30, 34, 41, 0.75);
-    border-width: 3px;
-    border-color: rgba(0, 0, 0, 0);
-    border-radius: 9px;
-    color: rgb(242, 242, 242);
+    color: rgb(58, 42, 34);
     font-size: 27px;
     -unity-font-style: bold;
     -unity-text-align: middle-left;
-    transition-property: background-color, border-color;
+    transition-property: -unity-background-image-tint-color, translate;
     transition-duration: 0.12s;
 }
 
+/* The two cards lean opposite ways, like notes stuck on by hand. */
+#upgrades-button {
+    rotate: 1deg;
+}
+
+#creature-log-button {
+    rotate: -1deg;
+}
+
 .side-button:hover {
-    background-color: rgb(58, 64, 76);
-    border-color: rgb(255, 255, 255);
+    translate: 0 -4px;
+    -unity-background-image-tint-color: rgb(236, 229, 214);
+    background-color: rgba(0, 0, 0, 0);
 }
 
 .side-button:active,
 .side-button:hover:active {
-    background-color: rgb(20, 23, 28);
+    translate: 0 0;
+    -unity-background-image-tint-color: rgb(220, 208, 182);
+    background-color: rgba(0, 0, 0, 0);
 }
 
-/* Not available yet (Upgrades, Creature Log). */
+/* Not available yet (Creature Log): the faded card and faded text. */
 .side-button:disabled {
-    opacity: 0.4;
+    color: rgb(154, 143, 122);
+    opacity: 1;
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_card_dim.png");
 }
 
 /* ---------- Loadout view ---------- */
 
-/* BACK, top right (where the salvage is on the shore view). */
+/* BACK, top right (where the salvage is on the shore view): a small paper tag. */
 .back-button {
     position: absolute;
     right: 96px;
@@ -147,20 +229,17 @@
     height: 66px;
     margin: 0;
     padding: 0 27px;
-    background-color: rgba(30, 34, 41, 0.75);
-    border-width: 3px;
-    border-color: rgba(0, 0, 0, 0);
-    border-radius: 9px;
-    color: rgb(242, 242, 242);
+    color: rgb(58, 42, 34);
     font-size: 23px;
     -unity-font-style: bold;
-    transition-property: background-color, border-color;
+    rotate: 2deg;
+    transition-property: -unity-background-image-tint-color;
     transition-duration: 0.12s;
 }
 
 .back-button:hover {
-    background-color: rgb(58, 64, 76);
-    border-color: rgb(255, 255, 255);
+    -unity-background-image-tint-color: rgb(236, 229, 214);
+    background-color: rgba(0, 0, 0, 0);
 }
 
 /* The two blocks (stun, extraction) side by side, as wide as GO DIVING. */
@@ -171,21 +250,28 @@
     margin-bottom: 36px;
 }
 
+/* A paper card taped on (the .tape strip is its first child in Base.uxml). See Paper cards below. */
 .weapon-block {
     width: 279px;
-    padding: 15px 15px 18px 15px;
-    background-color: rgba(30, 34, 41, 0.9);
-    border-radius: 15px;
+    padding: 27px 15px 18px 15px;
 }
 
-/* "STUN" / "EXTRACTION" */
+.weapon-block--stun {
+    rotate: -1.5deg;
+}
+
+.weapon-block--extraction {
+    rotate: 1.2deg;
+}
+
+/* "STUN" / "EXTRACTION" (also the column titles on the upgrades page) */
 .weapon-block-title {
     margin: 0 0 12px 0;
     padding: 0;
-    color: rgb(184, 190, 200);
-    font-size: 18px;
+    color: rgb(58, 42, 34);
+    font-size: 20px;
     -unity-font-style: bold;
-    letter-spacing: 2px;
+    letter-spacing: 3px;
 }
 
 .weapon-block-row {
@@ -193,25 +279,35 @@
     justify-content: space-between;
 }
 
-/* One weapon of the loadout: its picture and name. Click it to open the picker. */
+/* One weapon of the loadout: its picture and name. Click it to open the picker.
+   No box around it; on hover it lifts a little and its name is underlined in stamp colour, like a pen mark. */
 .weapon-slot {
     width: 118px;
     margin: 0;
     padding: 12px 0 15px 0;
     flex-direction: column;
     align-items: center;
-    background-color: rgb(44, 49, 58);
-    border-width: 3px;
-    border-color: rgba(0, 0, 0, 0);
-    border-radius: 12px;
-    transition-property: background-color, border-color, translate;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    transition-property: translate;
     transition-duration: 0.12s;
 }
 
 .weapon-slot:hover {
-    background-color: rgb(58, 64, 76);
-    border-color: rgb(255, 255, 255);
+    background-color: rgba(0, 0, 0, 0);
     translate: 0 -6px;
+}
+
+/* The underline sits under the name all the time but is see-through, so the name doesn't jump on hover. */
+.weapon-slot .weapon-name {
+    padding: 0 6px 2px 6px;
+    border-bottom-width: 3px;
+    border-color: rgba(0, 0, 0, 0);
+}
+
+.weapon-slot:hover .weapon-name {
+    color: rgb(184, 65, 15);
+    border-color: rgb(184, 65, 15);
 }
 
 /* The weapon's turret sprite (BaseScreen.cs sets it as the background image).
@@ -228,13 +324,13 @@
 .weapon-name {
     margin: 9px 0 0 0;
     padding: 0;
-    color: rgb(242, 242, 242);
+    color: rgb(58, 42, 34);
     font-size: 23px;
     -unity-font-style: bold;
     -unity-text-align: middle-center;
 }
 
-/* ---------- Weapon picker (placeholder look) ---------- */
+/* ---------- Weapon picker ---------- */
 
 /* Covers the whole screen with a dim layer; the panel sits in the middle. Hidden until a slot is clicked. */
 .picker-screen {
@@ -245,15 +341,14 @@
     bottom: 0;
     justify-content: center;
     align-items: center;
-    background-color: rgba(10, 12, 16, 0.65);
+    background-color: rgba(12, 18, 20, 0.7);
     display: none;
 }
 
+/* A notebook page. */
 .picker-panel {
     min-width: 840px;
     padding: 36px;
-    background-color: rgb(30, 34, 41);
-    border-radius: 18px;
 }
 
 .picker-header {
@@ -266,7 +361,7 @@
 .picker-title {
     margin: 0 36px 0 0;
     padding: 0;
-    color: rgb(242, 242, 242);
+    color: rgb(58, 42, 34);
     font-size: 33px;
     -unity-font-style: bold;
 }
@@ -275,18 +370,14 @@
     width: 66px;
     height: 66px;
     margin: 0;
-    background-color: rgb(44, 49, 58);
-    border-width: 3px;
-    border-color: rgba(0, 0, 0, 0);
-    border-radius: 9px;
-    color: rgb(242, 242, 242);
+    color: rgb(58, 42, 34);
     font-size: 27px;
     -unity-font-style: bold;
 }
 
 .picker-close-button:hover {
-    background-color: rgb(58, 64, 76);
-    border-color: rgb(255, 255, 255);
+    -unity-background-image-tint-color: rgb(236, 229, 214);
+    background-color: rgba(0, 0, 0, 0);
 }
 
 .picker-choices {
@@ -300,28 +391,446 @@
     padding: 18px 0 21px 0;
     flex-direction: column;
     align-items: center;
-    background-color: rgb(44, 49, 58);
-    border-width: 3px;
-    border-color: rgba(0, 0, 0, 0);
-    border-radius: 15px;
-    transition-property: background-color, border-color, translate;
+    transition-property: -unity-background-image-tint-color, translate;
     transition-duration: 0.12s;
 }
 
 .picker-choice:hover {
-    background-color: rgb(58, 64, 76);
-    border-color: rgb(255, 255, 255);
     translate: 0 -6px;
+    -unity-background-image-tint-color: rgb(236, 229, 214);
+    background-color: rgba(0, 0, 0, 0);
 }
 
-/* The weapon already in that slot. */
-.picker-choice--equipped {
-    border-color: rgb(245, 184, 61);
+/* The weapon already in that place: the card with the stamp-coloured outline and a tilted "Equipped" stamp.
+   It can't be clicked (BaseScreen.cs disables it), so its picture fades a little, but the card keeps its colour. */
+.picker-choice--equipped,
+.picker-choice--equipped:disabled {
+    opacity: 1;
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_card_stamp.png");
+}
+
+.picker-choice--equipped .weapon-picture {
+    opacity: 0.55;
 }
 
 .picker-equipped-label {
     margin: 6px 0 0 0;
-    padding: 0;
-    color: rgb(245, 184, 61);
+    padding: 0 6px;
+    color: rgb(184, 65, 15);
     font-size: 18px;
+    border-width: 2px;
+    border-color: rgb(184, 65, 15);
+    rotate: -5deg;
+}
+
+/* The weapon in the slot's other place: picking it swaps the two ("Swap places", or "Move here" when this place
+   is empty). A quiet pencil note, as it can still be clicked. */
+.picker-swap-label {
+    margin: 6px 0 0 0;
+    padding: 0;
+    color: rgb(107, 88, 72);
+    font-size: 18px;
+}
+
+/* A weapon not unlocked yet (the Torpedo or the Hook before their upgrade): the faded card, can't be picked. */
+.picker-choice--locked {
+    opacity: 0.55;
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_card_dim.png");
+}
+
+.picker-locked-label {
+    margin: 6px 0 0 0;
+    padding: 0;
+    color: rgb(58, 42, 34);
+    font-size: 18px;
+}
+
+/* ---------- Upgrades page ---------- */
+
+/* Uses .picker-screen for the dim layer. A notebook page wide enough for three skill tree columns. */
+.upgrades-panel {
+    width: 1500px;
+    padding: 36px;
+}
+
+.upgrades-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+}
+
+.upgrades-tabs {
+    flex-direction: row;
+    flex-grow: 1;
+}
+
+/* A notebook divider tab. The ones not showing are tape-coloured. */
+.upgrades-tab {
+    height: 60px;
+    margin: 0 12px 0 0;
+    padding: 0 24px;
+    background-color: rgb(201, 184, 143);
+    border-width: 3px;
+    border-color: rgb(58, 42, 34);
+    border-radius: 3px;
+    color: rgb(58, 42, 34);
+    font-size: 23px;
+    -unity-font-style: bold;
+}
+
+.upgrades-tab:hover {
+    background-color: rgb(216, 205, 176);
+}
+
+/* The tab that is showing: filled in with ink. */
+.upgrades-tab--selected,
+.upgrades-tab--selected:hover {
+    background-color: rgb(58, 42, 34);
+    color: rgb(233, 224, 201);
+}
+
+.upgrades-header-right {
+    flex-direction: row;
+    align-items: center;
+}
+
+/* The deepest dive ("Deepest" + the depth) and the banked salvage (a coin + the number). */
+.upgrades-stat {
+    flex-direction: row;
+    align-items: center;
+    margin: 0 30px 0 0;
+}
+
+.upgrades-stat-caption {
+    margin: 0;
+    padding: 0;
+    color: rgb(107, 88, 72);
+    font-size: 21px;
+}
+
+.upgrades-stat-number {
+    margin: 0 0 0 9px;
+    padding: 0;
+    color: rgb(58, 42, 34);
+    font-size: 27px;
+}
+
+/* ---------- Upgrades page icons ----------
+   Small icons in front of a number or a reason. BaseScreen.cs adds --coin or --lock to the ones it fills. */
+.upgrade-icon {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* Salvage: the same core art as the HUD. */
+.upgrade-icon--coin {
+    background-image: url("project://database/Assets/_Depth/Art/Projectiles/core.png?fileID=-2255356125184915743&guid=a261e5185b1bc2f47844dcbfc04beea7&type=3#core_0");
+}
+
+/* Not open yet: always faded pencil. lock.png is white, so the tint is its colour. */
+.upgrade-icon--lock {
+    background-image: url("project://database/Assets/_Depth/Art/UI/lock.png");
+    -unity-background-image-tint-color: rgb(154, 143, 122);
+}
+
+.upgrades-stat .upgrade-icon {
+    width: 36px;
+    height: 36px;
+}
+
+/* Both tabs are given the same height (the skill tree's, three cards high), so the window doesn't change size or
+   move when switching tabs. CHANGE CHECKLIST: a 4th card in a skill tree column needs a bigger min-height. */
+.upgrades-columns,
+.upgrades-rows {
+    min-height: 400px;
+}
+
+/* Skill tree: three columns side by side, the cards top to bottom (rows 0 m, 100 m, 180 m). */
+.upgrades-columns {
+    flex-direction: row;
+    justify-content: space-between;
+}
+
+.upgrade-column {
+    width: 460px;
+}
+
+/* The column titles get an ink underline. */
+.upgrade-column .weapon-block-title {
+    padding-bottom: 6px;
+    margin-bottom: 18px;
+    border-bottom-width: 3px;
+    border-color: rgb(58, 42, 34);
+}
+
+/* Hull and oxygen: two rows, the levels left to right. */
+.upgrade-row {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 18px;
+}
+
+.upgrade-row-title {
+    width: 150px;
+    margin: 0;
+}
+
+.upgrade-row-cards {
+    flex-direction: row;
+}
+
+/* One upgrade (BaseScreen.cs makes one per upgrade): its name, and under it a status row: coin + cost,
+   lock + "Reach 100 m", or an "Owned" stamp. */
+.upgrade-card {
+    width: 440px;
+    height: 96px;
+    margin: 0 18px 18px 0;
+    padding: 12px 21px;
+    justify-content: center;
+    transition-property: -unity-background-image-tint-color;
+    transition-duration: 0.12s;
+}
+
+.upgrade-row-cards .upgrade-card {
+    width: 360px;
+}
+
+.upgrade-card:hover {
+    -unity-background-image-tint-color: rgb(236, 229, 214);
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.upgrade-card-name {
+    margin: 0;
+    padding: 0;
+    color: rgb(58, 42, 34);
+    font-size: 26px;
+}
+
+.upgrade-card-status-row {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 6px;
+}
+
+.upgrade-card-status {
+    margin: 0 0 0 8px;
+    padding: 0;
+    color: rgb(58, 42, 34);
+    font-size: 22px;
+}
+
+/* Bought: the status ("Owned") becomes a small tilted stamp (its icon is hidden). */
+.upgrade-card--owned .upgrade-card-status {
+    margin: 0;
+    padding: 0 9px;
+    color: rgb(184, 65, 15);
+    border-width: 3px;
+    border-color: rgb(184, 65, 15);
+    -unity-font-style: bold;
+    letter-spacing: 2px;
+    rotate: -5deg;
+}
+
+/* Not open yet (depth or required upgrade missing): faded pencil. */
+.upgrade-card--locked {
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_card_dim.png");
+}
+
+.upgrade-card--locked .upgrade-card-name,
+.upgrade-card--locked .upgrade-card-status {
+    color: rgb(154, 143, 122);
+}
+
+/* Open, but the bank is short: the cost in stamp colour, like a red-pen note. */
+.upgrade-card--too-expensive .upgrade-card-status {
+    color: rgb(184, 65, 15);
+}
+
+/* The card shown in the details note: the card with the stamp-coloured outline. */
+.upgrade-card--selected,
+.upgrade-card--selected.upgrade-card--locked {
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_card_stamp.png");
+}
+
+/* The bottom note, loudest first: what the upgrade changes (big), its name (small, above), its description
+   (quiet, below), and BUY. */
+/* min-height: tall enough for two change rows and a two-line description, so the window doesn't grow when
+   a card is picked. */
+.upgrade-details {
+    min-height: 216px;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 18px;
+    padding: 24px;
+    -unity-background-image-tint-color: rgb(242, 236, 224);
+}
+
+.upgrade-details-text {
+    flex-shrink: 1;
+    flex-grow: 1;
+}
+
+/* The name: a small label above the big line, like a heading in the margin. */
+.upgrade-details-name {
+    margin: 0;
+    padding: 0;
+    color: rgb(154, 143, 122);
+    font-size: 20px;
+    letter-spacing: 2px;
+}
+
+/* The big lines (BaseScreen.cs makes one .upgrade-change per change): "Hull  125 -> 150". */
+.upgrade-details-changes {
+    margin: 4px 0 0 0;
+}
+
+.upgrade-change {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.upgrade-change-stat {
+    margin: 0 18px 0 0;
+    padding: 0;
+    color: rgb(58, 42, 34);
+    font-size: 30px;
+}
+
+/* The value now: faded, it's what the player leaves behind. */
+.upgrade-change-old {
+    margin: 0;
+    padding: 0;
+    color: rgb(154, 143, 122);
+    font-size: 36px;
+}
+
+.upgrade-change-arrow {
+    width: 44px;
+    height: 22px;
+    margin: 0 12px;
+    background-image: url("project://database/Assets/_Depth/Art/UI/arrow.png");
+    -unity-background-image-tint-color: rgb(154, 143, 122);
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* The value after buying (or what it unlocks): the loudest text on the page. */
+.upgrade-change-new {
+    margin: 0;
+    padding: 0;
+    color: rgb(184, 65, 15);
+    font-size: 40px;
+}
+
+/* The description: quieter, for players who want to read more. */
+.upgrade-details-description {
+    margin: 10px 0 0 0;
+    padding: 0;
+    color: rgb(107, 88, 72);
+    font-size: 19px;
+    white-space: normal;
+}
+
+/* BUY: the same ink stamp as GO DIVING, smaller. Inside: a label ("Buy", "Need", "Owned"), an icon (coin or
+   lock) and an amount ("45", "12 more", "Reach 100 m"), filled by BaseScreen.cs. Hidden until a card is picked. */
+.upgrade-buy-button {
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+    width: 360px;
+    height: 84px;
+    margin: 0 0 0 24px;
+    background-color: rgb(233, 224, 201);
+    border-width: 5px;
+    border-color: rgb(184, 65, 15);
+    border-radius: 6px;
+    color: rgb(184, 65, 15);
+    font-size: 27px;
+    -unity-font-style: bold;
+    letter-spacing: 4px;
+    rotate: -2deg;
+    transition-property: background-color, scale;
+    transition-duration: 0.12s;
+}
+
+.upgrade-buy-button:hover {
+    background-color: rgb(233, 224, 201);
+    scale: 1.03 1.03;
+}
+
+.upgrade-buy-button:active,
+.upgrade-buy-button:hover:active {
+    background-color: rgb(201, 184, 143);
+    scale: 0.97 0.97;
+}
+
+.upgrade-buy-label,
+.upgrade-buy-amount {
+    margin: 0;
+    padding: 0;
+    color: rgb(184, 65, 15);
+    font-size: 27px;
+}
+
+.upgrade-buy-label {
+    margin-right: 15px;
+    letter-spacing: 4px;
+}
+
+.upgrade-buy-amount {
+    margin-left: 8px;
+}
+
+/* Can't be bought: not open yet, or not enough salvage (the text says which). Faded pencil. */
+.upgrade-buy-button:disabled {
+    border-color: rgb(154, 143, 122);
+    scale: 1 1;
+    opacity: 1;
+}
+
+.upgrade-buy-button:disabled .stamp-ring {
+    border-color: rgb(154, 143, 122);
+}
+
+.upgrade-buy-button:disabled .upgrade-buy-label,
+.upgrade-buy-button:disabled .upgrade-buy-amount {
+    color: rgb(154, 143, 122);
+    opacity: 1;
+}
+
+.upgrade-buy-button:disabled .upgrade-icon--coin {
+    opacity: 0.5;
+}
+
+/* Already bought: a rust stamp, tilted further, that can't be pressed. */
+.upgrade-buy-button--owned:disabled {
+    border-color: rgb(184, 65, 15);
+    rotate: -6deg;
+}
+
+.upgrade-buy-button--owned:disabled .stamp-ring {
+    border-color: rgb(184, 65, 15);
+}
+
+.upgrade-buy-button--owned:disabled .upgrade-buy-label {
+    margin-right: 0;
+    color: rgb(184, 65, 15);
+}
+
+/* ---------- Fonts ----------
+   Every text on the base screen (labels and buttons, numbers too) uses the typewriter font (Special Elite,
+   Art/Fonts), so size and colour alone say what matters. ".unity-text-element" is the class Unity gives every
+   Label and Button, so new text gets it without being listed here. "-unity-font-definition: initial" is needed,
+   or the theme's font asset wins. The font has no bold, so the style is set back to normal (Unity would fake a
+   heavy bold). */
+.base-screen .unity-text-element {
+    -unity-font: url("project://database/Assets/_Depth/Art/Fonts/SpecialElite-Regular.ttf");
+    -unity-font-definition: initial;
+    -unity-font-style: normal;
 }

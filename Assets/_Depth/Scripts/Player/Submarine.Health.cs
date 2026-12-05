@@ -52,7 +52,10 @@ namespace Depths.Player
             }
 
             body.linearVelocity += hit.Push;
-            run.Hull = Mathf.Max(run.Hull - hit.Damage, 0f);
+            if (!cheatNoDamage)                          // cheat: Submarine.Cheats.cs
+            {
+                run.Hull = Mathf.Max(run.Hull - hit.Damage, 0f);
+            }
             invulnerableUntil = Time.time + invulnerableTime;
             
             PlaySound(hitSound, 0.03f); //Plays sound effect when hit
@@ -113,6 +116,10 @@ namespace Depths.Player
             if (!playerControl)
             {
                 return;  // Not under player control (at the base, during the launch): no air is used.
+            }
+            if (cheatInfiniteAir)                        // cheat: Submarine.Cheats.cs
+            {
+                return;
             }
 
             run.Oxygen = Mathf.Max(run.Oxygen - Time.deltaTime, 0f);

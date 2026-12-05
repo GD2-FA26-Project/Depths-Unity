@@ -11,19 +11,24 @@ namespace Depths.UI
 {
     /// <summary>
     /// THE BASE SCREEN: the menus at the surface and the base's two camera views.
-    ///   - Shore view:   the banked salvage, UPGRADES and CREATURE LOG (M6, disabled for now) and GO DIVING.
+    ///   - Shore view:   the banked salvage, UPGRADES, CREATURE LOG (disabled for now) and GO DIVING.
+    ///   - Upgrades page (UPGRADES): two tabs, the skill tree and the hull and oxygen levels, one card per upgrade
+    ///                   of the UpgradeTree asset. Clicking a card shows it in the details bar; BUY asks
+    ///                   GameFlow.BuyUpgrade(), then every card shows its new state. Which upgrade can be bought,
+    ///                   and why not, comes from the UpgradeTree (GetBlockReason), never from this screen.
     ///   - Loadout view: the camera glides to the sub. Two blocks show the weapons of both slots (stun and
     ///                   extraction), each weapon as its picture and name. Clicking one opens the weapon picker,
-    ///                   which lists only the weapons that fit that slot; the sub shows a pick on its turret
-    ///                   right away. GO DIVING (start-diving-button) asks GameFlow to start the dive; BACK returns.
+    ///                   which lists only the weapons that fit that slot (the Torpedo and the Hook greyed out
+    ///                   until their upgrade is bought); the sub shows a pick on its turret right away. GO DIVING (start-diving-button) asks GameFlow to start the dive; BACK returns.
     ///
     /// Owns: the base menus, the weapon picker, the ShoreView / LoadoutView cameras, and the weapon picks (put on the sub).
     ///       When the base opens, it puts the saved loadout back on the sub (the weapons of the last dive).
-    /// Never does: decide phases or control the sub (that is GameFlow). It only ASKS GameFlow.StartDive().
+    /// Never does: decide phases or control the sub (that is GameFlow). It only ASKS GameFlow.StartDive() and
+    ///       GameFlow.BuyUpgrade(); it never takes salvage or marks an upgrade owned itself.
     ///       It only reads the Profile (GameFlow loads and saves it, and saves the loadout when the dive starts).
     ///
-    /// Visibility rule: shown only while GameFlow's phase is AtBase (hidden during the Intro before it, with the
-    /// shore camera already on). When the phase moves past the base (the launch),
+    /// Visibility rule: shown only while GameFlow's phase is AtBase (hidden during the MainMenu and Intro before it,
+    /// with the shore camera already on). When the phase moves past the base (the launch),
     /// it closes itself: the menu hides and both base cameras switch off, so Cinemachine blends to the
     /// DiveCamera (the zoom-out that follows the sub). It never reopens in the same scene: every return
     /// to the base reloads the scene.
@@ -33,7 +38,8 @@ namespace Depths.UI
     ///
     /// Setup: a GameObject "BaseScreen" with a UIDocument (Source Asset = Base.uxml, Panel Settings assigned)
     /// and this component. Put the ShoreView and LoadoutView cameras under it as children and assign them,
-    /// fill Weapon Choices with the weapon assets the player may pick (each with its own Id), and assign the Profile asset.
+    /// fill Weapon Choices with the weapon assets the player may pick (each with its own Id), and assign the Profile
+    /// and UpgradeTree assets (without an UpgradeTree, UPGRADES stays disabled).
     /// The scene also needs a GameFlow.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
@@ -55,6 +61,10 @@ namespace Depths.UI
         [Tooltip("The Profile asset (in _Depth/Settings). The menu shows its banked salvage; the sub gets its saved loadout.")]
         [SerializeField] private Profile profile;
 
+        [Tooltip("The UpgradeTree asset (in _Depth/Data/Upgrades): the upgrade page shows one card per upgrade in it. " +
+                 "Empty = the UPGRADES button stays disabled.")]
+        [SerializeField] private UpgradeTree upgradeTree;
+
         // Element names in Base.uxml. If you rename an element there, change it here too.
         private const string ScreenName = "base-screen";
         private const string BankedSalvageLabelName = "banked-salvage-label";
@@ -72,6 +82,22 @@ namespace Depths.UI
         private const string PickerTitleName = "picker-title";
         private const string PickerChoicesName = "picker-choices";
         private const string PickerCloseButtonName = "picker-close-button";
+        private const string UpgradesPageName = "upgrades-page";
+        private const string UpgradesCloseButtonName = "upgrades-close-button";
+        private const string SkillTreeTabName = "skill-tree-tab";
+        private const string HullOxygenTabName = "hull-oxygen-tab";
+        private const string SkillTreePageName = "skill-tree-page";
+        private const string HullOxygenPageName = "hull-oxygen-page";
+        private const string UpgradesSalvageLabelName = "upgrades-salvage-label";
+        private const string UpgradesDepthLabelName = "upgrades-depth-label";
+        private const string ColumnName = "column-";               // + the UpgradeColumn in lower case: "column-stun"
+        private const string DetailsNameLabelName = "upgrade-details-name";
+        private const string DetailsDescriptionLabelName = "upgrade-details-description";
+        private const string DetailsChangesName = "upgrade-details-changes";
+        private const string BuyButtonName = "upgrade-buy-button";
+        private const string BuyLabelName = "upgrade-buy-label";
+        private const string BuyIconName = "upgrade-buy-icon";
+        private const string BuyAmountName = "upgrade-buy-amount";
 
         // Class names in Base.uss, for the parts this script makes or finds by class instead of by name.
         private const string WeaponPictureClass = "weapon-picture";
@@ -79,6 +105,33 @@ namespace Depths.UI
         private const string PickerChoiceClass = "picker-choice";
         private const string PickerChoiceEquippedClass = "picker-choice--equipped";
         private const string PickerEquippedLabelClass = "picker-equipped-label";
+        private const string PickerChoiceLockedClass = "picker-choice--locked";
+        private const string PickerChoiceSwapClass = "picker-choice--swap";      // in the slot's other place
+        private const string PickerSwapLabelClass = "picker-swap-label";
+        private const string PickerLockedLabelClass = "picker-locked-label";
+        private const string TabSelectedClass = "upgrades-tab--selected";
+        private const string UpgradeCardClass = "upgrade-card";
+        private const string UpgradeCardNameClass = "upgrade-card-name";
+        private const string UpgradeCardStatusClass = "upgrade-card-status";
+        private const string CardOwnedClass = "upgrade-card--owned";
+        private const string CardBuyableClass = "upgrade-card--buyable";
+        private const string CardLockedClass = "upgrade-card--locked";
+        private const string CardTooExpensiveClass = "upgrade-card--too-expensive";
+        private const string CardSelectedClass = "upgrade-card--selected";
+        private const string CardStatusRowClass = "upgrade-card-status-row";
+        private const string IconClass = "upgrade-icon";              // a small icon; one of the two below says which
+        private const string CoinIconClass = "upgrade-icon--coin";    // salvage (a price)
+        private const string LockIconClass = "upgrade-icon--lock";    // not open yet (the reason follows it)
+        private const string ChangeRowClass = "upgrade-change";       // one line of the details note's big text
+        private const string ChangeStatClass = "upgrade-change-stat";   // "Hull", "Unlocks"
+        private const string ChangeOldClass = "upgrade-change-old";     // the value now, faded
+        private const string ChangeArrowClass = "upgrade-change-arrow";
+        private const string ChangeNewClass = "upgrade-change-new";     // the value after buying, in stamp colour
+        private const string BuyOwnedClass = "upgrade-buy-button--owned";
+
+        // The block reason UpgradeTree.GetBlockReason gives when only the salvage is missing. Such a card still
+        // shows its price (in red), not this text.
+        private const string NotEnoughSalvageReason = "Not enough salvage";
 
         // Camera priorities: the higher one is shown. CHANGE CHECKLIST: both must stay ABOVE the DiveCamera's
         // Priority (unchecked = 0), so a base camera is in charge until the base closes and switches them off.
@@ -94,6 +147,25 @@ namespace Depths.UI
         private Label pickerTitle;
         private VisualElement pickerChoices;
         private WeaponSlot pickerSlot;   // the slot the open picker fills; null while the picker is closed
+        private List<WeaponSlot> weaponSlots = new List<WeaponSlot>();   // every slot button of the loadout
+
+        private Label bankedSalvageLabel;           // the shore view's salvage chip
+        private VisualElement upgradesPage;
+        private Button skillTreeTab;
+        private Button hullOxygenTab;
+        private VisualElement skillTreePage;
+        private VisualElement hullOxygenPage;
+        private Label upgradesSalvageLabel;
+        private Label upgradesDepthLabel;
+        private Label detailsNameLabel;
+        private Label detailsDescriptionLabel;
+        private VisualElement detailsChanges;       // one row per change, made by ShowUpgradeDetails
+        private Button buyButton;
+        private Label buyLabel;                     // "Buy", "Need", "Owned"
+        private VisualElement buyIcon;              // coin or lock
+        private Label buyAmount;                    // "45", "12 more", "Reach 100 m"
+        private List<UpgradeCard> upgradeCards = new List<UpgradeCard>();
+        private Upgrade selectedUpgrade;            // the upgrade in the details bar; null until a card is clicked
 
         // One slot button of the loadout: which place on the sub it shows, and the parts that show it.
         private class WeaponSlot
@@ -103,6 +175,15 @@ namespace Depths.UI
             public Button button;
             public VisualElement picture;
             public Label nameLabel;
+        }
+
+        // One card of the upgrade page: which upgrade it shows, and the parts that change with its state.
+        private class UpgradeCard
+        {
+            public Upgrade upgrade;
+            public Button button;
+            public VisualElement statusIcon;   // coin (price) or lock (reason); hidden when owned
+            public Label statusLabel;
         }
 
         // ---------------------------------------------------------------- Unity events
@@ -128,8 +209,8 @@ namespace Depths.UI
             pickerTitle = root.Q<Label>(PickerTitleName);
             pickerChoices = root.Q<VisualElement>(PickerChoicesName);
 
-            // Read once: the bank only changes at the end of a dive, and every return to the base reloads the scene.
-            root.Q<Label>(BankedSalvageLabelName).text = profile.BankedSalvage.ToString();
+            bankedSalvageLabel = root.Q<Label>(BankedSalvageLabelName);
+            ShowBankedSalvage();
 
             // Each button gets the method to run when it is clicked. "+=" adds our method to the button's
             // "clicked" list; the button calls it on a click.
@@ -138,14 +219,16 @@ namespace Depths.UI
             root.Q<Button>(StartDivingButtonName).clicked += StartDiving;
             root.Q<Button>(PickerCloseButtonName).clicked += ClosePicker;
 
-            // Upgrades and the creature log come in M6.
-            root.Q<Button>(UpgradesButtonName).SetEnabled(false);
+            // The creature log comes later.
             root.Q<Button>(CreatureLogButtonName).SetEnabled(false);
+
+            SetUpUpgradesPage(root);
 
             // The saved weapons go on the sub BEFORE the slots are found: each slot shows whatever the sub has,
             // so they then show the saved picks.
             CheckWeaponIds();
             PutSavedLoadoutOnSub();
+            RemoveLockedWeaponsFromSub();
             FindWeaponSlots(root);
             ClosePicker();
             OpenMenu();
@@ -153,10 +236,10 @@ namespace Depths.UI
 
         private void Update()
         {
-            // Visibility rule: the base is only open while the game is at the base. During the intro (before the
-            // base) the menus wait hidden, with the shore camera already on behind the intro popup.
+            // Visibility rule: the base is only open while the game is at the base. During the main menu and the
+            // intro (before the base) the menus wait hidden, with the shore camera already on behind them.
             GamePhase phase = GameFlow.Current.GetPhase();
-            if (phase == GamePhase.Intro)
+            if (phase == GamePhase.MainMenu || phase == GamePhase.Intro)
             {
                 screen.style.display = DisplayStyle.None;
             }
@@ -242,6 +325,30 @@ namespace Depths.UI
             }
         }
 
+        // A weapon the player hasn't unlocked yet (the Torpedo or the Hook before their upgrade) can't go on the sub,
+        // whether it came from the save file (e.g. a save from before upgrades existed) or from the Sub prefab.
+        // Its place is left empty.
+        private void RemoveLockedWeaponsFromSub()
+        {
+            for (int i = 0; i < Submarine.WeaponsPerSlot; i++)
+            {
+                if (IsWeaponLocked(sub.GetWeapon(WeaponKind.Stun, i)))
+                {
+                    sub.SetWeapon(WeaponKind.Stun, i, null);
+                }
+                if (IsWeaponLocked(sub.GetWeapon(WeaponKind.Extraction, i)))
+                {
+                    sub.SetWeapon(WeaponKind.Extraction, i, null);
+                }
+            }
+        }
+
+        // Whether the UpgradeTree still keeps this weapon locked. Without an UpgradeTree nothing is locked.
+        private bool IsWeaponLocked(WeaponData weapon)
+        {
+            return upgradeTree != null && upgradeTree.IsWeaponLocked(weapon, profile);
+        }
+
         // The weapon in weaponChoices with this id, or null if there is none (or the id is "").
         private WeaponData FindWeaponChoice(string weaponId)
         {
@@ -314,6 +421,7 @@ namespace Depths.UI
             // picker for THIS slot (each slot button gets its own).
             slot.button.clicked += () => OpenPicker(slot);
 
+            weaponSlots.Add(slot);
             ShowWeapon(slot.picture, slot.nameLabel, sub.GetWeapon(kind, index));
         }
 
@@ -333,8 +441,10 @@ namespace Depths.UI
 
         // ---------------------------------------------------------------- Weapon picker
 
-        // Opens the picker for one slot: one choice per weapon in weaponChoices that fits the slot,
-        // with the weapon the sub has there marked as equipped.
+        // Opens the picker for one slot: one choice per weapon in weaponChoices that fits the slot. The weapon the
+        // sub has in this place is marked as equipped and can't be picked again; one in the other place of the same
+        // slot (Q or E) swaps places with it, so a weapon is never on the sub twice; the ones not unlocked yet are
+        // greyed out. Checked every time it opens, so a weapon bought on the upgrade page is pickable right away.
         private void OpenPicker(WeaponSlot slot)
         {
             pickerSlot = slot;
@@ -354,16 +464,35 @@ namespace Depths.UI
             {
                 if (weapon != null && weapon.kind == slot.kind)
                 {
-                    pickerChoices.Add(MakePickerChoice(weapon, weapon == equipped));
+                    bool isEquipped = weapon == equipped;
+                    bool inOtherPlace = !isEquipped && FindOtherPlace(slot, weapon) >= 0;
+                    pickerChoices.Add(MakePickerChoice(weapon, isEquipped, inOtherPlace, equipped == null,
+                                                       IsWeaponLocked(weapon)));
                 }
             }
 
             picker.style.display = DisplayStyle.Flex;
         }
 
-        // One button of the picker: the weapon's picture and name (same classes as the slot buttons),
-        // plus "Equipped" if the sub already has it in the open slot.
-        private Button MakePickerChoice(WeaponData weapon, bool isEquipped)
+        // Where else in the same slot (Q or E) the sub carries this weapon: the place's index, or -1 if nowhere.
+        private int FindOtherPlace(WeaponSlot slot, WeaponData weapon)
+        {
+            for (int i = 0; i < Submarine.WeaponsPerSlot; i++)
+            {
+                if (i != slot.index && sub.GetWeapon(slot.kind, i) == weapon)
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        // One button of the picker: the weapon's picture and name (same classes as the slot buttons), plus a note:
+        //   in this place → an "Equipped" stamp, can't be clicked (it's already there);
+        //   in the slot's other place → "Swap places" ("Move here" if this place is empty), clicking swaps them;
+        //   not unlocked yet → greyed out, can't be clicked, says where to unlock it.
+        private Button MakePickerChoice(WeaponData weapon, bool isEquipped, bool inOtherPlace, bool placeIsEmpty,
+                                        bool isLocked)
         {
             Button choice = new Button();
             choice.AddToClassList(PickerChoiceClass);
@@ -384,6 +513,26 @@ namespace Depths.UI
                 Label equippedLabel = new Label("Equipped");
                 equippedLabel.AddToClassList(PickerEquippedLabelClass);
                 choice.Add(equippedLabel);
+                choice.SetEnabled(false);
+                return choice;
+            }
+
+            if (isLocked)
+            {
+                choice.AddToClassList(PickerChoiceLockedClass);
+                Label lockedLabel = new Label("Unlock it in Upgrades");
+                lockedLabel.AddToClassList(PickerLockedLabelClass);
+                choice.Add(lockedLabel);
+                choice.SetEnabled(false);
+                return choice;
+            }
+
+            if (inOtherPlace)
+            {
+                choice.AddToClassList(PickerChoiceSwapClass);
+                Label swapLabel = new Label(placeIsEmpty ? "Move here" : "Swap places");
+                swapLabel.AddToClassList(PickerSwapLabelClass);
+                choice.Add(swapLabel);
             }
 
             choice.clicked += () => PickWeapon(weapon);
@@ -391,18 +540,345 @@ namespace Depths.UI
         }
 
         // Puts the picked weapon into the open slot: the sub shows it on its turret at once, and the slot
-        // button shows its picture and name.
+        // button shows its picture and name. If the weapon was in the slot's other place, that place gets the
+        // weapon this one had (or becomes empty), so the two swap and nothing is on the sub twice.
         private void PickWeapon(WeaponData weapon)
         {
+            int otherPlace = FindOtherPlace(pickerSlot, weapon);
+            if (otherPlace >= 0)
+            {
+                WeaponData replaced = sub.GetWeapon(pickerSlot.kind, pickerSlot.index);
+                sub.SetWeapon(pickerSlot.kind, otherPlace, replaced);
+            }
             sub.SetWeapon(pickerSlot.kind, pickerSlot.index, weapon);
-            ShowWeapon(pickerSlot.picture, pickerSlot.nameLabel, weapon);
+            ShowAllWeaponSlots();
             ClosePicker();
+        }
+
+        // Every slot button shows the weapon the sub has there now.
+        private void ShowAllWeaponSlots()
+        {
+            foreach (WeaponSlot slot in weaponSlots)
+            {
+                ShowWeapon(slot.picture, slot.nameLabel, sub.GetWeapon(slot.kind, slot.index));
+            }
         }
 
         private void ClosePicker()
         {
             picker.style.display = DisplayStyle.None;
             pickerSlot = null;
+        }
+
+        // ---------------------------------------------------------------- Banked salvage
+
+        // The shore view's salvage chip. Changes when an upgrade is bought (the bank only grows at the end of a dive,
+        // and every return to the base reloads the scene).
+        private void ShowBankedSalvage()
+        {
+            bankedSalvageLabel.text = profile.BankedSalvage.ToString();
+        }
+
+        // ---------------------------------------------------------------- Upgrades page
+
+        // Finds the page's parts, makes one card per upgrade, and hooks up the buttons. Without an UpgradeTree,
+        // the UPGRADES button stays disabled.
+        private void SetUpUpgradesPage(VisualElement root)
+        {
+            upgradesPage = root.Q<VisualElement>(UpgradesPageName);
+            upgradesPage.style.display = DisplayStyle.None;
+
+            Button upgradesButton = root.Q<Button>(UpgradesButtonName);
+            if (upgradeTree == null)
+            {
+                Debug.LogWarning("BaseScreen: no Upgrade Tree assigned, so UPGRADES is disabled.", this);
+                upgradesButton.SetEnabled(false);
+                return;
+            }
+
+            skillTreeTab = root.Q<Button>(SkillTreeTabName);
+            hullOxygenTab = root.Q<Button>(HullOxygenTabName);
+            skillTreePage = root.Q<VisualElement>(SkillTreePageName);
+            hullOxygenPage = root.Q<VisualElement>(HullOxygenPageName);
+            upgradesSalvageLabel = root.Q<Label>(UpgradesSalvageLabelName);
+            upgradesDepthLabel = root.Q<Label>(UpgradesDepthLabelName);
+            detailsNameLabel = root.Q<Label>(DetailsNameLabelName);
+            detailsDescriptionLabel = root.Q<Label>(DetailsDescriptionLabelName);
+            detailsChanges = root.Q<VisualElement>(DetailsChangesName);
+            buyButton = root.Q<Button>(BuyButtonName);
+            buyLabel = root.Q<Label>(BuyLabelName);
+            buyIcon = root.Q<VisualElement>(BuyIconName);
+            buyAmount = root.Q<Label>(BuyAmountName);
+
+            upgradesButton.clicked += OpenUpgrades;
+            root.Q<Button>(UpgradesCloseButtonName).clicked += CloseUpgrades;
+            skillTreeTab.clicked += () => ShowUpgradeTab(true);
+            hullOxygenTab.clicked += () => ShowUpgradeTab(false);
+            buyButton.clicked += BuySelectedUpgrade;
+
+            MakeUpgradeCards(root);
+        }
+
+        // One card per upgrade, in its column's element ("column-" + the column in lower case, e.g. "column-stun"),
+        // in the UpgradeTree's order. "Enum.GetValues" goes through every UpgradeColumn, so a new column only needs
+        // its element in Base.uxml.
+        private void MakeUpgradeCards(VisualElement root)
+        {
+            foreach (UpgradeColumn column in System.Enum.GetValues(typeof(UpgradeColumn)))
+            {
+                string elementName = ColumnName + column.ToString().ToLowerInvariant();
+                VisualElement columnElement = root.Q<VisualElement>(elementName);
+                List<Upgrade> upgrades = upgradeTree.GetColumn(column);
+                if (columnElement == null)
+                {
+                    if (upgrades.Count > 0)
+                    {
+                        Debug.LogWarning("BaseScreen: Base.uxml has no element \"" + elementName + "\", so the " +
+                                         column + " upgrades aren't shown.", this);
+                    }
+                    continue;
+                }
+
+                foreach (Upgrade upgrade in upgrades)
+                {
+                    columnElement.Add(MakeUpgradeCard(upgrade));
+                }
+            }
+        }
+
+        // A card: the upgrade's name, and a status line under it, an icon and a text (coin + price, lock +
+        // "Reach 100 m", or an "Owned" stamp) set by ShowUpgradeStates.
+        private Button MakeUpgradeCard(Upgrade upgrade)
+        {
+            UpgradeCard card = new UpgradeCard();
+            card.upgrade = upgrade;
+
+            card.button = new Button();
+            card.button.AddToClassList(UpgradeCardClass);
+
+            Label nameLabel = new Label(upgrade.displayName);
+            nameLabel.AddToClassList(UpgradeCardNameClass);
+            card.button.Add(nameLabel);
+
+            VisualElement statusRow = new VisualElement();
+            statusRow.AddToClassList(CardStatusRowClass);
+            card.button.Add(statusRow);
+
+            card.statusIcon = new VisualElement();
+            card.statusIcon.AddToClassList(IconClass);
+            statusRow.Add(card.statusIcon);
+
+            card.statusLabel = new Label();
+            card.statusLabel.AddToClassList(UpgradeCardStatusClass);
+            statusRow.Add(card.statusLabel);
+
+            card.button.clicked += () => SelectUpgrade(upgrade);
+            upgradeCards.Add(card);
+            return card.button;
+        }
+
+        // UPGRADES on the shore view: the page opens on the skill tree, with nothing picked yet.
+        private void OpenUpgrades()
+        {
+            menuPanel.style.display = DisplayStyle.None;
+            upgradesPage.style.display = DisplayStyle.Flex;
+            ShowUpgradeTab(true);
+        }
+
+        private void CloseUpgrades()
+        {
+            upgradesPage.style.display = DisplayStyle.None;
+            menuPanel.style.display = DisplayStyle.Flex;
+        }
+
+        // Shows one of the two tabs: the skill tree (true) or the hull and oxygen levels (false). Nothing is picked
+        // on the new tab, so the details note goes back to "Pick an upgrade".
+        private void ShowUpgradeTab(bool skillTree)
+        {
+            selectedUpgrade = null;
+            skillTreePage.style.display = skillTree ? DisplayStyle.Flex : DisplayStyle.None;
+            hullOxygenPage.style.display = skillTree ? DisplayStyle.None : DisplayStyle.Flex;
+            skillTreeTab.EnableInClassList(TabSelectedClass, skillTree);
+            hullOxygenTab.EnableInClassList(TabSelectedClass, !skillTree);
+            ShowUpgradeStates();
+        }
+
+        private void SelectUpgrade(Upgrade upgrade)
+        {
+            selectedUpgrade = upgrade;
+            ShowUpgradeStates();
+        }
+
+        // BUY: only a request. GameFlow checks the rules again, takes the salvage and saves; then every card shows
+        // its new state (buying one can open another, e.g. Hull level 2 after level 1).
+        private void BuySelectedUpgrade()
+        {
+            if (selectedUpgrade == null)
+            {
+                return;
+            }
+            GameFlow.Current.BuyUpgrade(selectedUpgrade);
+            ShowUpgradeStates();
+        }
+
+        // Shows the current state of everything on the page: the salvage and depth record, every card, the details
+        // bar. Called whenever something may have changed (opening, picking, buying).
+        private void ShowUpgradeStates()
+        {
+            ShowBankedSalvage();
+            upgradesSalvageLabel.text = profile.BankedSalvage.ToString();
+            upgradesDepthLabel.text = Mathf.FloorToInt(profile.DeepestDepth) + " m";
+
+            foreach (UpgradeCard card in upgradeCards)
+            {
+                ShowCardState(card);
+            }
+            ShowUpgradeDetails();
+        }
+
+        // One card's look and status line, from the UpgradeTree's rules:
+        //   owned → an "Owned" stamp; can be bought → coin + price; only the salvage is short → coin + price, in red;
+        //   anything else (depth, required upgrade) → lock + the reason, e.g. "Reach 100 m", and the card is dimmed.
+        private void ShowCardState(UpgradeCard card)
+        {
+            bool owned = profile.HasUpgrade(card.upgrade.id);
+            string reason = upgradeTree.GetBlockReason(card.upgrade, profile);
+            bool buyable = reason == "";
+            bool tooExpensive = reason == NotEnoughSalvageReason;
+            bool locked = !owned && !buyable && !tooExpensive;
+
+            if (owned)
+            {
+                card.statusLabel.text = "Owned";
+            }
+            else if (locked)
+            {
+                card.statusLabel.text = reason;
+            }
+            else
+            {
+                card.statusLabel.text = card.upgrade.cost.ToString();
+            }
+            ShowIcon(card.statusIcon, !owned, locked);
+
+            card.button.EnableInClassList(CardOwnedClass, owned);
+            card.button.EnableInClassList(CardBuyableClass, buyable);
+            card.button.EnableInClassList(CardTooExpensiveClass, tooExpensive);
+            card.button.EnableInClassList(CardLockedClass, locked);
+            card.button.EnableInClassList(CardSelectedClass, card.upgrade == selectedUpgrade);
+        }
+
+        // The details note, from the most to the least important: what the upgrade changes (big, "Hull 125 -> 150",
+        // the numbers always from its Changes and Unlocks Weapon), its name (small, above), and its description
+        // (quiet, below). BUY shows what is needed to buy it.
+        private void ShowUpgradeDetails()
+        {
+            detailsChanges.Clear();
+            if (selectedUpgrade == null)
+            {
+                detailsNameLabel.text = "Pick an upgrade";
+                detailsDescriptionLabel.text = "";
+                buyButton.style.visibility = Visibility.Hidden;
+                return;
+            }
+
+            detailsNameLabel.text = selectedUpgrade.displayName;
+            detailsDescriptionLabel.text = selectedUpgrade.description;
+
+            if (selectedUpgrade.unlocksWeapon != null)
+            {
+                AddChangeRow("Unlocks", null, "the " + selectedUpgrade.unlocksWeapon.displayName);
+            }
+            foreach (UpgradeChange change in selectedUpgrade.changes)
+            {
+                if (UpgradeTree.IsUnlockStat(change.stat))
+                {
+                    AddChangeRow("Unlocks", null, UpgradeTree.GetStatName(change));
+                    continue;
+                }
+                float before = upgradeTree.GetValueBefore(selectedUpgrade, change, sub.GetStartingValue(change));
+                AddChangeRow(UpgradeTree.GetStatName(change),
+                             UpgradeTree.FormatValue(change.stat, before),
+                             UpgradeTree.FormatValue(change.stat, change.value));
+            }
+
+            ShowBuyButton();
+        }
+
+        // One row of the details note's big text: "Hull  125 -> 150", or "Unlocks  the Torpedo" (no old value).
+        private void AddChangeRow(string statText, string oldText, string newText)
+        {
+            VisualElement row = new VisualElement();
+            row.AddToClassList(ChangeRowClass);
+
+            Label statLabel = new Label(statText);
+            statLabel.AddToClassList(ChangeStatClass);
+            row.Add(statLabel);
+
+            if (oldText != null)
+            {
+                Label oldLabel = new Label(oldText);
+                oldLabel.AddToClassList(ChangeOldClass);
+                row.Add(oldLabel);
+
+                VisualElement arrow = new VisualElement();
+                arrow.AddToClassList(ChangeArrowClass);
+                row.Add(arrow);
+            }
+
+            Label newLabel = new Label(newText);
+            newLabel.AddToClassList(ChangeNewClass);
+            row.Add(newLabel);
+
+            detailsChanges.Add(row);
+        }
+
+        // BUY for the picked upgrade:
+        //   can be bought → "Buy" + coin + price; only the salvage is short → "Need" + coin + "12 more";
+        //   not open yet → lock + the reason ("Reach 100 m"); owned → a tilted "Owned" stamp.
+        private void ShowBuyButton()
+        {
+            bool owned = profile.HasUpgrade(selectedUpgrade.id);
+            string reason = upgradeTree.GetBlockReason(selectedUpgrade, profile);
+
+            buyButton.style.visibility = Visibility.Visible;
+            buyButton.SetEnabled(reason == "");
+            buyButton.EnableInClassList(BuyOwnedClass, owned);
+
+            if (owned)
+            {
+                buyLabel.text = "Owned";
+                buyAmount.text = "";
+                ShowIcon(buyIcon, false, false);
+            }
+            else if (reason == "")
+            {
+                buyLabel.text = "Buy";
+                buyAmount.text = selectedUpgrade.cost.ToString();
+                ShowIcon(buyIcon, true, false);
+            }
+            else if (reason == NotEnoughSalvageReason)
+            {
+                buyLabel.text = "Need";
+                buyAmount.text = (selectedUpgrade.cost - profile.BankedSalvage) + " more";
+                ShowIcon(buyIcon, true, false);
+            }
+            else
+            {
+                buyLabel.text = "";
+                buyAmount.text = reason;
+                ShowIcon(buyIcon, true, true);
+            }
+            buyLabel.style.display = buyLabel.text == "" ? DisplayStyle.None : DisplayStyle.Flex;
+            buyAmount.style.display = buyAmount.text == "" ? DisplayStyle.None : DisplayStyle.Flex;
+        }
+
+        // Shows a small icon as a coin (a price) or a lock (not open yet), or hides it.
+        private void ShowIcon(VisualElement icon, bool shown, bool locked)
+        {
+            icon.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+            icon.EnableInClassList(CoinIconClass, !locked);
+            icon.EnableInClassList(LockIconClass, locked);
         }
     }
 }

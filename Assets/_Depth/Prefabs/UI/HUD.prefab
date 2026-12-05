@@ -69,3 +69,4 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Depths.UI.Hud
   run: {fileID: 11400000, guid: 9a04ae5b28ac27042ba5739469c45ffd, type: 2}
+  crosshair: {fileID: 2800000, guid: 637b3f16b0934db8babe8a6b6c62fab5, type: 3}

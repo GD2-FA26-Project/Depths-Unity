@@ -20,10 +20,11 @@ MonoBehaviour:
   contactDamage: 20
   contactPush: 8
   attackCooldown: 1
-  stunThreshold: 80
+  stunThreshold: 40
   stunDuration: 10
-  stunDecayPerSecond: 8
-  salvageAmount: 8
+  stunDecayPerSecond: 6
+  extractedBy: 1
+  salvageAmount: 12
   fleeDuration: 5
   tugProfile: {fileID: 11400000, guid: fce62baac8ab4e8e9014b337424440db, type: 2}
   coralFireRate: 3

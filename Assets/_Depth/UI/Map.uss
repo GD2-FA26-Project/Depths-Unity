@@ -1,19 +1,132 @@
-/* How the map looks (Map.uxml). The panel, title and buttons come from Popup.uss.
+/* How the map looks (Map.uxml): a chart taped onto a journal page, with a key note beside it.
+   The page, heading and X tag come from Popup.uss (the journal page, shared with the tutorial page).
    MapScreen.cs makes the drawing, the fog and the sub's dot and gives them the classes below.
-   The map's colors (background, water, ink) and the reveal brush are on the MapScreen prefab, not here:
-   the code paints with them. */
+   The map's colours (paper, water, ink) and the reveal brush are on the MapScreen prefab, not here: the code paints
+   with them. Unexplored parts are hidden under blank paper (the fog, in Background Color).
+   CHANGE CHECKLIST: the key's swatches copy the map's colours (.map-key-water = Water Color, .map-key-wall = Ink
+   Color, .map-key-sub = .map-sub). Change them together. */
 
-/* The panel fits around the map area (its usual width comes from Popup.uss). */
-.map-panel {
-    width: auto;
+/* The chart and its key, side by side. The key hangs from the top. */
+.map-body {
+    flex-direction: row;
+    align-items: flex-start;
+    padding: 14px 0 0 0;
 }
 
-/* The area the map is drawn in. Its size and background color are set by MapScreen.cs (MapAreaWidth,
-   MapAreaHeight, and Background Color on the prefab), which fits the whole level inside it. */
+/* The chart: a paper card a little crooked on the page, held by two strips of tape. */
+.map-sheet {
+    padding: 18px;
+    margin: 0 40px 0 6px;
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_card.png");
+    -unity-slice-left: 20;
+    -unity-slice-right: 20;
+    -unity-slice-top: 20;
+    -unity-slice-bottom: 20;
+    background-color: rgba(0, 0, 0, 0);
+    rotate: -0.8deg;
+}
+
+/* The area the map is drawn in, with a thin ink frame like a chart's border. Its size and background colour are
+   set by MapScreen.cs (MapAreaWidth, MapAreaHeight, and Background Color on the prefab), which fits the whole
+   level inside it. */
 .map-area {
     overflow: hidden;
-    border-width: 1px;
-    border-color: rgba(255, 255, 255, 0.1);
+    border-width: 2px;
+    border-color: rgb(58, 42, 34);
+}
+
+/* A strip of see-through tape with torn ends (Art/UI/tape.png), like the cards on the base's pages (Base.uss). */
+.map-tape {
+    position: absolute;
+    width: 112px;
+    height: 33px;
+    background-image: url("project://database/Assets/_Depth/Art/UI/tape.png");
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+.map-tape--left {
+    top: -10px;
+    left: -32px;
+    rotate: -38deg;
+}
+
+.map-tape--right {
+    top: -10px;
+    right: -32px;
+    rotate: 38deg;
+}
+
+.map-tape--top {
+    top: -18px;
+    left: 50%;
+    margin-left: -56px;
+    rotate: -3deg;
+}
+
+/* The key: a small paper note, tilted the other way. */
+.map-key {
+    width: 230px;
+    margin: 30px 0 0 0;
+    padding: 24px 22px 14px 22px;
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_card.png");
+    -unity-slice-left: 20;
+    -unity-slice-right: 20;
+    -unity-slice-top: 20;
+    -unity-slice-bottom: 20;
+    background-color: rgba(0, 0, 0, 0);
+    rotate: 1.5deg;
+}
+
+.map-key-title {
+    margin: 0 0 12px 0;
+    padding: 0 0 4px 0;
+    border-bottom-width: 2px;
+    border-color: rgb(58, 42, 34);
+    color: rgb(58, 42, 34);
+    font-size: 22px;
+}
+
+.map-key-row {
+    flex-direction: row;
+    align-items: center;
+    margin: 0 0 10px 0;
+}
+
+/* Every swatch sits in the same box, so the labels line up. */
+.map-key-swatch {
+    width: 34px;
+    height: 22px;
+    margin: 0 12px 0 0;
+    justify-content: center;
+    align-items: center;
+}
+
+.map-key-label {
+    margin: 0;
+    padding: 0;
+    color: rgb(58, 42, 34);
+    font-size: 18px;
+}
+
+.map-key-sub {
+    width: 14px;
+    height: 14px;
+    border-radius: 7px;
+    border-width: 2px;
+    border-color: rgb(58, 42, 34);
+    background-color: rgb(184, 65, 15);
+}
+
+.map-key-wall {
+    width: 30px;
+    height: 3px;
+    background-color: rgb(58, 42, 34);
+}
+
+.map-key-water {
+    width: 30px;
+    height: 20px;
+    background-color: rgb(216, 205, 176);
 }
 
 /* The level's ink drawing (painted by MapScreen.cs). Covers the whole map area. */
@@ -25,18 +138,21 @@
     bottom: 0;
 }
 
-/* The fog over the parts not explored yet (a texture made by MapScreen.cs, which also sizes and places it). */
+/* The fog over the parts not explored yet: blank paper (a texture made by MapScreen.cs, which also sizes and
+   places it). */
 .map-fog {
     position: absolute;
     -unity-background-scale-mode: stretch-to-fill;
 }
 
-/* Where the sub is: a gold dot (the HUD's gold). The translate centers it on the sub's position. */
+/* Where the sub is: a dot in the stamp colour with an ink outline. The translate centers it on the sub's position. */
 .map-sub {
     position: absolute;
-    width: 14px;
-    height: 14px;
-    border-radius: 7px;
+    width: 16px;
+    height: 16px;
+    border-radius: 8px;
+    border-width: 2px;
+    border-color: rgb(58, 42, 34);
     translate: -50% -50%;
-    background-color: rgb(245, 184, 61);
+    background-color: rgb(184, 65, 15);
 }

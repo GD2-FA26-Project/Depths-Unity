@@ -1,7 +1,12 @@
 /* How every popup looks: the results popup (Results.uxml) and the pause menu (Pause.uxml) share this file,
    so they always look the same. Change the popup look here, once.
    Works like CSS: ".name" styles every element with that class, "#name" styles the one element with that name.
-   Edit here or visually in the UI Builder. Colors match the base screen (Base.uss). */
+   Edit here or visually in the UI Builder.
+   Look: the "salvage journal" style, the same colours as Base.uss and Hud.uss (their headers list the palette):
+   a paper page, paper-card buttons, END DIVE in the stamp colour.
+   Paper cards are drawn with Art/UI/paper_card.png (9-sliced: the 20 px corners stay sharp, the rest stretches);
+   paper_card_dim.png and paper_card_stamp.png are the faded and stamp-coloured versions. Base.uss explains them.
+   The tutorial list's cards are too flat for it and use paper_card_short*.png instead (see .tutorial-item). */
 
 /* ---------- Layout ---------- */
 
@@ -14,16 +19,19 @@
     bottom: 0;
     justify-content: center;
     align-items: center;
-    background-color: rgba(0, 0, 0, 0.45);
+    background-color: rgba(12, 18, 20, 0.6);
 }
 
 .popup-panel {
     width: 360px;
     padding: 24px;
-    background-color: rgba(20, 22, 30, 0.92);
-    border-width: 1px;
-    border-color: rgba(255, 255, 255, 0.15);
-    border-radius: 2px;
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_card.png");
+    -unity-slice-left: 20;
+    -unity-slice-right: 20;
+    -unity-slice-top: 20;
+    -unity-slice-bottom: 20;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
 }
 
 /* ---------- Text ---------- */
@@ -32,7 +40,7 @@
 .popup-title {
     margin: 0 0 16px 0;
     padding: 0;
-    color: rgb(235, 235, 235);
+    color: rgb(58, 42, 34);
     font-size: 28px;
     -unity-font-style: bold;
     -unity-text-align: middle-center;
@@ -42,58 +50,61 @@
 .popup-line {
     margin: 0 0 6px 0;
     padding: 0;
-    color: rgb(235, 235, 235);
+    color: rgb(58, 42, 34);
     font-size: 18px;
 }
 
 /* ---------- Buttons ---------- */
 
 .popup-button {
-    height: 44px;
+    height: 52px;
     margin: 10px 0 0 0;
-    background-color: rgba(20, 22, 30, 0.85);
-    border-width: 1px;
-    border-color: rgba(255, 255, 255, 0.15);
-    border-radius: 2px;
-    color: rgb(235, 235, 235);
+    color: rgb(58, 42, 34);
     font-size: 20px;
     -unity-font-style: bold;
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_card.png");
+    -unity-slice-left: 20;
+    -unity-slice-right: 20;
+    -unity-slice-top: 20;
+    -unity-slice-bottom: 20;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
 }
 
 .popup-button:hover {
-    border-color: rgb(235, 235, 235);
+    -unity-background-image-tint-color: rgb(236, 229, 214);
+    background-color: rgba(0, 0, 0, 0);
 }
 
-.popup-button:active {
-    background-color: rgba(60, 64, 80, 0.95);
+.popup-button:active,
+.popup-button:hover:active {
+    -unity-background-image-tint-color: rgb(220, 208, 182);
+    background-color: rgba(0, 0, 0, 0);
 }
 
-/* The END DIVE button: red outline, so it isn't clicked by mistake. */
+/* The END DIVE button: the stamp-coloured card and text, so it isn't clicked by mistake. */
 .popup-button--danger {
-    border-color: rgba(220, 90, 80, 0.6);
+    color: rgb(184, 65, 15);
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_card_stamp.png");
 }
 
-.popup-button--danger:hover {
-    border-color: rgb(235, 110, 100);
-}
-
-/* A small grey line under the buttons, e.g. "Esc to resume". */
+/* A small faded line under the buttons, e.g. "Esc to resume". */
 .popup-hint {
     margin: 12px 0 0 0;
     padding: 0;
-    color: rgb(150, 150, 150);
+    color: rgb(154, 143, 122);
     font-size: 14px;
     -unity-text-align: middle-center;
 }
 
-/* ---------- The controls page (Pause.uxml) ---------- */
+/* ---------- The intro (Pause.uxml) ---------- */
 
-/* A wider panel, for the list of keys. */
+/* A wider panel, for the key rows. */
 .popup-panel--wide {
     width: 640px;
 }
 
-/* One key: its name on the left, what it does on the right. */
+/* One row: a word on the left (in the stamp colour), what it means on the right. */
 .key-row {
     flex-direction: row;
     margin: 0 0 8px 0;
@@ -103,7 +114,7 @@
     width: 150px;
     margin: 0;
     padding: 0;
-    color: rgb(245, 184, 61);
+    color: rgb(184, 65, 15);
     font-size: 18px;
     -unity-font-style: bold;
 }
@@ -114,19 +125,266 @@
     flex-shrink: 1;
     margin: 0;
     padding: 0;
-    color: rgb(235, 235, 235);
+    color: rgb(58, 42, 34);
     font-size: 18px;
     white-space: normal;
 }
 
-/* ---------- The extraction tips (Pause.uxml) ---------- */
+/* ---------- The journal page (the tutorial page in Pause.uxml, and the map in Map.uxml) ----------
+   A big paper page with a heading on the left and an X paper tag on the right that closes it; what's on the page
+   is up to each screen. Laid out like the base's upgrades page (Base.uss). Sizes fit the 1920x1080 reference
+   resolution. Everything on it uses the typewriter font (see Fonts below).
+   The tutorial page: the list on the left, and on the right the animation over a caption note, loudest first: the
+   big lines (the stamp-coloured part is what to remember), the tutorial's name small above them, one quiet
+   sentence below. */
 
-/* A short paragraph told like a hint, under the key rows: full width, wraps, a little softer than the keys. */
-.popup-story {
-    margin: 10px 0 4px 0;
+/* The paper-card picture (9-sliced, see the header). */
+.journal-panel,
+.journal-close-button,
+.tutorial-caption {
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_card.png");
+    -unity-slice-left: 20;
+    -unity-slice-right: 20;
+    -unity-slice-top: 20;
+    -unity-slice-bottom: 20;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+}
+
+.journal-panel {
+    padding: 30px 36px 24px 36px;
+}
+
+.journal-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 18px;
+}
+
+.journal-heading {
+    margin: 0;
     padding: 0;
-    color: rgb(210, 210, 210);
+    color: rgb(58, 42, 34);
+    font-size: 33px;
+}
+
+.journal-close-button {
+    width: 60px;
+    height: 60px;
+    margin: 0;
+    color: rgb(58, 42, 34);
+    font-size: 27px;
+}
+
+.journal-close-button:hover {
+    -unity-background-image-tint-color: rgb(236, 229, 214);
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.tutorial-body {
+    flex-direction: row;
+}
+
+/* The list: as tall as the right side (the row stretches it), scrolls if it ever gets longer. */
+.tutorial-list {
+    width: 400px;
+    margin: 0 30px 0 0;
+}
+
+/* A group heading ("BASICS"), with an ink underline like the skill tree's column titles. */
+.tutorial-section {
+    margin: 6px 6px 6px 0;
+    padding: 0 0 4px 0;
+    border-bottom-width: 3px;
+    border-color: rgb(58, 42, 34);
+    color: rgb(58, 42, 34);
+    font-size: 20px;
+    letter-spacing: 2px;
+}
+
+/* One tutorial (PauseMenu.cs makes one per tutorial): a paper card like the skill tree's upgrade cards, with its
+   name, and for a locked one, on the right, a lock and the upgrade that unlocks it.
+   Height: thirteen cards and four headings fit next to the picture and caption without scrolling. A longer list
+   scrolls. The right margin leaves room for the card's shadow.
+   The picture is the SHORT card (paper_card_short*.png, 38 px high): the normal card squashed this flat breaks its
+   outline at the corners, because the hand-drawn outline drifts a little from top to bottom.
+   CHANGE CHECKLIST: keep the height at 38 (the short card's height); the top + bottom slices (17 + 17) must stay
+   below it. A taller card can go back to paper_card.png with 20 px slices, like the buttons. */
+.tutorial-item {
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    height: 38px;
+    margin: 0 6px 4px 0;
+    padding: 0 18px;
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_card_short.png");
+    -unity-slice-left: 20;
+    -unity-slice-right: 20;
+    -unity-slice-top: 17;
+    -unity-slice-bottom: 17;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    transition-property: -unity-background-image-tint-color;
+    transition-duration: 0.12s;
+}
+
+.tutorial-item:hover {
+    -unity-background-image-tint-color: rgb(236, 229, 214);
+    background-color: rgba(0, 0, 0, 0);
+}
+
+/* Not unlocked yet: the faded card, like a locked upgrade. */
+.tutorial-item--locked {
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_card_short_dim.png");
+}
+
+/* The tutorial on show: the card with the stamp-coloured outline (locked or not), like the picked upgrade. */
+.tutorial-item--selected,
+.tutorial-item--selected.tutorial-item--locked {
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_card_short_stamp.png");
+}
+
+.tutorial-item-name {
+    margin: 0;
+    padding: 0;
+    color: rgb(58, 42, 34);
+    font-size: 24px;
+}
+
+/* The lock and the upgrade's name, pushed to the right. Hidden on open tutorials (PauseMenu.cs). */
+.tutorial-item-needs {
+    flex-direction: row;
+    align-items: center;
+    margin-left: auto;
+}
+
+.tutorial-item-needs-label {
+    margin: 0 0 0 6px;
+    padding: 0;
+    color: rgb(154, 143, 122);
     font-size: 18px;
-    -unity-font-style: italic;
+}
+
+/* lock.png is white, so the tint is its colour: faded pencil. */
+.tutorial-lock-icon {
+    width: 22px;
+    height: 22px;
+    background-image: url("project://database/Assets/_Depth/Art/UI/lock.png");
+    -unity-background-image-tint-color: rgb(154, 143, 122);
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* Not unlocked yet: the name in faded pencil too. */
+.tutorial-item--locked .tutorial-item-name {
+    color: rgb(154, 143, 122);
+}
+
+/* The right side. */
+.tutorial-content {
+    width: 960px;
+}
+
+/* The animation: PauseMenu.cs puts the stage camera's picture in as the background.
+   CHANGE CHECKLIST: 16:9, the same shape as TutorialStage.Aspect, so the picture isn't stretched
+   (see "Change the shape of the tutorial picture" in ARCHITECTURE.md). */
+.tutorial-stage {
+    width: 960px;
+    height: 540px;
+    justify-content: center;
+    align-items: center;
+    background-color: rgb(26, 51, 61);
+    -unity-background-scale-mode: stretch-to-fill;
+    border-width: 3px;
+    border-color: rgb(58, 42, 34);
+    border-radius: 3px;
+}
+
+/* A locked tutorial: its first frame, dimmed, under a big lock. */
+.tutorial-stage--locked {
+    -unity-background-image-tint-color: rgb(110, 110, 110);
+}
+
+.tutorial-stage-empty {
+    margin: 0;
+    padding: 0;
+    color: rgb(154, 143, 122);
+    font-size: 24px;
+}
+
+.tutorial-stage-lock {
+    position: absolute;
+    width: 96px;
+    height: 96px;
+    background-image: url("project://database/Assets/_Depth/Art/UI/lock.png");
+    -unity-background-image-tint-color: rgb(233, 224, 201);
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* The caption note. min-height: room for two big lines and the sentence, so the page doesn't change size
+   from one tutorial to the next. */
+.tutorial-caption {
+    min-height: 190px;
+    margin: 18px 0 0 0;
+    padding: 20px 24px;
+    -unity-background-image-tint-color: rgb(242, 236, 224);
+}
+
+/* The name: a small label above the big lines, like a heading in the margin. */
+.tutorial-title {
+    margin: 0;
+    padding: 0;
+    color: rgb(154, 143, 122);
+    font-size: 20px;
+    letter-spacing: 2px;
+}
+
+.tutorial-lines {
+    margin: 4px 0 0 0;
+}
+
+/* One big line (PauseMenu.cs makes one per line): "Fire" in ink, "LEFT CLICK" in the stamp colour. */
+.tutorial-line {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.tutorial-line-label {
+    margin: 0 18px 0 0;
+    padding: 0;
+    color: rgb(58, 42, 34);
+    font-size: 30px;
+}
+
+/* What to remember: the loudest text on the page. */
+.tutorial-line-key {
+    margin: 0;
+    padding: 0;
+    color: rgb(184, 65, 15);
+    font-size: 40px;
+}
+
+/* The sentence: quieter, for players who want to read more. */
+.tutorial-note {
+    margin: 10px 0 0 0;
+    padding: 0;
+    color: rgb(107, 88, 72);
+    font-size: 19px;
     white-space: normal;
+}
+
+/* ---------- Fonts ----------
+   Titles, buttons and key names use the typewriter font (Special Elite, Art/Fonts); the information lines and
+   longer text keep Unity's default font so they stay easy to read. The journal pages (tutorial, map) use the
+   typewriter font for all their text, like the base's upgrades page (".unity-text-element" is the class of every Label and Button).
+   "-unity-font-definition: initial" is needed, or the theme's font asset wins. The font has no bold, so these are
+   set back to normal. */
+.popup-title,
+.popup-button,
+.key-name,
+.journal-panel .unity-text-element {
+    -unity-font: url("project://database/Assets/_Depth/Art/Fonts/SpecialElite-Regular.ttf");
+    -unity-font-definition: initial;
+    -unity-font-style: normal;
 }
