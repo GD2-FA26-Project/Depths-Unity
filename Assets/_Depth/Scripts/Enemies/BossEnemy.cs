@@ -1,0 +1,342 @@
+
+using System.Collections;
+using Depths.Core;
+using Depths.Player;
+using UnityEngine;
+
+namespace Depths.Enemies
+{
+    public class BossEnemy : Enemy
+    {
+        [Header("Laser Attack")]
+        [SerializeField] private GameObject warningPrefab;
+        [SerializeField] private GameObject beamPrefab;
+        [SerializeField] private Transform firePoint;
+
+        [SerializeField] private float warningDuration = 1.5f;
+        [SerializeField] private float beamDuration = 0.3f;
+        [SerializeField] private float cooldown = 2.5f;
+
+        [Header("Beam Settings")]
+        [SerializeField] private float beamLength = 12f;
+        [SerializeField] private float beamWidth = 1f;
+        [SerializeField] private float beamDamage = 15f;
+        [SerializeField] private float beamPushForce = 2f;
+
+        [Header("Shotgun Attack")]
+        [SerializeField] private GameObject shotgunWarningPrefab;
+        [SerializeField] private GameObject shotgunBulletPrefab;
+
+        [SerializeField] private float shotgunWarningDuration = 1f;
+        [SerializeField] private float shotgunCooldown = 2.5f;
+        [SerializeField] private float shotgunRange = 8f;
+        [SerializeField] private float shotgunConeWidth = 5f;
+
+        [SerializeField] private int shotgunProjectileCount = 7;
+        [SerializeField] private float shotgunSpreadAngle = 50f;
+        [SerializeField] private float shotgunProjectileDamage = 5f;
+        [SerializeField] private float shotgunWarningAngleOffset = 0f;
+
+        private float nextBossAttackTime;
+        private bool useShotgunNext = true;
+
+        private float nextLaserAttackTime;
+
+        private Coroutine attackCoroutine;
+
+        // The boss remains stationary.
+        protected override void IdleMovement()
+        {
+            MoveToward(Vector2.zero);
+        }
+
+        protected override void ChaseMovement(Vector2 toSub)
+        {
+            MoveToward(Vector2.zero);
+        }
+
+        protected override void Update()
+        {
+            base.Update();
+
+            if (!HasNoticedSub() || IsStunned() || IsTugged() || IsFleeing())
+            {
+                CancelAttack();
+                return;
+            }
+
+            Debug.Log(
+    $"Boss State Check: Noticed={HasNoticedSub()}, " +
+    $"Sub Exists={Submarine.Current != null}, " +
+    $"Phase={GameFlow.Current?.GetPhase()}"
+);
+
+            if (GameFlow.Current == null ||
+                GameFlow.Current.GetPhase() != GamePhase.Diving ||
+                GameFlow.Current.IsPaused())
+            {
+                return;
+            }
+
+            if (attackCoroutine == null && Time.time >= nextBossAttackTime)
+            {
+                if (useShotgunNext)
+                {
+                    attackCoroutine = StartCoroutine(FireShotgun());
+                }
+                else
+                {
+                    attackCoroutine = StartCoroutine(FireLaser());
+                }
+
+                useShotgunNext = !useShotgunNext;
+            }
+        }
+
+        private IEnumerator FireLaser()
+        {
+            Debug.Log("FireLaser coroutine started!");
+
+            Debug.Log(
+    $"Warning assigned: {warningPrefab != null}, " +
+    $"Beam assigned: {beamPrefab != null}, " +
+    $"FirePoint assigned: {firePoint != null}"
+);
+
+            if (Submarine.Current == null ||
+                warningPrefab == null ||
+                beamPrefab == null)
+            {
+                attackCoroutine = null;
+                yield break;
+            }
+
+            // Lock the direction when the warning starts.
+            Vector2 origin = firePoint != null
+                ? (Vector2)firePoint.position
+                : body.position;
+
+            Vector2 direction =
+                ((Vector2)Submarine.Current.transform.position - origin).normalized;
+
+            if (direction == Vector2.zero)
+            {
+                attackCoroutine = null;
+                yield break;
+            }
+
+            Quaternion rotation = Quaternion.FromToRotation(
+                Vector3.right,
+                direction
+            );
+
+            Vector3 center = origin + direction * (beamLength / 2f);
+
+            // Show the warning rectangle.
+            GameObject warning = Instantiate(
+                warningPrefab,
+                center,
+                rotation
+            );
+
+            warning.transform.localScale = new Vector3(
+                beamLength,
+                beamWidth,
+                1f
+            );
+
+            LaserWarning warningScript = warning.GetComponent<LaserWarning>();
+
+            if (warningScript != null)
+            {
+                warningScript.Initialize(warningDuration);
+            }
+
+            // Wait for the warning to finish.
+            yield return new WaitForSeconds(warningDuration);
+
+            if (!CanAttack())
+            {
+                if (warning != null)
+                    Destroy(warning);
+
+                attackCoroutine = null;
+                yield break;
+            }
+
+            if (warning != null)
+                Destroy(warning);
+
+            // Fire the actual laser in the same direction.
+            GameObject beam = Instantiate(
+                beamPrefab,
+                center,
+                rotation
+            );
+
+            beam.transform.localScale = new Vector3(
+                beamLength,
+                beamWidth,
+                1f
+            );
+
+            LaserBeam beamScript = beam.GetComponent<LaserBeam>();
+
+            if (beamScript != null)
+            {
+                beamScript.Initialize(
+                    beamDamage,
+                    beamPushForce,
+                    direction,
+                    beamDuration
+                );
+            }
+
+            yield return new WaitForSeconds(beamDuration);
+
+            if (beam != null)
+                Destroy(beam);
+
+            nextBossAttackTime = Time.time + cooldown;
+            attackCoroutine = null;
+        }
+
+        private bool CanAttack()
+        {
+            return HasNoticedSub() &&
+                   !IsStunned() &&
+                   !IsTugged() &&
+                   !IsFleeing() &&
+                   GameFlow.Current != null &&
+                   GameFlow.Current.GetPhase() == GamePhase.Diving &&
+                   !GameFlow.Current.IsPaused();
+        }
+
+        private void CancelAttack()
+        {
+            if (attackCoroutine != null)
+            {
+                StopCoroutine(attackCoroutine);
+                attackCoroutine = null;
+            }
+        }
+
+        protected override void OnDisable()
+        {
+            CancelAttack();
+            base.OnDisable();
+        }
+    
+
+    private IEnumerator FireShotgun()
+        {
+            if (Submarine.Current == null ||
+                shotgunWarningPrefab == null ||
+                shotgunBulletPrefab == null)
+            {
+                attackCoroutine = null;
+                yield break;
+            }
+
+            Vector2 origin = firePoint != null
+                ? (Vector2)firePoint.position
+                : body.position;
+
+            Vector2 direction =
+                ((Vector2)Submarine.Current.transform.position - origin).normalized;
+
+            if (direction == Vector2.zero)
+            {
+                attackCoroutine = null;
+                yield break;
+            }
+
+            // Calculate the angle toward the submarine.
+            float directionAngle = Mathf.Atan2(
+                direction.y,
+                direction.x
+            ) * Mathf.Rad2Deg;
+
+            Quaternion rotation = Quaternion.Euler(
+                0f,
+                0f,
+                directionAngle + 90f + shotgunWarningAngleOffset
+            );
+
+            // Spawn the warning at the boss.
+            GameObject warning = Instantiate(
+                shotgunWarningPrefab,
+                origin,
+                rotation
+            );
+
+            // Set the warning dimensions.
+            warning.transform.localScale = new Vector3(
+                shotgunConeWidth,
+                shotgunRange,
+                1f
+            );
+
+
+            ShotgunWarning warningScript =
+                warning.GetComponent<ShotgunWarning>();
+
+            if (warningScript != null)
+            {
+                warningScript.Initialize(shotgunWarningDuration);
+            }
+
+            // Wait before firing.
+            yield return new WaitForSeconds(shotgunWarningDuration);
+
+            if (!CanAttack())
+            {
+                if (warning != null)
+                    Destroy(warning);
+
+                attackCoroutine = null;
+                yield break;
+            }
+
+            if (warning != null)
+                Destroy(warning);
+
+            // Calculate the angle between each projectile.
+            float angleStep = shotgunSpreadAngle /
+                Mathf.Max(1, shotgunProjectileCount - 1);
+
+            float startAngle = -shotgunSpreadAngle / 2f;
+
+            for (int i = 0; i < shotgunProjectileCount; i++)
+            {
+                float angle = startAngle + angleStep * i;
+
+                Vector2 projectileDirection =
+                    Quaternion.Euler(0f, 0f, angle) * direction;
+
+                GameObject projectile = Instantiate(
+                    shotgunBulletPrefab,
+                    origin,
+                    Quaternion.FromToRotation(
+                        Vector3.right,
+                        projectileDirection
+                    )
+                );
+
+                EnemyBullet bullet =
+                    projectile.GetComponent<EnemyBullet>();
+
+                if (bullet != null)
+                {
+                    bullet.Initialize(
+                        projectileDirection,
+                        shotgunProjectileDamage
+                    );
+                }
+            }
+
+            nextBossAttackTime = Time.time + shotgunCooldown;
+            attackCoroutine = null;
+        }
+    }
+}
