@@ -130,14 +130,17 @@
     white-space: normal;
 }
 
-/* ---------- The tutorial page (Pause.uxml) ----------
-   Laid out like the base's upgrades page (Base.uss): a notebook page, the list on the left, and on the right the
-   animation over a caption note, loudest first: the big lines (the stamp-coloured part is what to remember), the
-   tutorial's name small above them, one quiet sentence below. Sizes fit the 1920x1080 reference resolution. */
+/* ---------- The journal page (the tutorial page in Pause.uxml, and the map in Map.uxml) ----------
+   A big paper page with a heading on the left and an X paper tag on the right that closes it; what's on the page
+   is up to each screen. Laid out like the base's upgrades page (Base.uss). Sizes fit the 1920x1080 reference
+   resolution. Everything on it uses the typewriter font (see Fonts below).
+   The tutorial page: the list on the left, and on the right the animation over a caption note, loudest first: the
+   big lines (the stamp-coloured part is what to remember), the tutorial's name small above them, one quiet
+   sentence below. */
 
 /* The paper-card picture (9-sliced, see the header). */
-.tutorial-panel,
-.tutorial-close-button,
+.journal-panel,
+.journal-close-button,
 .tutorial-caption {
     background-image: url("project://database/Assets/_Depth/Art/UI/paper_card.png");
     -unity-slice-left: 20;
@@ -148,25 +151,25 @@
     border-width: 0;
 }
 
-.tutorial-panel {
+.journal-panel {
     padding: 30px 36px 24px 36px;
 }
 
-.tutorial-header {
+.journal-header {
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
     margin-bottom: 18px;
 }
 
-.tutorial-heading {
+.journal-heading {
     margin: 0;
     padding: 0;
     color: rgb(58, 42, 34);
     font-size: 33px;
 }
 
-.tutorial-close-button {
+.journal-close-button {
     width: 60px;
     height: 60px;
     margin: 0;
@@ -174,7 +177,7 @@
     font-size: 27px;
 }
 
-.tutorial-close-button:hover {
+.journal-close-button:hover {
     -unity-background-image-tint-color: rgb(236, 229, 214);
     background-color: rgba(0, 0, 0, 0);
 }
@@ -373,14 +376,14 @@
 
 /* ---------- Fonts ----------
    Titles, buttons and key names use the typewriter font (Special Elite, Art/Fonts); the information lines and
-   longer text keep Unity's default font so they stay easy to read. The tutorial page uses the typewriter font for
-   all its text, like the base's upgrades page (".unity-text-element" is the class of every Label and Button).
+   longer text keep Unity's default font so they stay easy to read. The journal pages (tutorial, map) use the
+   typewriter font for all their text, like the base's upgrades page (".unity-text-element" is the class of every Label and Button).
    "-unity-font-definition: initial" is needed, or the theme's font asset wins. The font has no bold, so these are
    set back to normal. */
 .popup-title,
 .popup-button,
 .key-name,
-.tutorial-panel .unity-text-element {
+.journal-panel .unity-text-element {
     -unity-font: url("project://database/Assets/_Depth/Art/Fonts/SpecialElite-Regular.ttf");
     -unity-font-definition: initial;
     -unity-font-style: normal;

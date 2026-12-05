@@ -52,7 +52,7 @@ namespace Depths.Player
     /// Setup on the Sub root object, together with a Rigidbody2D (Gravity Scale 0,
     /// Freeze Rotation Z) and a collider. Assign the InputReader and RunState assets, the Turret child,
     /// the Weapon SpriteRenderer (under Turret), the weapons of both slots, the Aim Arc Line (a LineRenderer on a
-    /// child of the Sub, not of the Turret, with Use World Space OFF), the Aim Camera (a CinemachineCamera child,
+    /// child of the Sub, not of the Turret, with Use World Space OFF) and its Aim Arc Pointer (a sprite under it), the Aim Camera (a CinemachineCamera child,
     /// see its tooltip) and the hull SpriteRenderer (on Visuals).
     /// The scene also needs a GameFlow, or the sub never gets player control.
     /// </summary>
@@ -157,9 +157,14 @@ namespace Depths.Player
         [Tooltip("How far from the turret the aiming arc is drawn, in units.")]
         [SerializeField] private float aimArcRadius = 2.5f;
 
-        [Tooltip("Draws the aiming arc: the curved bracket the claw can be aimed inside. " +
-                 "A LineRenderer on a child of the Sub, with Use World Space OFF.")]
+        [Tooltip("Draws the aiming arc: a strip of paper with tick marks (the AimGauge material), bent along the " +
+                 "directions the claw can be aimed in. A LineRenderer on a child of the Sub, with Use World Space OFF " +
+                 "and Texture Mode Stretch. Its Width is the strip's width.")]
         [SerializeField] private LineRenderer aimArcLine;
+
+        [Tooltip("The rust pointer that slides along the outside of the arc to show the aim. A SpriteRenderer on a " +
+                 "child of the Aim Arc Line's object, its sprite drawn pointing left (at the turret).")]
+        [SerializeField] private SpriteRenderer aimArcPointer;
 
         [Tooltip("The zoomed-in camera, switched on only while aiming: a CinemachineCamera child of the Sub (not of " +
                  "the Turret) with no Tracking Target, no Position or Rotation Control, Z = -10, a smaller Lens " +

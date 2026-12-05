@@ -23,10 +23,10 @@
          caption note: its name (small), its big lines (PauseMenu.cs fills tutorial-lines), one quiet sentence.
          Players don't read: the animation and the stamp-coloured part of the big lines carry it. -->
     <ui:VisualElement name="tutorial-page" class="popup-screen">
-        <ui:VisualElement class="tutorial-panel">
-            <ui:VisualElement class="tutorial-header">
-                <ui:Label text="Tutorial" class="tutorial-heading" />
-                <ui:Button name="tutorial-close-button" text="X" class="tutorial-close-button" />
+        <ui:VisualElement class="journal-panel">
+            <ui:VisualElement class="journal-header">
+                <ui:Label text="Tutorial" class="journal-heading" />
+                <ui:Button name="tutorial-close-button" text="X" class="journal-close-button" />
             </ui:VisualElement>
 
             <ui:VisualElement class="tutorial-body">

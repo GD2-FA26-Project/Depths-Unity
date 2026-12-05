@@ -17,8 +17,9 @@ namespace Depths.Player
     //            - left click fires the active slot's selected weapon:
     //                stun slot:       a click fires a projectile.
     //                extraction slot: after holding left click for aimShowTime (a moment), the camera zooms in
-    //                                 and an arc (a curved bracket) appears around the aim; the claw can only be
-    //                                 aimed inside it. Let go to fire, but only after holding for fireHoldTime:
+    //                                 and an arc appears around the aim: a slightly bent strip of paper with
+    //                                 tick marks, and a rust pointer outside it showing the aim. The claw can
+    //                                 only be aimed inside it. Let go to fire, but only after holding for fireHoldTime:
     //                                 letting go sooner just cancels. Only one claw out at a time.
     //          The turret shows the weapon left click would fire.
     // Claw shot: from the start of aiming until the claw latches (or comes back empty), the shot is
@@ -28,6 +29,16 @@ namespace Depths.Player
     {
         // How many straight pieces the aiming arc is drawn with. More = smoother.
         private const int AimArcSegments = 16;
+
+        // How far the arc's paper strip bends away from a perfect circle, in units, so it looks hand-placed like
+        // the HUD's paper tags. 0 = a perfect curve.
+        private const float AimArcWobble = 0.03f;
+
+        // How far the middle of the aim pointer sits beyond the outer edge of the strip, in units.
+        private const float AimPointerGap = 0.14f;
+
+        // When the cursor is pushed back into the aiming cone, it goes this many degrees inside the edge.
+        private const float AimConeEdgeMargin = 0.3f;
 
         // While a claw is out, how fast the rope swings the turret round, in degrees per second.
         private const float RopeTurretTurnSpeed = 540f;
@@ -160,10 +171,13 @@ namespace Depths.Player
                 aimDirection = toMouse.normalized;
             }
 
-            // While the claw is being aimed, it can only point inside the arc.
+            // While the claw is being aimed, it can only point inside the arc, and the cursor can't leave the
+            // arc's cone either (it is pushed back onto the cone's edge).
             if (isAiming)
             {
+                KeepCursorInAimCone(toMouse);
                 aimDirection = ClampToAimArc(aimDirection);
+                PlaceAimPointer();
             }
 
             // While a claw is out, its rope is tied to the end of the weapon: the rope decides how far the turret
@@ -400,7 +414,9 @@ namespace Depths.Player
             aimArcHalfAngle = GetActiveWeapon().aimArc / 2f;
 
             DrawAimArc();
+            PlaceAimPointer();
             aimArcLine.enabled = true;
+            aimArcPointer.enabled = true;
             ZoomIn();
         }
 
@@ -411,6 +427,7 @@ namespace Depths.Player
             isAiming = false;
             aimHoldStartTime = -1f;
             aimArcLine.enabled = false;
+            aimArcPointer.enabled = false;
             aimCamera.gameObject.SetActive(false);
         }
 
@@ -427,6 +444,28 @@ namespace Depths.Player
             aimCamera.gameObject.SetActive(true);
         }
 
+        // The cone is every point between the arc's two edge directions, at any distance from the turret. If the
+        // cursor is outside it, moves the cursor onto the nearest edge, just as far from the turret as it was.
+        // toMouse: from the turret to the cursor, in world units.
+        private void KeepCursorInAimCone(Vector2 toMouse)
+        {
+            if (toMouse.sqrMagnitude < 0.0001f)
+            {
+                return; // Right on the turret: no direction to check.
+            }
+
+            float angle = Vector2.SignedAngle(aimArcCenter, toMouse);
+            if (Mathf.Abs(angle) <= aimArcHalfAngle)
+            {
+                return;
+            }
+
+            // A hair inside the edge, so rounding to whole pixels doesn't put it outside again next frame.
+            float edgeAngle = Mathf.Sign(angle) * Mathf.Max(aimArcHalfAngle - AimConeEdgeMargin, 0f);
+            Vector2 allowedPoint = (Vector2)turret.position + RotateAimArcCenter(edgeAngle) * toMouse.magnitude;
+            input.MoveAimCursor(mainCamera.WorldToScreenPoint(allowedPoint));
+        }
+
         // Turns a direction back inside the arc: a direction outside it becomes the arc's nearest edge.
         private Vector2 ClampToAimArc(Vector2 direction)
         {
@@ -441,9 +480,10 @@ namespace Depths.Player
             return Quaternion.Euler(0f, 0f, angle) * aimArcCenter;
         }
 
-        // Draws the arc: a curved bracket aimArcRadius from the turret, from one edge of the allowed aim to the
-        // other. Drawn once when aiming starts. Its points are in the line's local space (Use World Space off),
-        // so it moves with the sub without being redrawn.
+        // Draws the arc: the paper strip, about aimArcRadius from the turret, from one edge of the allowed aim to
+        // the other. The material stretches the strip picture (with its tick marks) from end to end. Drawn once
+        // when aiming starts. Its points are in the line's local space (Use World Space off), so it moves with the
+        // sub without being redrawn.
         private void DrawAimArc()
         {
             Vector2 origin = aimArcLine.transform.InverseTransformPoint(turret.position);
@@ -451,9 +491,33 @@ namespace Depths.Player
             aimArcLine.positionCount = AimArcSegments + 1;
             for (int i = 0; i <= AimArcSegments; i++)
             {
-                float angle = Mathf.Lerp(-aimArcHalfAngle, aimArcHalfAngle, (float)i / AimArcSegments);
-                aimArcLine.SetPosition(i, origin + RotateAimArcCenter(angle) * aimArcRadius);
+                float along = (float)i / AimArcSegments;
+                float angle = Mathf.Lerp(-aimArcHalfAngle, aimArcHalfAngle, along);
+                aimArcLine.SetPosition(i, origin + RotateAimArcCenter(angle) * GetAimArcRadius(along));
             }
+        }
+
+        // Puts the pointer just outside the strip, on the line from the turret along the aim, its tip toward the
+        // turret. Called every frame while aiming.
+        private void PlaceAimPointer()
+        {
+            Vector2 origin = aimArcLine.transform.InverseTransformPoint(turret.position);
+            float aimAngle = Vector2.SignedAngle(aimArcCenter, aimDirection);
+            float along = Mathf.InverseLerp(-aimArcHalfAngle, aimArcHalfAngle, aimAngle);
+            float distance = GetAimArcRadius(along) + aimArcLine.widthMultiplier / 2f + AimPointerGap;
+
+            Transform pointer = aimArcPointer.transform;
+            pointer.localPosition = origin + aimDirection * distance;
+            pointer.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(aimDirection.y, aimDirection.x) * Mathf.Rad2Deg);
+        }
+
+        // How far from the turret the strip runs at one point along it: aimArcRadius, bent in and out a little
+        // (AimArcWobble) so it isn't a perfect curve. The same bend every time, so the strip doesn't jitter.
+        // along: 0 = one end of the arc, 1 = the other end.
+        private float GetAimArcRadius(float along)
+        {
+            float bend = Mathf.Sin(along * 4.1f + 0.4f) + 0.4f * Mathf.Sin(along * 12.9f + 1.7f);
+            return aimArcRadius + AimArcWobble * bend / 1.4f;
         }
 
 
@@ -496,10 +560,11 @@ namespace Depths.Player
         // A weapon in the wrong slot has nothing to fire there (a harpoon has no projectile).
         private void CheckWeaponSetup()
         {
-            if (aimArcLine == null || aimCamera == null)
+            if (aimArcLine == null || aimArcPointer == null || aimCamera == null)
             {
                 Debug.LogError("Submarine: assign the Aim Arc Line (a LineRenderer on a child of the Sub, Use World " +
-                               "Space off) and the Aim Camera (a CinemachineCamera child of the Sub) in the Sub's Inspector.");
+                               "Space off), the Aim Arc Pointer (a sprite under it) and the Aim Camera (a " +
+                               "CinemachineCamera child of the Sub) in the Sub's Inspector.");
             }
 
             CheckSlot(WeaponKind.Stun, "Stun Weapons");

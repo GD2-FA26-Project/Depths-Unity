@@ -172,7 +172,7 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 | **Hud** | showing the RunState's values; the mouse pointer (the crosshair replaces the system's arrow for the whole game, menus too, set once at start). Hidden during MainMenu, Intro and AtBase (the crosshair stays). Inspector: RunState, Crosshair, cooldown ring colours | changing anything |
 | **ResultsScreen** | the popup after a dive: why it ended (from GameFlow), salvage and deepest depth (from the RunState). Shown during Results and ReturningToBase | deciding anything (RETURN TO BASE only *asks* `GameFlow.ReturnToBase()`) |
 | **PauseMenu** | the pause menu page (RESUME, TUTORIAL, MAP, END DIVE), the tutorial page (which tutorial is picked, which are locked: their upgrade not owned in the Profile; the camera that films the picked tutorial's stage), the intro. Pages shown while `GetPausePage()` is Menu / Tutorial; the intro while the phase is Intro. Inspector: Tutorials, Profile, UpgradeTree | pausing, resuming, switching pages or ending anything (the keys are GameFlow's; the buttons only *ask* `Resume()`, `OpenPausePage()`, `ClosePausePage()`, `EndDiveEarly()`, `CloseIntro()`), changing the Profile |
-| **MapScreen** | the map popup; the map's ink drawing of the level and how much of it the sub has revealed this dive. Inspector: reveal radius and softness, background, water and ink colors. Shown while `GetPausePage()` is Map | opening or closing itself (CLOSE only *asks* `ClosePausePage()`), knowing how the level is built (asks the DiveDirector and each Room's `GetRockOutlines`) |
+| **MapScreen** | the map popup; the map's ink drawing of the level and how much of it the sub has revealed this dive. Inspector: reveal radius and softness, background, water and ink colors. Shown while `GetPausePage()` is Map | opening or closing itself (its X only *asks* `ClosePausePage()`), knowing how the level is built (asks the DiveDirector and each Room's `GetRockOutlines`) |
 | **Submarine** | how the sub moves, aims, fires, takes damage, uses air and gets destroyed (and whether the air or the hull gave out); writing the RunState | knowing that GameFlow, the base or phases exist |
 | **DiveExit** | where the level's exit is (a box, no physics) | ending the dive, knowing about the sub (GameFlow asks `IsInsideAny`) |
 | **RunState** | the current dive's numbers | any logic |
@@ -273,7 +273,7 @@ Scene starts (Game scene: the base on the surface, the dive below it)
      │        Escape ⇄ paused: the world freezes, the player loses control, PauseMenu shows; the phase stays Diving
      │          RESUME (or Escape) → back to the dive;  END DIVE → EndDiveEarly() → straight to Results (EndedEarly)
      │          TUTORIAL / MAP → that page; its X / CLOSE (or Escape) → back to the menu
-     │        M ⇄ paused on the map (MapScreen); M, Escape or CLOSE → back to the dive
+     │        M ⇄ paused on the map (MapScreen); M, Escape or its X → back to the dive
      │  GameFlow ends the dive when:  the sub is back inside a DiveExit (after having left it) → ReachedExit
      │                                sub.IsDestroyed() → RanOutOfOxygen() ? OutOfOxygen : HullDestroyed
   DiveEnding  the player loses control, the sub coasts to a stop; a short pause (endDelay) to see what happened
@@ -509,10 +509,10 @@ for runtime copies, for upgrades: see "How upgrades reach the game". The arrays 
 | the save file's name, where it is, how it's read | `Profile` |
 | the pause menu's buttons and text, the tutorial page's layout, the intro text | `PauseMenu` + `Pause.uxml` |
 | a tutorial: its text, group, lock, animation; add one or change the order | `_Depth/Data/Tutorials/Tutorials.asset`; its animation is a prefab with a `TutorialStage` (how to make one: `TutorialStage.cs` header) |
-| the map's brush (how far it reveals, how soft), its background, water and ink colors | the MapScreen prefab's Inspector |
+| the map's brush (how far it reveals, how soft), its background, water and ink colors | the MapScreen prefab's Inspector (the key's swatches in `Map.uss` copy the colors) |
 | how thick and wobbly the map's ink is | `MapScreen` constants (`InkWidth`, `SketchWidth`, `SketchWobble`, `SketchAlpha`) |
 | what the map shows, how it reveals | `MapScreen` (`BuildDrawing`, `DrawLevel`, `RevealAroundSub`) |
-| how the map looks | `Map.uss` |
+| how the map looks (taped sheet, key, sub's dot) | `Map.uss`; the page frame: `.journal-…` in `Popup.uss` |
 | how the popups look (both at once) | `Popup.uss` |
 | which enemies a room can get, and how often | that room's `RoomData` → **Enemy Combinations** |
 | how a room's enemy combination is picked | `DiveDirector.PickEnemies()` |
@@ -606,9 +606,11 @@ back toward the target.
 - The two stun weapons share one cooldown, so switching can't be used to fire faster. The claw has its own
   cooldown, and only one claw can be out at a time.
 - **Firing the claw is a commitment.** With the extraction slot active, hold left click. Two times decide what happens:
-  - After `aimShowTime` (0.05 s) the camera zooms in and the arc appears: a curved bracket around the aim
+  - After `aimShowTime` (0.05 s) the camera zooms in and the arc appears: a curved paper gauge around the aim
     (`WeaponData.aimArc` wide, 45°; `aimArcRadius` from the turret). Tiny on purpose, so aiming feels instant.
-  - Moving the mouse aims inside the arc only. Letting go fires, but only once the click was held for
+  - Moving the mouse aims inside the arc only, and the cursor itself can't leave the arc's cone (every point
+    between its two edge directions, at any distance): pushed past an edge, it is moved back onto it, just as far
+    from the turret (`InputReader.MoveAimCursor`). Letting go fires, but only once the click was held for
     `fireHoldTime` (0.25 s). Letting go sooner just ends the aim, so a stray click never fires the claw.
   - Holding while the claw is still out starts the aim as soon as it is back.
 - **The shot is "committed"** (`Submarine.IsClawShotCommitted()`) from the start of aiming until the claw latches,
@@ -617,6 +619,11 @@ back toward the target.
   Losing control (pause, end of dive) or switching to the stun slot drops a held aim without firing.
 - The arc is a `LineRenderer` on a child of the Sub (not of the Turret, which rotates), with Use World Space off, so
   it moves with the sub without being redrawn; it is drawn once when aiming starts.
+- **Look:** a strip of paper with ink tick marks, in the style of the HUD's paper tags (`Art/UI/aim_strip.png`
+  through the `AimGauge` material, Sprite-Unlit so it stays readable in the dark). The LineRenderer stretches the
+  picture from end to end, so a wider `aimArc` only spreads the ticks out. The strip is bent a little in and out
+  (`AimArcWobble`) so it isn't a perfect curve. A rust pointer (`AimPointer`, `aim_pointer.png`) slides along the
+  outside to show the aim. Both draw above the creatures (Order in Layer 20 and 21).
 - **While aiming, the camera zooms in.** The Sub prefab has an `AimCamera` child: a `CinemachineCamera` with no
   target and no Position/Rotation Control, so it simply rides along as the sub's child. It has a smaller Lens and a
   Priority above the DiveCamera, and the sub only switches it on while aiming, shifted `aimCameraLead` toward the aim.
@@ -917,7 +924,9 @@ back toward the target.
 - **The map: drawn at the start, revealed by a brush** (team decision, like Dead Cells). Not room by room: when
   the level is built, the `MapScreen` draws the whole level, then hides it under fog. The sub reveals it as it swims.
 - **The map is hand-drawn, not pixel art** (team decision: it must match the game's hand-drawn, inked look):
-  light ink on dark water. It's drawn with UI Toolkit's vector painter (`Painter2D`), once per dive, in three steps:
+  a chart taped into the journal: ink on paper, with a darker paper wash for the open water, on a journal page
+  (the same heading and X tag as the tutorial page, `.journal-…` in `Popup.uss`) next to a small key note. It's
+  drawn with UI Toolkit's vector painter (`Painter2D`), once per dive, in three steps:
   each room's box washed in the water color, each rock blob filled with the background color, then ink along the
   walls. The rock outlines are **the real wall shapes** (`Room.GetRockOutlines`: the same points as each rock's
   collider, so the map matches what the player sees). As in the game, each room inks only the part of its walls
@@ -926,8 +935,9 @@ back toward the target.
   box instead.
 - **The fog:** every 1 × 1 unit cell of the level has a "revealed" amount (0 to 1). Every frame, also while the map is
   closed, the sub raises it within **Reveal Radius**, with a soft edge (**Reveal Softness**); nothing is hidden
-  again. The fog is a small texture over the drawing, one pixel per cell in the background color, as see-through as
-  the cell is revealed. It's smoothed when scaled up, so its edge is soft, not blocky. A gold dot marks the sub.
+  again. The fog is a small texture over the drawing, one pixel per cell in the background color (blank paper), as
+  see-through as the cell is revealed. It's smoothed when scaled up, so its edge is soft, not blocky. A rust dot with
+  an ink outline marks the sub.
   - Why the drawing and the fog are separate: the drawing never changes during a dive, so it's painted once; only
     the fog (a few hundred × a few hundred pixels) is refilled, each time the map opens.
   - The whole level is fitted into the map area from the start, so revealed parts appear where they belong and the

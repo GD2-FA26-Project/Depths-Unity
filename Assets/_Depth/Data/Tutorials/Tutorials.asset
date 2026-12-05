@@ -76,7 +76,7 @@ MonoBehaviour:
     - label: Fire
       key: LET GO
     note: It only grabs the glowing core of a stunned creature.
-    stage: {fileID: 0}
+    stage: {fileID: 1024474598229651037, guid: 1282adf4f9d74c28b476e74aab40259e, type: 3}
   - title: Pull
     section: 1
     needsUpgrade: 
@@ -84,7 +84,7 @@ MonoBehaviour:
     - label: Drag it in
       key: SWIM AWAY
     note: Fill the bar to tear the core out. Stop pulling and it breaks free.
-    stage: {fileID: 0}
+    stage: {fileID: 1927054325030145092, guid: 9cc0a436b2b94d468876c4ee46b3a862, type: 3}
   - title: Which claw
     section: 1
     needsUpgrade: 
@@ -94,7 +94,7 @@ MonoBehaviour:
     - label: Hook
       key: CRAB, WORM
     note: The wrong claw bounces off. Get the Hook in Upgrades.
-    stage: {fileID: 0}
+    stage: {fileID: 7829587783983964181, guid: d2eb24bd876c4a459a07f3f7a7c0ded8, type: 3}
   - title: Lunge
     section: 2
     needsUpgrade: hook
@@ -120,7 +120,7 @@ MonoBehaviour:
     - label: Hull at 0
       key: DIVE OVER
     note: Your salvage is kept either way. Swim back to the entrance to end a dive.
-    stage: {fileID: 0}
+    stage: {fileID: 7850005433895388151, guid: dc705153409d430683ec34f3695da21d, type: 3}
   - title: Map
     section: 3
     needsUpgrade: 
@@ -128,4 +128,4 @@ MonoBehaviour:
     - label: Map
       key: M
     note: It only shows where you have been.
-    stage: {fileID: 0}
+    stage: {fileID: 8213366373901763457, guid: 36f29a050647456f98194927fc8df566, type: 3}
