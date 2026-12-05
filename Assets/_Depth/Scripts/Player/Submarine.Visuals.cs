@@ -11,6 +11,8 @@ namespace Depths.Player
     //   - On the rope, while the player pulls: the hull faces away from the creature, and the hull and weapon art
     //     shake harder the more the rope pulls back.
     //   - The hull can flash a color for a moment, when something big hits the sub.
+    //   - A dash leaves afterimages: a few tinted copies of the hull, left behind along the dash and fading away.
+    //     They are separate objects in the scene (not under the sub), so they stay where the sub was.
     //   - The turret shows the active weapon; while its claw is out, the weapon without its claw.
     //   - Values that only exist for the HUD and the results screen (depth, deepest depth, extraction bar and
     //     time left, dodge bar).
@@ -235,6 +237,102 @@ namespace Depths.Player
             }
 
             hullRenderer.color = color;
+        }
+
+        // Makes the hull copies the afterimages use, hidden until a dash. Called once, from Awake.
+        private void CreateDashAfterimages()
+        {
+            dashAfterimages = new SpriteRenderer[dashAfterimageCount];
+            dashAfterimageStartTimes = new float[dashAfterimageCount];
+            for (int i = 0; i < dashAfterimageCount; i++)
+            {
+                GameObject copy = new GameObject(name + " Dash Afterimage " + (i + 1));
+                SpriteRenderer copyRenderer = copy.AddComponent<SpriteRenderer>();
+                copyRenderer.sharedMaterial = hullRenderer.sharedMaterial;
+                copyRenderer.sortingLayerID = hullRenderer.sortingLayerID;
+                copyRenderer.sortingOrder = hullRenderer.sortingOrder - 1; // behind the hull
+                copy.SetActive(false);
+                dashAfterimages[i] = copyRenderer;
+            }
+        }
+
+        // Removes the hull copies. Called from OnDestroy.
+        private void DestroyDashAfterimages()
+        {
+            if (dashAfterimages == null)
+            {
+                return;
+            }
+            foreach (SpriteRenderer copy in dashAfterimages)
+            {
+                if (copy != null)
+                {
+                    Destroy(copy.gameObject);
+                }
+            }
+        }
+
+        // A dash just started: its first afterimage appears this frame, the others follow one interval apart.
+        private void StartDashAfterimages()
+        {
+            dashAfterimagesLeft = dashAfterimageCount;
+            nextDashAfterimageTime = Time.time;
+        }
+
+        // Leaves the dash's next afterimage where the hull is now (when it is due), and fades the ones already left.
+        private void UpdateDashAfterimages()
+        {
+            if (dashAfterimagesLeft > 0 && Time.time >= nextDashAfterimageTime)
+            {
+                PlaceDashAfterimage();
+                dashAfterimagesLeft--;
+                nextDashAfterimageTime += dashAfterimageInterval;
+            }
+
+            for (int i = 0; i < dashAfterimages.Length; i++)
+            {
+                SpriteRenderer copy = dashAfterimages[i];
+                if (copy == null || !copy.gameObject.activeSelf)
+                {
+                    continue;
+                }
+
+                float faded = (Time.time - dashAfterimageStartTimes[i]) / Mathf.Max(dashAfterimageFadeTime, 0.01f);
+                if (faded >= 1f)
+                {
+                    copy.gameObject.SetActive(false);
+                    continue;
+                }
+                Color color = dashAfterimageColor;
+                color.a = dashAfterimageColor.a * (1f - faded);
+                copy.color = color;
+            }
+        }
+
+        // Shows the next hull copy exactly over the hull as it is right now: same picture, facing, place and size.
+        // The copies are reused in turn, so a new dash takes over the oldest one if it is still fading.
+        private void PlaceDashAfterimage()
+        {
+            if (dashAfterimages.Length == 0)
+            {
+                return;
+            }
+            SpriteRenderer copy = dashAfterimages[nextDashAfterimage];
+            dashAfterimageStartTimes[nextDashAfterimage] = Time.time;
+            nextDashAfterimage = (nextDashAfterimage + 1) % dashAfterimages.Length;
+            if (copy == null)
+            {
+                return;
+            }
+
+            Transform hull = hullRenderer.transform;
+            copy.transform.SetPositionAndRotation(hull.position, hull.rotation);
+            copy.transform.localScale = hull.lossyScale;
+            copy.sprite = hullRenderer.sprite;
+            copy.flipX = hullRenderer.flipX;
+            copy.flipY = hullRenderer.flipY;
+            copy.color = dashAfterimageColor;
+            copy.gameObject.SetActive(true);
         }
     }
 }

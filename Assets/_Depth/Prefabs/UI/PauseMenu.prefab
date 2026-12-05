@@ -68,3 +68,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ee6f2f0c824178b1a9c68666eddb56a0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Depths.UI.PauseMenu
+  tutorials: {fileID: 11400000, guid: 896d75a382204371ac0c6264fb354cd1, type: 2}
+  profile: {fileID: 11400000, guid: a0a34f61c9b624b419e5603676a51fcb, type: 2}
+  upgradeTree: {fileID: 11400000, guid: 8332ead6da4349f09c7b0a73d9ab581c, type: 2}

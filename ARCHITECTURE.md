@@ -134,22 +134,27 @@ Scripts/
 └── UI/                       SCREENS: show things, ask systems to act; never decide
     ├── MainMenu.cs           the main menu at game start: a researcher's journal page sinking through the deep
     │                         sea (CONTINUE, NEW JOURNAL, SETTINGS, QUIT) (UI Toolkit: _Depth/UI/MainMenu.uxml + .uss)
-    ├── Hud.cs                the dive HUD (UI Toolkit: _Depth/UI/Hud.uxml + Hud.uss)
+    ├── Hud.cs                the dive HUD (UI Toolkit: _Depth/UI/Hud.uxml + Hud.uss); also sets the crosshair
+    │                         mouse pointer for the whole game (Art/UI/cursor.png)
     ├── BaseScreen.cs         the base: menu, camera views, weapon picks, saved loadout, upgrade page
     │                         (planned: enemy notes) (UI Toolkit: _Depth/UI/Base.uxml + Base.uss)
     ├── ResultsScreen.cs      the popup after a dive: why it ended, salvage, deepest depth, RETURN TO BASE
     │                         (UI Toolkit: _Depth/UI/Results.uxml + Popup.uss)
-    ├── PauseMenu.cs          the popup while paused: RESUME, CONTROLS, MAP, END DIVE; the controls page;
-    │                         the intro and extraction-tips popups
+    ├── PauseMenu.cs          the popup while paused: RESUME, TUTORIAL, MAP, END DIVE; the tutorial page (the list,
+    │                         the locks, the camera that films the picked tutorial's animation); the intro popup
     │                         (UI Toolkit: _Depth/UI/Pause.uxml + Popup.uss)
+    ├── TutorialList.cs       [data] every tutorial of the tutorial page: name, group, the upgrade that unlocks it,
+    │                         its big lines and sentence, its animation (Data/Tutorials)
+    ├── TutorialStage.cs      the root of one tutorial's animation prefab: the frame the camera films, the water
+    │                         colour, playing in real time while paused (Prefabs/Tutorials)
     └── MapScreen.cs          the map popup (M, or MAP in the pause menu): the whole level drawn in ink at the start
                               of the dive, hidden under fog, revealed around the sub like a brush as it swims; the
                               sub's dot
                               (UI Toolkit: _Depth/UI/Map.uxml + Map.uss + Popup.uss)
 ```
 
-UI files: `_Depth/UI/` holds `MainMenu.uxml/.uss`, `Hud.uxml/.uss`, `Base.uxml/.uss`, `Results.uxml`, `Pause.uxml` (two pause pages:
-the menu and the controls), `Map.uxml/.uss`, `Popup.uss`
+UI files: `_Depth/UI/` holds `MainMenu.uxml/.uss`, `Hud.uxml/.uss`, `Base.uxml/.uss`, `Results.uxml`, `Pause.uxml` (two pause pages,
+the menu and the tutorials, and the intro popup), `Map.uxml/.uss`, `Popup.uss`
 (the look shared by both popups) and `Fade.uxml/.uss` (GameFlow's screen fade).
 The screen prefabs (MainMenu, BaseScreen, HUD, ResultScreen, PauseMenu, MapScreen) are in `_Depth/Prefabs/UI/`.
 Data assets (the files made from the `[data]` classes) live in `Assets/_Depth/Data/`.
@@ -161,12 +166,12 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 
 | Class | Owns (the one place for these facts) | Never does |
 |---|---|---|
-| **GameFlow** | the phase ((MainMenu →) (Intro →) AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → reload) and every move between phases; who controls the sub; when the run starts; what ends a dive and why (`DiveEndReason`); pausing (Escape, only while Diving) and freezing the world (`Time.timeScale`: while paused and behind the results); which pause page shows (`PausePage`: Menu, Controls, Map, ExtractionTips) and going back between them (M opens the map); the popups that open by themselves once per game start (main menu, intro, controls at the first dive, extraction tips at the first stun); when the Profile is loaded and saved; starting a new journal (deleting the save) and quitting; the screen fade; the scene reload. Inspector: InputReader, RunState, Profile, launch keys/time, pause before the results, fade time, Skip Base, Show Main Menu At Game Start, Show Intro At Game Start, Show Controls At First Dive, Show Extraction Tips At First Stun | menus and popups, how the sub moves/fights/dies, HUD values |
+| **GameFlow** | the phase ((MainMenu →) (Intro →) AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → reload) and every move between phases; who controls the sub; when the run starts; what ends a dive and why (`DiveEndReason`); pausing (Escape, only while Diving) and freezing the world (`Time.timeScale`: while paused and behind the results); which pause page shows (`PausePage`: Menu, Tutorial, Map) and going back between them (M opens the map); the popups that open by themselves once per game start (main menu, intro); when the Profile is loaded and saved; starting a new journal (deleting the save) and quitting; the screen fade; the scene reload. Inspector: InputReader, RunState, Profile, launch keys/time, pause before the results, fade time, Skip Base, Show Main Menu At Game Start, Show Intro At Game Start | menus and popups, how the sub moves/fights/dies, HUD values |
 | **MainMenu** | the main menu page (contents, the researcher's last entry, the player's notes from the Profile), its motion (sway, bubbles), changing what the page says (settings, the "Tear out every page?" check: the old text washes out, the new soaks in) and its leaving animation. Shown during MainMenu. Inspector: Profile, sway, bubbles, wash and leave times | deciding phases, deleting the save or quitting (it only *asks* `ContinueFromMainMenu()`, `StartNewJournal()`, `QuitGame()`) |
 | **BaseScreen** | the base menus, the ShoreView / LoadoutView cameras, the weapon picks (put on the sub; when the base opens, the saved loadout first), the upgrade page (cards and details from the `UpgradeTree`). Shown only AtBase (hidden during MainMenu and Intro, shore camera on); closes itself (cameras off) when the phase moves past the base | deciding phases, controlling the sub (it only *asks* `GameFlow.StartDive()` and `GameFlow.BuyUpgrade()`), deciding what can be bought (the `UpgradeTree`), saving |
-| **Hud** | showing the RunState's values. Hidden during MainMenu, Intro and AtBase | changing anything |
+| **Hud** | showing the RunState's values; the mouse pointer (the crosshair replaces the system's arrow for the whole game, menus too, set once at start). Hidden during MainMenu, Intro and AtBase (the crosshair stays). Inspector: RunState, Crosshair, cooldown ring colours | changing anything |
 | **ResultsScreen** | the popup after a dive: why it ended (from GameFlow), salvage and deepest depth (from the RunState). Shown during Results and ReturningToBase | deciding anything (RETURN TO BASE only *asks* `GameFlow.ReturnToBase()`) |
-| **PauseMenu** | the pause menu page (RESUME, CONTROLS, MAP, END DIVE), the controls page, the extraction tips, the intro. Pages shown while `GetPausePage()` is Menu / Controls / ExtractionTips; the intro while the phase is Intro | pausing, resuming, switching pages or ending anything (the keys are GameFlow's; the buttons only *ask* `Resume()`, `OpenPausePage()`, `ClosePausePage()`, `EndDiveEarly()`, `CloseIntro()`) |
+| **PauseMenu** | the pause menu page (RESUME, TUTORIAL, MAP, END DIVE), the tutorial page (which tutorial is picked, which are locked: their upgrade not owned in the Profile; the camera that films the picked tutorial's stage), the intro. Pages shown while `GetPausePage()` is Menu / Tutorial; the intro while the phase is Intro. Inspector: Tutorials, Profile, UpgradeTree | pausing, resuming, switching pages or ending anything (the keys are GameFlow's; the buttons only *ask* `Resume()`, `OpenPausePage()`, `ClosePausePage()`, `EndDiveEarly()`, `CloseIntro()`), changing the Profile |
 | **MapScreen** | the map popup; the map's ink drawing of the level and how much of it the sub has revealed this dive. Inspector: reveal radius and softness, background, water and ink colors. Shown while `GetPausePage()` is Map | opening or closing itself (CLOSE only *asks* `ClosePausePage()`), knowing how the level is built (asks the DiveDirector and each Room's `GetRockOutlines`) |
 | **Submarine** | how the sub moves, aims, fires, takes damage, uses air and gets destroyed (and whether the air or the hull gave out); writing the RunState | knowing that GameFlow, the base or phases exist |
 | **DiveExit** | where the level's exit is (a box, no physics) | ending the dive, knowing about the sub (GameFlow asks `IsInsideAny`) |
@@ -209,9 +214,8 @@ Every class header repeats its line here as **Owns / Never does / To change…**
                   Profile  ◄──loads, saves loadout + salvage── GameFlow;  ◄──reads── BaseScreen   (save file: profile.json)
 ```
 Not drawn: the MapScreen also reads the DiveDirector (`GetRooms`, `GetDoorLinks`), each Room's wall outlines
-(`GetRockOutlines`) and the sub's position (`Submarine.Current`). GameFlow also polls `Enemy.AnyStunned()` while
-diving (to open the extraction tips) and reads the Main Camera's CinemachineBrain (`IsBlending`, to wait for the
-launch to come to rest).
+(`GetRockOutlines`) and the sub's position (`Submarine.Current`). The PauseMenu also reads the Profile (owned
+upgrades, for the tutorial locks) and the UpgradeTree (the name of the upgrade a locked tutorial needs).
 Nothing points upward: the Submarine and DiveExit never call GameFlow, GameFlow never calls a screen.
 Planned: `Enemy ──(died)──► Room` (the room that spawned it); `DiveDirector ──polls IsBeaten()──► Room`;
 `Pickup ──(touched by Submarine)──► run`.
@@ -252,7 +256,7 @@ Scene starts (Game scene: the base on the surface, the dive below it)
 
   MainMenu    (once per game start) the sinking journal page covers the screen; base menus hidden; the Sub waits
      │  NEW JOURNAL → "Tear them out" ───MainMenu asks──► GameFlow.StartNewJournal(): save deleted, scene reloads
-     │                                    (the intro, controls and tips show again; the main menu doesn't)
+     │                                    (the intro shows again; the main menu doesn't)
      │  QUIT ───MainMenu asks──► GameFlow.QuitGame() (stops Play mode in the editor)
      │  CONTINUE ───MainMenu asks──► GameFlow.ContinueFromMainMenu(); the page floats up and fades out over the next phase
   Intro       (once per game start) the intro popup (PauseMenu) over the shore view; base menus hidden; the Sub waits
@@ -265,13 +269,10 @@ Scene starts (Game scene: the base on the surface, the dive below it)
      │        entrance, then straight down through it to a stop at the landing point;
      │        BaseScreen sees the phase, closes itself and switches its cameras off → blend to DiveCamera (zoom out)
      │  sub landed (or launch took too long) ──► sub.SetPlayerControl(true)
-     │    (when the controls page is due: only once the sub has stopped and the camera has finished blending)
   Diving      the player controls the Sub; Hud shows the RunState; (planned: the DiveDirector's rooms below, section 9)
-     │        (the first dive since the game started: the controls page opens first, paused; closing it starts the dive)
-     │        (the first stun since the game started: the extraction tips open, paused; GOT IT → back to the dive)
      │        Escape ⇄ paused: the world freezes, the player loses control, PauseMenu shows; the phase stays Diving
      │          RESUME (or Escape) → back to the dive;  END DIVE → EndDiveEarly() → straight to Results (EndedEarly)
-     │          CONTROLS / MAP → that page; its CLOSE (or Escape) → back to the menu
+     │          TUTORIAL / MAP → that page; its X / CLOSE (or Escape) → back to the menu
      │        M ⇄ paused on the map (MapScreen); M, Escape or CLOSE → back to the dive
      │  GameFlow ends the dive when:  the sub is back inside a DiveExit (after having left it) → ReachedExit
      │                                sub.IsDestroyed() → RanOutOfOxygen() ? OutOfOxygen : HullDestroyed
@@ -329,8 +330,9 @@ No key changes: pressing a slot's key again steps to its next weapon, however ma
 ### Change or add a key
 1. The action and its binding in `DepthsControls.inputactions` (Unity rewrites `DepthsControls.cs` when you save it).
 2. A new action also needs a method in `InputReader` (like `MapPressedThisFrame()`), and whoever reads it.
-3. The controls page in `Pause.uxml` (marked `CHANGE CHECKLIST`): its keys are typed in by hand, so the page
-   shows the old key until you change its row. Same for E on the extraction tips page, just below it.
+3. The tutorials in `_Depth/Data/Tutorials/Tutorials.asset`: their big lines name the keys by hand ("Fire  LEFT
+   CLICK"), so a tutorial shows the old key until you change its line. If its animation shows the keycap, change the
+   art in its stage prefab too.
 
 ### Add a way for a dive to end
 1. A value in `DiveEndReason` (in `GameFlow.cs`, marked `CHANGE CHECKLIST`).
@@ -357,13 +359,17 @@ No key changes: pressing a slot's key again steps to its next weapon, however ma
 The UXML `name` and the constant at the top of the screen's script must match (`Hud.cs`, `BaseScreen.cs`,
 `ResultsScreen.cs`, `PauseMenu.cs`, `MapScreen.cs`, `GameFlow.cs` for `Fade.uxml`). Same for USS classes set from code (`slot--active` and the `weapon-card--…` classes in `Hud.cs`, the `map-…` classes of `Map.uss` in `MapScreen.cs`).
 
+### Change the shape of the tutorial picture
+The tutorial animations are filmed 16:9 and shown in a 16:9 box. Change all three together, or the picture stretches:
+1. `TutorialStage.Aspect` (the frame drawn in the Scene view).
+2. `StagePictureWidth` / `StagePictureHeight` in `PauseMenu.cs` (the filmed picture).
+3. `.tutorial-stage` width and height in `Popup.uss` (the box on the page).
+
 ### Add a scene with a sub (e.g. a test arena)
 1. The GameFlow prefab (tick **Skip Base** if the scene has no base), the Sub, a DiveCamera, the HUD,
    the ResultScreen prefab (or the dive can end but nothing offers RETURN TO BASE), the PauseMenu prefab
    (or Escape freezes the game with no menu; Escape still resumes), the MapScreen prefab (or M and MAP freeze
-   the game with nothing shown; Escape still resumes). Untick GameFlow's **Show Controls At First
-   Dive** and **Show Extraction Tips At First Stun** if those popups shouldn't open every time you press Play there
-   (the intro never opens with Skip Base).
+   the game with nothing shown; Escape still resumes). The main menu and the intro never open with Skip Base.
 2. A **DiveExit** at the zone's entrance, where the DiveDirector is (optional in test scenes: without one, only losing the sub ends a dive).
 3. Add the scene to **File > Build Profiles > Scene List**: the return-to-base reload uses the build index.
 
@@ -445,8 +451,8 @@ If you give the DiveCamera a priority, raise those two.
    dodge is never blocked. See `DrummerPhase`. A phase whose answer is plain swimming (`ChargePhase`) must give the
    sub enough time to swim it, even at its slowest (up or down).
 5. An asset of it in `_Depth/Data/Extraction`, dragged into the **Phases** list of a `TugProfile`. `TugDuel` doesn't change.
-6. A move that needs a new kind of answer: add a sentence to the extraction tips paragraph in `Pause.uxml` (marked
-   `CHANGE CHECKLIST`). It describes the moves by behavior (pulls away, lunges), not by color.
+6. A move that needs a new kind of answer: a tutorial for it in `Tutorials.asset` (group Duel, locked by the
+   upgrade of the claw that meets it), with a stage prefab that shows the warning and the answer.
 
 ### Tune a creature's duel
 1. Each creature's numbers are in a pair of assets in `_Depth/Data/Extraction` (e.g. `CrabTug` + `CrabDrummer`).
@@ -492,15 +498,17 @@ for runtime copies, for upgrades: see "How upgrades reach the game". The arrays 
 | when the sub dies, how air drains | `Submarine` (`Hit`, `UpdateOxygen`, `DestroySub`) |
 | when the game can be paused | `GameFlow.OpenPausePage()` |
 | what Escape and M do, where closing a page goes | `GameFlow.UpdatePauseKeys()`, `GameFlow.ClosePausePage()` |
-| when the popups open by themselves (intro, controls, extraction tips), switching them off | `GameFlow`: `Start()`, `BeginDiving()` + `UpdateLaunching()`, `UpdateDiving()` (+ the tick boxes under "Popups that open by themselves") |
+| when the popups open by themselves (main menu, intro), switching them off | `GameFlow.Start()` (+ the tick boxes under "Popups that open by themselves") |
 | when the world is frozen | `GameFlow.FreezeWorldWhenNeeded()` |
-| the pause and map keys | the **Menu** map in `DepthsControls.inputactions` (then the controls page: checklist "Change or add a key") |
+| the pause and map keys | the **Menu** map in `DepthsControls.inputactions` (then the tutorials: checklist "Change or add a key") |
 | when the HUD / base menu / results popup is visible | that screen's visibility rule |
+| the mouse pointer's picture | `Art/UI/cursor.png` (the HUD prefab's **Crosshair**; the import settings it needs are on the field's tooltip). The cooldown ring goes around it: keep `.cooldown-ring` in `Hud.uss` about 20 px bigger. The Shoot tutorial uses the same picture |
 | the base menus, weapon choices | `BaseScreen` + `Base.uxml` |
 | the results popup's text | `ResultsScreen` + `Results.uxml` |
 | when progress is saved | `GameFlow`, "Saved progress" section (`SaveLoadout` when the dive starts, `SaveDiveResults` when the results open) |
 | the save file's name, where it is, how it's read | `Profile` |
-| the pause menu's buttons and text, the controls page, the intro and extraction tips text | `PauseMenu` + `Pause.uxml` |
+| the pause menu's buttons and text, the tutorial page's layout, the intro text | `PauseMenu` + `Pause.uxml` |
+| a tutorial: its text, group, lock, animation; add one or change the order | `_Depth/Data/Tutorials/Tutorials.asset`; its animation is a prefab with a `TutorialStage` (how to make one: `TutorialStage.cs` header) |
 | the map's brush (how far it reveals, how soft), its background, water and ink colors | the MapScreen prefab's Inspector |
 | how thick and wobbly the map's ink is | `MapScreen` constants (`InkWidth`, `SketchWidth`, `SketchWobble`, `SketchAlpha`) |
 | what the map shows, how it reveals | `MapScreen` (`BuildDrawing`, `DrawLevel`, `RevealAroundSub`) |
@@ -708,6 +716,9 @@ back toward the target.
   on, the phase asks the creature to aim at its target (`HasAim`, `GetAimPoint`): the worm swims around like a snake and charges head first, the crab doesn't turn.
 - The dodge (Space) is a burst of speed on a cooldown, with no immunity. It only pulls the creature when it answers a
   surge: a free pull would let mashing win. Dodging away from the creature pulls it furthest, because the rope stays tight.
+  It leaves afterimages (only looks, `Submarine.Visuals.cs`): `dashAfterimageCount` tinted copies of the hull, left
+  `dashAfterimageInterval` apart along the dash, each fading over `dashAfterimageFadeTime`. The copies are scene
+  objects of their own (not under the sub) so they stay behind, and are reused dash after dash.
 - The rope is only looks (`Claw.Rope.cs`): it follows the real distance and never pulls anything. It doesn't collide
   with walls.
 - On success `Enemy.Extract()` returns `EnemyData.salvageAmount`; the enemy flees for
@@ -866,31 +877,43 @@ back toward the target.
   END DIVE. END DIVE ends the dive with `DiveEndReason.EndedEarly` and opens the results popup **at once**
   (no `DiveEnding` pause: there's nothing to watch, and the world stays frozen the whole time). Salvage is kept.
 - Both popups share `Popup.uss`, so the pause menu and the results always look the same.
-- **Pages of the pause (menu, controls, map):** the controls and the map are pages of the pause, not new phases:
+- **Pages of the pause (menu, tutorial, map):** the tutorial and the map are pages of the pause, not new phases:
   they freeze the world like the menu, so the player can read them safely mid-fight. `GameFlow` keeps which page
   shows (`PausePage`; `IsPaused()` = the page isn't None) and the page the pause **started on**. Closing a page goes
-  back to that start page, and closing the start page resumes. So CONTROLS / MAP from the menu come back to the
-  menu, while the map opened with M (or the controls at the first dive) goes straight back to the dive. One rule
+  back to that start page, and closing the start page resumes. So TUTORIAL / MAP from the menu come back to the
+  menu, while the map opened with M goes straight back to the dive. One rule
   covers Escape, M and every CLOSE button.
-- **Popups that open by themselves (the tutorial):** three short popups, each **once per game start**, not per
-  dive: a static flag each survives the scene reload after each dive, and is reset when Play mode starts (domain
-  reload is off). Each has a tick box on GameFlow (header "Popups that open by themselves"), so developers can
-  switch them off.
+- **Popups that open by themselves:** the main menu and the intro, each **once per game start**, not per dive: a
+  static flag each survives the scene reload after each dive, and is reset when Play mode starts (domain reload is
+  off). Each has a tick box on GameFlow (header "Popups that open by themselves"), so developers can switch them off.
   - **Intro** (the goal: dive deep; stun creatures, extract their resources): before the base, as its own phase
     (`GamePhase.Intro`), because pausing only exists during the dive. The base menus wait hidden behind it, with the
-    shore camera already on; START opens the base. Not shown with Skip Base.
-  - **Controls** (the keys): the first time the player takes over the sub. It waits until the launch has **come to
-    rest** (the sub stopped on the landing point, the camera done blending), so the page doesn't freeze the picture
-    mid-move. Without the page, the player takes over as soon as the sub reaches the landing (one smooth move).
-  - **Extraction tips** (switch to the claw, swim away to pull; then a short hint paragraph: it warns before it
-    fights back, a perfectly timed dodge when it pulls away, get out of its way when it lunges): a page of the pause
-    (`PausePage.ExtractionTips`), opened the first time any creature is stunned. GameFlow polls
-    `Enemy.AnyStunned()`; enemies register themselves in a list, like `DiveExit`.
-  - All three live in `Pause.uxml` / `PauseMenu` with the other popups (no extra screen to set up per scene). Text is
-    kept to a few words per line: players skip long text.
-  The tips say there are two moves and how to answer each, without naming them or the warning colors, so the player
-  still learns to read the creature. The keys on the controls page (and E on the tips) are typed into `Pause.uxml` by hand, so they read well
-  ("hold to aim the claw"); the price is checklist "Change or add a key".
+    shore camera already on; START opens the base. Not shown with Skip Base. It lives in `Pause.uxml` / `PauseMenu`
+    with the other popups (no extra screen to set up per scene).
+- **Tutorials: small animations, few words (team decision).** Players don't read, so each tutorial teaches one thing
+  with a looping animation made of the game's real art, and a caption in the upgrade page's style: one or two big
+  lines whose stamp-coloured part is what to remember ("Fire  LEFT CLICK", "It sparkles  SPACE"), the tutorial's
+  name small above, one quiet sentence below. They are a page of the pause (TUTORIAL), which replaced the old
+  controls page; the old controls and extraction tips popups are gone. Opening a tutorial by itself at the right
+  moment (the first dive, the first stun) is not built yet.
+  - **The list:** in the `TutorialList` asset (`_Depth/Data/Tutorials/Tutorials.asset`), in four groups: Basics
+    (Move, Shoot, Stun, Change weapon, Dash, Pause), Extraction (Fire the claw, Pull, Which claw), Duel (Lunge, Surge), Dive
+    (Air & hull, Map). Stat upgrades (Rapid fire, Long line, Thrusters...) get no tutorial: the upgrade page says
+    what they do.
+  - **Locked tutorials:** a tutorial can need an upgrade (`needsUpgrade`, an `UpgradeTree` id): Dash needs Dash, and
+    the duel moves need the Hook, because only crabs and worms (the Hook's creatures) fight on the rope. A locked one
+    stays in the list in faded pencil with a lock and the upgrade's name, like a locked upgrade card; picking it
+    shows its first frame under a lock and "Unlock HOOK". Which claw is always open: it explains why the Harpoon
+    bounces off a crab before the player owns the Hook.
+  - **How the animation reaches the page:** each tutorial's animation is a prefab with a `TutorialStage` on its
+    root, animated in the Animation window (sprites only, no gameplay scripts; picture-only prefabs like the Stun
+    Meter and the stun effect are fine). They live in `_Depth/Prefabs/Tutorials`, one prefab + clip + controller each;
+    a key is a copy of the shared `Keycap` prefab there, the mouse is `Art/UI/mouse_*.png`. They are edited by hand
+    in the prefab and the Animation window (no builder menu). The `PauseMenu` makes the picked one
+    far above the level (y = 3000, where no other camera looks), films it with its own camera into a 16:9
+    RenderTexture, and shows that as the background of the page's picture box. The game is paused, so the stage
+    switches its Animators to Unscaled Time. Why not a video file: the stage uses the real sprites, so when the art
+    changes the tutorials change with it, and there's no video to re-record.
 - **The map: drawn at the start, revealed by a brush** (team decision, like Dead Cells). Not room by room: when
   the level is built, the `MapScreen` draws the whole level, then hides it under fog. The sub reveals it as it swims.
 - **The map is hand-drawn, not pixel art** (team decision: it must match the game's hand-drawn, inked look):
@@ -958,7 +981,7 @@ back toward the target.
 Upgrades are bought at the base with banked salvage. There are two places to buy them: a **skill tree** for
 weapons and the dash, and a separate **hull and oxygen menu** for plain stat levels.
 
-**Dash, not dodge (team decision):** players see the Space move as **Dash** everywhere (HUD, controls page, tips,
+**Dash, not dodge (team decision):** players see the Space move as **Dash** everywhere (HUD, tutorials,
 upgrade page): "dodge" made players think it only worked in combat. The code still says "dodge" (`dodgeSpeed`,
 `UpdateDodge`, `DrummerPhase.dodgeWindow`, the `Dodge` input action); the upgrade code, written after the rename,
 says "dash".

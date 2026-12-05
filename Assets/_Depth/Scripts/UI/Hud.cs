@@ -8,13 +8,18 @@ using UnityEngine.UIElements;
 namespace Depths.UI
 {
     /// <summary>
-    /// THE DIVE HUD: hull, salvage, depth, weapon slots, dash, oxygen and the extraction meter.
+    /// THE DIVE HUD: hull, salvage, depth, weapon slots, dash, oxygen and the extraction meter. Also the mouse
+    /// pointer: the crosshair (Art/UI/cursor.png) replaces the system's arrow for the whole game, menus too.
     ///
-    /// Owns: showing the RunState's values (read every frame).
+    /// Owns: showing the RunState's values (read every frame), and setting the mouse pointer once at the start.
     /// Never does: change the game. It only reads the RunState and GameFlow's phase.
     ///
     /// Visibility rule: hidden while GameFlow's phase is MainMenu, Intro or AtBase; shown from the launch on, also behind the
-    /// results popup (the screen fade is drawn by GameFlow, not here).
+    /// results popup (the screen fade is drawn by GameFlow, not here). The crosshair is always shown.
+    ///
+    /// CHANGE CHECKLIST (crosshair size): the cooldown ring (.cooldown-ring in Hud.uss) is drawn around the
+    /// crosshair, so it must stay bigger than the crosshair picture. A new picture also needs the import settings
+    /// listed on the Crosshair field's tooltip.
     ///
     /// The layout is in _Depth/UI/Hud.uxml and its looks in Hud.uss. This script finds the elements
     /// by the names given in Hud.uxml (the constants below) and fills in their values.
@@ -26,6 +31,12 @@ namespace Depths.UI
     public class Hud : MonoBehaviour
     {
         [SerializeField] private RunState run;
+
+        [Header("Mouse pointer")]
+        [Tooltip("The picture shown instead of the system's mouse arrow, for the whole game. The middle of the " +
+                 "picture is the point that aims and clicks. Import settings it needs: Read/Write ticked, " +
+                 "Compression None, no Mip Maps. Empty = the system's arrow.")]
+        [SerializeField] private Texture2D crosshair;
 
         [Header("Cooldown ring (around the mouse)")]
         [Tooltip("The part of the ring that has filled up (the cooldown that has run out). The journal paper.")]
@@ -168,11 +179,26 @@ namespace Depths.UI
         // Start runs after every object's OnEnable, so a GameFlow in the scene has registered itself by now.
         private void Start()
         {
+            ShowCrosshair();
+
             if (GameFlow.Current == null)
             {
                 Debug.LogError("Hud: the scene needs a GameFlow.");
                 enabled = false;
             }
+        }
+
+        // Puts the crosshair in place of the system's mouse arrow. Its hot spot (the point that clicks) is the
+        // picture's middle, counted from its top left corner. It stays until the game closes.
+        private void ShowCrosshair()
+        {
+            if (crosshair == null)
+            {
+                Debug.LogWarning("Hud: no Crosshair picture assigned, the system's mouse arrow is used.");
+                return;
+            }
+            Vector2 middle = new Vector2(crosshair.width / 2f, crosshair.height / 2f);
+            UnityEngine.Cursor.SetCursor(crosshair, middle, CursorMode.Auto);  // UnityEngine's, not UI Toolkit's Cursor
         }
 
         // Show the current values. Reading a few numbers every frame is cheap and keeps this simple.

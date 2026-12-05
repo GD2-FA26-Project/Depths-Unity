@@ -70,7 +70,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Core.GameFlow
   skipBase: 0
-  showControlsAtFirstDive: 1
   input: {fileID: 11400000, guid: 31c75e838d75b23488979d49be19089b, type: 2}
   run: {fileID: 11400000, guid: 9a04ae5b28ac27042ba5739469c45ffd, type: 2}
   profile: {fileID: 11400000, guid: a0a34f61c9b624b419e5603676a51fcb, type: 2}

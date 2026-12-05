@@ -37,7 +37,8 @@ namespace Depths.Player
     ///   - Submarine.Health.cs    the hull (hits, invulnerability after a hit) and the oxygen (drains while
     ///                            the player has control): at 0 the sub is destroyed.
     ///   - Submarine.Visuals.cs   the hull faces where it moves (on the rope: away from the creature while pulling)
-    ///                            and shakes while pulling hard; it blinks after a hit; HUD-only values (depth).
+    ///                            and shakes while pulling hard; it blinks after a hit; a dash leaves fading
+    ///                            afterimages of the hull; HUD-only values (depth).
     ///   - Submarine.Cheats.cs    testing only: the hooks the DevCheats panel uses (no damage, endless air, no
     ///                            cooldowns, refill, teleport, win the tug). Never called by game code.
     /// This file also applies the player's upgrades when a dive starts (StartRun → "Upgrades" section): the
@@ -108,6 +109,19 @@ namespace Depths.Player
 
         [Tooltip("Seconds before the sub can dash again.")]
         [SerializeField] private float dodgeCooldown = 1.2f;
+
+        [Tooltip("How many afterimages (faded copies of the hull) a dash leaves along its path. 0 = none.")]
+        [Min(0)]
+        [SerializeField] private int dashAfterimageCount = 3;
+
+        [Tooltip("Seconds between two afterimages of one dash. The first appears the moment the dash starts.")]
+        [SerializeField] private float dashAfterimageInterval = 0.07f;
+
+        [Tooltip("Seconds an afterimage takes to fade away.")]
+        [SerializeField] private float dashAfterimageFadeTime = 0.45f;
+
+        [Tooltip("The afterimage's tint. Its alpha is how see-through it starts (0.45 = a bit less than half).")]
+        [SerializeField] private Color dashAfterimageColor = new Color(0.85f, 0.93f, 1f, 0.45f);
 
         [Header("Aiming")]
         [Tooltip("The object that rotates. Place it at the mount point on the hull.")]
@@ -222,6 +236,11 @@ namespace Depths.Player
         private float nextExtractionFireTime;        // Weapons
         private float nextDodgeTime;                 // Movement; Visuals (the HUD's dodge bar)
         private int dodgeCount;                      // Movement
+        private int dashAfterimagesLeft;             // Movement starts a dash's afterimages; Visuals places them
+        private float nextDashAfterimageTime;        // Visuals; when the next afterimage of this dash appears
+        private SpriteRenderer[] dashAfterimages;    // Visuals; the copies of the hull, reused dash after dash
+        private float[] dashAfterimageStartTimes;    // Visuals; when each one appeared (it fades from then)
+        private int nextDashAfterimage;              // Visuals; which copy the next afterimage uses
         private float accelerationBoost = 1f;        // Movement; used up by the next physics step
         private Claw activeClaw;                     // Weapons; the claw that is out right now, or null
         private float aimHoldStartTime = -1f;        // Weapons; when left click went down in the extraction slot; -1 = not held
@@ -266,6 +285,7 @@ namespace Depths.Player
             hullRestPosition = hullRenderer.transform.localPosition;
             weaponRestPosition = weaponRenderer.transform.localPosition;
             RememberHullAttachments();         // Submarine.Visuals.cs
+            CreateDashAfterimages();           // Submarine.Visuals.cs
 
             CheckWeaponSetup();               // Submarine.Weapons.cs
             ResetWeaponSelection();            // Submarine.Weapons.cs; shows the first stun weapon on the turret
@@ -289,6 +309,12 @@ namespace Depths.Player
             }
         }
 
+        // The afterimages aren't children of the sub (they stay where it was), so they go away with it here.
+        private void OnDestroy()
+        {
+            DestroyDashAfterimages();          // Submarine.Visuals.cs
+        }
+
         // Physics goes in FixedUpdate, which runs in step with the physics engine.
         private void FixedUpdate()
         {
@@ -302,6 +328,8 @@ namespace Depths.Player
         // Everything the player sees goes in Update, which runs once per rendered frame.
         private void Update()
         {
+            UpdateDashAfterimages();           // Submarine.Visuals.cs; first, so the last ones still fade if the sub is destroyed
+
             if (isDestroyed)
             {
                 return;

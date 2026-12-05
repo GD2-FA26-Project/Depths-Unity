@@ -380,13 +380,15 @@
 /* ---------- Cooldown ring (around the mouse) ----------
    Shown while the active slot is reloading, and drawn by Hud.cs: a dark ring that fills up in paper colour as the
    cooldown runs out (its colours and line width are on the HUD prefab's Hud component). Hud.cs moves it to the
-   mouse every frame; the translate centers it there. */
+   mouse every frame; the translate centers it there.
+   CHANGE CHECKLIST: it sits around the crosshair (Art/UI/cursor.png, 44 px), so keep it about 20 px bigger
+   than the crosshair or the ring covers it. */
 .cooldown-ring {
     position: absolute;
     left: 0;
     top: 0;
-    width: 52px;
-    height: 52px;
+    width: 64px;
+    height: 64px;
     translate: -50% -50%;
     display: none;
 }
