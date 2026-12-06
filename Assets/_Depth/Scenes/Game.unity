@@ -3212,8 +3212,8 @@ MonoBehaviour:
   m_Spline:
     m_IsOpenEnded: 0
     m_ControlPoints:
-    - position: {x: 24.564905, y: 35.50341, z: 0}
-      leftTangent: {x: -5.00502, y: -0.094322205, z: 0}
+    - position: {x: 17.04354, y: 34.28296, z: 0}
+      leftTangent: {x: -2.5349197, y: -0.047771454, z: 0}
       rightTangent: {x: 5.0050545, y: 0.094322205, z: 0}
       mode: 1
       height: 1
@@ -3524,9 +3524,17 @@ MonoBehaviour:
       spriteIndex: 0
       corner: 1
       m_CornerMode: 1
-    - position: {x: 3.2887049, y: 35.557957, z: 0}
-      leftTangent: {x: -4.9921103, y: 0.08854675, z: 0}
-      rightTangent: {x: 4.992111, y: -0.08853912, z: 0}
+    - position: {x: 4.253709, y: 25.53893, z: 0}
+      leftTangent: {x: -4.9921103, y: 0.08854294, z: 0}
+      rightTangent: {x: 2.4637294, y: -0.04369545, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 1
+      m_CornerMode: 1
+    - position: {x: 16.04583, y: 27.10617, z: 0}
+      leftTangent: {x: -1.9226179, y: -2.156187, z: 0}
+      rightTangent: {x: 1.9731026, y: 2.2124634, z: 0}
       mode: 1
       height: 1
       spriteIndex: 0
@@ -3617,8 +3625,8 @@ SpriteShapeRenderer:
   - {fileID: 21300000, guid: 608e61deb05c54660bebf5a4dd2ee02d, type: 3}
   - {fileID: 21300000, guid: 608e61deb05c54660bebf5a4dd2ee02d, type: 3}
   m_LocalAABB:
-    m_Center: {x: 13.729895, y: 40.011887, z: 0}
-    m_Extent: {x: 15.184887, y: 4.555933, z: 0}
+    m_Center: {x: 13.705397, y: 35.007248, z: 0}
+    m_Extent: {x: 15.160388, y: 9.560572, z: 0}
   m_SpriteSortPoint: 0
 --- !u!4 &1475851165 stripped
 Transform:

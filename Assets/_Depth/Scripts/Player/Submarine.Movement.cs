@@ -125,6 +125,7 @@ namespace Depths.Player
             if (!playerControl && autoPath != null)
             {
                 FollowAutoPath();
+                UpdateEngineSound(); // The launch glide hums like normal driving.
                 return;
             }
 
@@ -224,6 +225,7 @@ namespace Depths.Player
             dodgeCount++;
             body.linearVelocity += GetDodgeDirection() * dodgeSpeed;
             StartDashAfterimages();            // Submarine.Visuals.cs
+            PlayDodgeBubbles(GetDodgeDirection()); // Submarine.Visuals.cs
         }
 
         // The direction of the held keys, length 1. No key held: the way the hull is facing.

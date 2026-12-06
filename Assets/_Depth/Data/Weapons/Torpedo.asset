@@ -22,7 +22,7 @@ MonoBehaviour:
   chainClawGap: 0.3
   ropeStart: 0.8
   kind: 0
-  projectilePrefab: {fileID: 7304942735712358378, guid: 857d59d9a814f2c49ba6c355f56f8405, type: 3}
+  projectilePrefab: {fileID: 7304942735712358378, guid: e007d32d926c4079a3ad73ab37558d92, type: 3}
   clawPrefab: {fileID: 0}
   fireCooldown: 2
   muzzleDistance: 1.1
@@ -30,6 +30,8 @@ MonoBehaviour:
   projectileLifetime: 2.5
   stun: 35
   push: 5
+  trailBubbles: 3
+  impactSize: 2
   clawRange: 9
   aimArc: 45
   pullSpeed: 3

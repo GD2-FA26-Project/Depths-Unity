@@ -38,7 +38,8 @@ namespace Depths.Player
     ///                            the player has control): at 0 the sub is destroyed.
     ///   - Submarine.Visuals.cs   the hull faces where it moves (on the rope: away from the creature while pulling)
     ///                            and shakes while pulling hard; it blinks after a hit; a dash leaves fading
-    ///                            afterimages of the hull; HUD-only values (depth).
+    ///                            afterimages of the hull; bubbles (propeller, dodge, leak when the hull is low)
+    ///                            and hull shards (hits, destruction); HUD-only values (depth).
     ///   - Submarine.Cheats.cs    testing only: the hooks the DevCheats panel uses (no damage, endless air, no
     ///                            cooldowns, refill, teleport, win the tug). Never called by game code.
     /// This file also applies the player's upgrades when a dive starts (StartRun → "Upgrades" section): the
@@ -199,6 +200,33 @@ namespace Depths.Player
                  "A looser rope shakes it less. 0 = no shake.")]
         [SerializeField] private float pullShake = 0.06f;
 
+        [Header("Bubbles and shards")]
+        [Tooltip("Bubbles per second from the propeller at top speed: fewer when slower, none while the sub drifts. " +
+                 "0 = none.")]
+        [SerializeField] private float thrusterBubbles = 30f;
+
+        [Tooltip("How many bubbles a dodge throws out behind the sub.")]
+        [SerializeField] private int dodgeBubbles = 25;
+
+        [Tooltip("How many hull shards a hit knocks off, with a puff of half as many bubbles. When the sub is " +
+                 "destroyed it bursts with three times as many.")]
+        [SerializeField] private int hitShards = 12;
+
+        [Tooltip("Below this much hull (0.35 = 35%) air leaks out of a crack in the hull: a thin stream of bubbles, " +
+                 "faster the lower the hull. 0 = never.")]
+        [Range(0f, 1f)]
+        [SerializeField] private float leakBelowHull = 0.35f;
+
+        [Tooltip("Bubbles per second the leak lets out when the hull is almost gone.")]
+        [SerializeField] private float leakBubbles = 12f;
+
+        [Tooltip("The bubbles' color; alpha = how visible they are.")]
+        [SerializeField] private Color bubbleColor = new Color(0.8f, 0.92f, 1f, 0.7f);
+
+        [Tooltip("The shards' colors, like the hull's paint: each shard is one or the other.")]
+        [SerializeField] private Color shardColor = new Color(0.85f, 0.88f, 0.9f);
+        [SerializeField] private Color shardAccentColor = new Color(0.95f, 0.55f, 0.15f);
+
         [Header("Audio Non-Constant")]
         [SerializeField] private AudioSource sfxSource;
 
@@ -264,6 +292,11 @@ namespace Depths.Player
         private Vector3[] attachmentRestPositions;   // Visuals; where each sits when the sub faces right
         private Quaternion[] attachmentRestRotations; // Visuals; how each is turned when the sub faces right
         private bool attachmentsMirrored;            // Visuals; true while they are set up for facing left
+        private ParticleSystem bubbleSystem;         // Visuals; every bubble the sub makes (propeller, dodge, hits, leak)
+        private ParticleSystem shardSystem;          // Visuals; the hull shards hits knock off
+        private float thrusterBubblesOwed;           // Visuals; propeller bubbles due but not made yet (a fraction each frame)
+        private float leakBubblesOwed;               // Visuals; the same for the leak
+        private bool underwaterLastFrame;            // Visuals; was the hull below the sea surface last frame (for the splash)
         private bool isDestroyed;                    // Health; checked everywhere
         private bool ranOutOfOxygen;                 // Health; why it was destroyed: true = air, false = hull
         private bool playerControl;                  // this file; starts false: the sub only moves once SetPlayerControl(true) is called
@@ -293,6 +326,7 @@ namespace Depths.Player
             weaponRestPosition = weaponRenderer.transform.localPosition;
             RememberHullAttachments();         // Submarine.Visuals.cs
             CreateDashAfterimages();           // Submarine.Visuals.cs
+            CreateBubblesAndShards();          // Submarine.Visuals.cs
 
             CheckWeaponSetup();               // Submarine.Weapons.cs
             ResetWeaponSelection();            // Submarine.Weapons.cs; shows the first stun weapon on the turret
@@ -357,6 +391,7 @@ namespace Depths.Player
             UpdatePullShake();                 // Submarine.Visuals.cs
             UpdateHullFlash();                 // Submarine.Visuals.cs
             UpdateDamageBlink();               // Submarine.Visuals.cs
+            UpdateBubbles();                   // Submarine.Visuals.cs
         }
 
         // Called by Unity on the first physics step the sub touches another collider.

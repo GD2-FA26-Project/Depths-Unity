@@ -469,11 +469,14 @@ namespace Depths.Player
 
             // Zoom to fit: in a room narrower than the aim view (a wide screen), zoom in a bit more so it doesn't
             // show past the walls (see CameraDirector.FitViewToBox).
+            // The room's box comes from the collider's size, not its .bounds: the bounds collider is switched off
+            // (it only shapes the camera), and Unity gives a switched-off collider empty bounds.
             float size = GetAimCameraSize();
-            if (aimCameraBounds != null)
+            BoxCollider2D roomBox = aimCameraBounds as BoxCollider2D;
+            if (roomBox != null)
             {
-                Bounds box = aimCameraBounds.bounds;
-                Rect room = new Rect(box.min.x, box.min.y, box.size.x, box.size.y);
+                Vector2 center = roomBox.transform.TransformPoint(roomBox.offset);
+                Rect room = new Rect(center - roomBox.size / 2f, roomBox.size);
                 size = CameraDirector.FitViewToBox(size, room, mainCamera.aspect);
             }
             aimCamera.Lens.OrthographicSize = size;

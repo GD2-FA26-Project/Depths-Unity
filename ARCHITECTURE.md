@@ -82,7 +82,7 @@ Scripts/
 │                             being controlled from outside (planned: picking things up).
 │                             ONE class in partial files: Submarine.cs (every field, Unity events, control by
 │                             GameFlow), .Movement.cs, .Weapons.cs (aiming + slots + firing),
-│                             .Health.cs (hull + oxygen), .Visuals.cs (facing, pull shake, damage blink, HUD-only values),
+│                             .Health.cs (hull + oxygen), .Visuals.cs (facing, pull shake, damage blink, bubbles and hull shards, HUD-only values),
 │                             .Cheats.cs (testing hooks for DevCheats only)
 │
 ├── Combat/
@@ -115,10 +115,19 @@ Scripts/
 │   │                         the sea door is (planned: side branches)
 │   ├── DiveBackground.cs     [on the Main Camera] the water, the parallax background layers and the marine snow, darker with depth
 │   │                         (draws with _Depth/Shaders/BackgroundLayer.shader)
+│   ├── Effects.cs            [static, no object] every particle: the pictures (dot, bubble, shard, drawn in code), one
+│   │                         shared lit material per picture, particle systems scripts Emit into (MakeSystem,
+│   │                         MakeBubbleSystem, MakeShardSystem), and the one-off effects anything plays in one line:
+│   │                         Effects.Play(WallHit / EnemyHit / Stunned / Splash, point, direction, size), Effects.Trail
+│   │                         (a wake); the steady ones called every frame: Effects.Seep (rock bubbles), Effects.Spores.
+│   │                         No bubble above the sea surface (Effects.SurfaceY = 0). Used by Projectile, the enemy
+│   │                         bullets, Enemy (stunned), Coral (spores), Room (seeps), Submarine (its bubbles, the launch
+│   │                         splash) and DiveBackground
 │   ├── CameraDirector.cs     [on the DiveDirector's object] what the camera shows between rooms: room view / door view,
 │   │                         the switching buffer; makes the DoorCamera at start
 │   ├── Room.cs               one room prefab: size, doors and enemy spawn spots (read from its children), its painted
-│   │                         rock cells, what's wrong with it; spawns the enemies it's given; its camera bounds
+│   │                         rock cells, what's wrong with it; spawns the enemies it's given; its camera bounds;
+│   │                         its bubble seeps (a few floor spots it finds at start, bubbling while on screen)
 │   │                         (planned: spawning them when the sub enters, locking its doors)
 │   ├── RoomData.cs           [data] one room's tuning: prefab, type, weight, max uses, enemy combinations
 │   │                         (EnemyCombination lives here too) (planned: tier, depth window)
@@ -153,6 +162,8 @@ Scripts/
     │                         its big lines and sentence, its animation (Data/Tutorials)
     ├── TutorialStage.cs      the root of one tutorial's animation prefab: the frame the camera films, the water
     │                         colour, playing in real time while paused (Prefabs/Tutorials)
+    ├── UiClickSound.cs       the click sound of every button on every screen (each screen calls Watch(root));
+    │                         the sound is _Depth/Audio/Resources/UI_Click_Sound.mp3, loaded by name
     └── MapScreen.cs          the map popup (M, or MAP in the pause menu): the whole level drawn in ink at the start
                               of the dive, hidden under fog, revealed around the sub like a brush as it swims; the
                               sub's dot
@@ -363,7 +374,8 @@ No key changes: pressing a slot's key again steps to its next weapon, however ma
    over the intro popup), GameFlow 10.
    A new page of the pause (like the map) is a screen like this one that shows itself while `GetPausePage()` is
    its page: add a `PausePage` value too, and a way to open it (a pause-menu button or a key in GameFlow).
-5. Make it a prefab in `_Depth/Prefabs/UI/` and put it in every scene that needs it.
+5. If it has buttons, call `UiClickSound.Watch(root)` in its `Start` so they click like every other screen's.
+6. Make it a prefab in `_Depth/Prefabs/UI/` and put it in every scene that needs it.
 
 ### Rename or add a UI element that code uses
 The UXML `name` and the constant at the top of the screen's script must match (`Hud.cs`, `BaseScreen.cs`,
@@ -738,7 +750,8 @@ back toward the target.
   surge: a free pull would let mashing win. Dodging away from the creature pulls it furthest, because the rope stays tight.
   It leaves afterimages (only looks, `Submarine.Visuals.cs`): `dashAfterimageCount` tinted copies of the hull, left
   `dashAfterimageInterval` apart along the dash, each fading over `dashAfterimageFadeTime`. The copies are scene
-  objects of their own (not under the sub) so they stay behind, and are reused dash after dash.
+  objects of their own (not under the sub) so they stay behind, and are reused dash after dash. It also throws
+  `dodgeBubbles` bubbles out behind the sub.
 - The rope is only looks (`Claw.Rope.cs`): it follows the real distance and never pulls anything. It doesn't collide
   with walls.
 - On success `Enemy.Extract()` returns `EnemyData.salvageAmount`; the enemy flees for

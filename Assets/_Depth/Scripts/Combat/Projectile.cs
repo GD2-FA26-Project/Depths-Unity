@@ -1,3 +1,4 @@
+using Depths.World;
 using UnityEngine;
 
 namespace Depths.Combat
@@ -6,6 +7,8 @@ namespace Depths.Combat
     /// Anything the sub fires that flies in a straight line: torpedoes, gun shots.
     /// It flies until it touches something, applies its hit if that thing can be hit,
     /// and disappears. All its numbers come from the WeaponData that fired it.
+    /// Looks (Effects): it leaves the weapon's Trail Bubbles behind as it flies, and where it hits it plays a
+    /// puff the size of the weapon's Impact Size: sparks on a creature, rock dust and chips on anything else.
     ///
     /// Prefab setup: SpriteRenderer (art pointing RIGHT), Rigidbody2D (Gravity Scale 0,
     /// Collision Detection Continuous), a collider with Is Trigger on, Layer = PlayerProjectile.
@@ -15,6 +18,11 @@ namespace Depths.Combat
     {
         private HitInfo hitInfo;
         private bool hasHit;
+        private Vector2 flyDirection;
+        private float trailBubbles;
+        private float impactSize = 1f;
+        private Vector2 lastPosition;       // where it was last frame, for the trail
+        private float trailOwed;            // the part of a trail bubble left over from last frame
 
         /// <summary>
         /// Starts the projectile flying. Called once, right after it is spawned.
@@ -32,8 +40,20 @@ namespace Depths.Combat
                 Stun = weapon.stun,
                 Push = direction * weapon.push,
             };
+            flyDirection = direction;
+            trailBubbles = weapon.trailBubbles;
+            impactSize = weapon.impactSize;
+            lastPosition = transform.position;
 
             Destroy(gameObject, weapon.projectileLifetime);
+        }
+
+        // The wake: bubbles along the way it flew since last frame.
+        private void Update()
+        {
+            Vector2 position = transform.position;
+            Effects.Trail(lastPosition, position, trailBubbles, ref trailOwed);
+            lastPosition = position;
         }
 
         // Called by Unity when the projectile's trigger touches another collider.
@@ -53,6 +73,11 @@ namespace Depths.Combat
             if (target != null)
             {
                 target.Hit(hitInfo);
+                Effects.Play(EffectType.EnemyHit, transform.position, flyDirection, impactSize);
+            }
+            else
+            {
+                Effects.Play(EffectType.WallHit, transform.position, flyDirection, impactSize);
             }
 
             Destroy(gameObject);

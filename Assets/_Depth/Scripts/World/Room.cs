@@ -32,6 +32,8 @@ namespace Depths.World
     ///   - what's wrong with the room (FindProblems): shown in the Inspector and drawn red in the Scene view.
     ///   - spawning the enemies it's given (SpawnEnemies), one per spawn spot, as its children.
     ///   - its camera bounds (GetCameraBounds): its box as a collider, made from Size while the game runs.
+    ///   - its bubble seeps: a few spots on its rock floors where small bubbles stream up (Seep Count), found by
+    ///     itself when the game starts, the same spots every time for the same Wall Seed. They only bubble on screen.
     /// Never does: choose its neighbours or its enemies (the DiveDirector does), or build its own walls (the
     /// editor tools do, before the game runs).
     ///
@@ -42,6 +44,8 @@ namespace Depths.World
     ///   - what counts as a broken room:             FindProblems().
     ///   - what counts as a bad spawn spot:          FindSpawnSpotProblem().
     ///   - which enemies spawn on the spots:         the room's RoomData (Enemy Combinations), not here.
+    ///   - how many bubble seeps, how much bubble:  Seep Count and Seep Bubbles in the Inspector (per room).
+    ///   - how the seep bubbles look:                Effects.Seep.
     ///
     /// Setup: the root of a room prefab (position (0, 0), no rotation, scale 1). Set Size, add an empty child per
     /// door at the center of its opening, and drag the door children into Doors. Add an empty child per enemy
@@ -80,6 +84,16 @@ namespace Depths.World
         // How big a spawn spot's circle is in the Scene view, in units.
         private const float SpawnSpotGizmoRadius = 1f;
 
+        // Bubble seeps are at least this far apart, in units.
+        private const float SeepSpacing = 6f;
+
+        // A seep bubbles while it is this close to the screen, in units (so the stream is already there when it
+        // scrolls into view).
+        private const float SeepScreenMargin = 4f;
+
+        // A floor counts as a floor when it faces up at least this much (1 = flat, 0 = a vertical wall).
+        private const float SeepFloorFlatness = 0.6f;
+
         [Tooltip("Width and height of the room in whole units (meters). The standard room is 2 × 2 screens = 64 × 36. " +
                  "The room's bottom-left corner is this object's position.")]
         [SerializeField] private Vector2Int size = new Vector2Int(64, 36);
@@ -106,6 +120,15 @@ namespace Depths.World
         [Range(0f, 1.5f)]
         [SerializeField] private float bumpiness = 0.6f;
 
+        [Header("Bubble seeps")]
+        [Tooltip("How many spots on the rock floors stream small bubbles. Found by the room itself when the game " +
+                 "starts (the same spots for the same Wall Seed). 0 = none. Fewer if the room has few open floors.")]
+        [Range(0, 8)]
+        [SerializeField] private int seepCount = 3;
+
+        [Tooltip("How many bubbles a second each seep gives.")]
+        [SerializeField] private float seepBubbles = 3f;
+
         // Which 1 × 1 cells are rock, row by row from the bottom-left: index = y * size.x + x.
         // Painted in the Scene view (RoomEditor), so it's hidden in the Inspector. Changing Size clears it.
         [SerializeField, HideInInspector] private bool[] rockCells = new bool[0];
@@ -113,7 +136,103 @@ namespace Depths.World
         // The room's box as a collider for the camera confiner; made by GetCameraBounds() when first asked for.
         private BoxCollider2D cameraBounds;
 
+        // The bubble seeps' spots on the rock (world points), found in Start, and each one's part-bubble left over.
+        private readonly List<Vector2> seepSpots = new List<Vector2>();
+        private float[] seepOwed = new float[0];
+
         // ---------------------------------------------------------------- Unity events
+
+        private void Start()
+        {
+            FindSeepSpots();
+        }
+
+        // The bubble seeps that are on screen (or nearly) bubble.
+        private void Update()
+        {
+            if (seepSpots.Count == 0)
+            {
+                return;
+            }
+            Camera view = Camera.main;
+            if (view == null || !view.orthographic)
+            {
+                return;
+            }
+            float halfHeight = view.orthographicSize + SeepScreenMargin;
+            float halfWidth = view.orthographicSize * view.aspect + SeepScreenMargin;
+            Vector2 middle = view.transform.position;
+            for (int i = 0; i < seepSpots.Count; i++)
+            {
+                Vector2 offset = seepSpots[i] - middle;
+                if (Mathf.Abs(offset.x) <= halfWidth && Mathf.Abs(offset.y) <= halfHeight)
+                {
+                    Effects.Seep(seepSpots[i], seepBubbles, ref seepOwed[i]);
+                }
+            }
+        }
+
+        // Picks up to Seep Count spots on the rock floors: water cells with rock just below and open water above,
+        // tried in an order from the Wall Seed, at least Seep Spacing apart. The exact spot is where the bumpy wall
+        // really is (a ray down onto the walls' colliders), so the bubbles come out of the rock, not the air.
+        private void FindSeepSpots()
+        {
+            seepSpots.Clear();
+            int wallsLayer = LayerMask.NameToLayer("Walls");   // the physics layer the walls are on
+            if (seepCount <= 0 || wallsLayer < 0)
+            {
+                seepOwed = new float[0];
+                return;
+            }
+            Physics2D.SyncTransforms();   // the room may have been moved into place this frame
+
+            List<Vector2Int> floorCells = new List<Vector2Int>();
+            for (int y = 1; y < size.y - 2; y++)
+            {
+                for (int x = 0; x < size.x; x++)
+                {
+                    if (IsRock(x, y - 1) && !IsRock(x, y) && !IsRock(x, y + 1) && !IsRock(x, y + 2))
+                    {
+                        floorCells.Add(new Vector2Int(x, y));
+                    }
+                }
+            }
+
+            // Shuffle the same way every time for this Wall Seed.
+            System.Random random = new System.Random(wallSeed * 7919 + size.x * 31 + size.y);
+            for (int i = floorCells.Count - 1; i > 0; i--)
+            {
+                int j = random.Next(i + 1);
+                Vector2Int swap = floorCells[i];
+                floorCells[i] = floorCells[j];
+                floorCells[j] = swap;
+            }
+
+            int wallsMask = 1 << wallsLayer;
+            foreach (Vector2Int cell in floorCells)
+            {
+                if (seepSpots.Count >= seepCount)
+                {
+                    break;
+                }
+                Vector2 above = (Vector2)transform.position + new Vector2(cell.x + 0.5f, cell.y + 0.9f);
+                RaycastHit2D hit = Physics2D.Raycast(above, Vector2.down, 2.5f, wallsMask);
+                if (hit.collider == null || hit.distance < 0.01f || hit.normal.y < SeepFloorFlatness)
+                {
+                    continue;
+                }
+                bool tooClose = false;
+                foreach (Vector2 other in seepSpots)
+                {
+                    tooClose |= Vector2.Distance(other, hit.point) < SeepSpacing;
+                }
+                if (!tooClose)
+                {
+                    seepSpots.Add(hit.point);
+                }
+            }
+            seepOwed = new float[seepSpots.Count];
+        }
 
         // Draws the room's box and doors in the Scene view (never in the game): cyan box, yellow doors,
         // red when something is wrong (the Inspector says what).

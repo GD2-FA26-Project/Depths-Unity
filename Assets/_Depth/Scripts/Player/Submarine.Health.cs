@@ -73,6 +73,7 @@ namespace Depths.Player
                 run.Hull = Mathf.Max(run.Hull - hit.Damage, 0f);
             }
             invulnerableUntil = Time.time + invulnerableTime;
+            PlayHitBurst(hit.Push, 1f);        // Submarine.Visuals.cs
             
             PlaySound(hitSound, 0.03f); //Plays sound effect when hit
 
@@ -120,7 +121,8 @@ namespace Depths.Player
             PlaySound(deathsound, 1f); //Plays sound effect when dies
 
             body.simulated = false;          // No more collisions or movement.
-            hullRenderer.enabled = false;    // Placeholder for an explosion effect.
+            PlayHitBurst(Vector2.zero, 3f);    // Submarine.Visuals.cs: bursts apart (before the hull is hidden: it uses its size)
+            hullRenderer.enabled = false;
             weaponRenderer.enabled = false;
         }
 

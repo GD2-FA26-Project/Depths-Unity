@@ -53,6 +53,7 @@ namespace Depths.UI
             }
 
             VisualElement root = GetComponent<UIDocument>().rootVisualElement;
+            UiClickSound.Watch(root);   // every button on this screen clicks (UiClickSound.cs)
             screen = root.Q<VisualElement>(ScreenName);
             titleLabel = root.Q<Label>(TitleLabelName);
             salvageLabel = root.Q<Label>(SalvageLabelName);

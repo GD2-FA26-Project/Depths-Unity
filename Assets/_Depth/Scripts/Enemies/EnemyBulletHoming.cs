@@ -1,5 +1,6 @@
 
 using Depths.Combat;
+using Depths.World;
 using Depths.Player;
 using UnityEngine;
 
@@ -94,6 +95,11 @@ namespace Depths.Enemies
                     Damage = damage,
                     Push = direction * pushForce
                 });
+            }
+            else
+            {
+                // A wall: a small puff of rock dust (the sub makes its own shards when it is hit).
+                Effects.Play(EffectType.WallHit, transform.position, direction, 0.6f);
             }
 
             Destroy(gameObject);

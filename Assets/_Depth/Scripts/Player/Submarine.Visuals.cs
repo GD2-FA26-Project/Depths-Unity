@@ -1,4 +1,5 @@
 using Depths.Combat;
+using Depths.World;
 using UnityEngine;
 
 namespace Depths.Player
@@ -13,6 +14,11 @@ namespace Depths.Player
     //   - The hull can flash a color for a moment, when something big hits the sub.
     //   - A dash leaves afterimages: a few tinted copies of the hull, left behind along the dash and fading away.
     //     They are separate objects in the scene (not under the sub), so they stay where the sub was.
+    //   - Bubbles and shards (made with Effects): the propeller trails bubbles while the sub is driven
+    //     (more the faster it goes), a dodge throws a burst out behind it, a hit knocks hull shards and a puff of
+    //     bubbles off the side it came from, and below Leak Below Hull air streams out of a crack in the hull.
+    //     They stay in the water where they were made (not under the sub's movement): bubbles rise and wobble,
+    //     shards spin and sink.
     //   - The turret shows the active weapon; while its claw is out, the weapon without its claw.
     //   - Values that only exist for the HUD and the results screen (depth, deepest depth, extraction bar and
     //     time left, dodge bar).
@@ -307,6 +313,115 @@ namespace Depths.Player
                 color.a = dashAfterimageColor.a * (1f - faded);
                 copy.color = color;
             }
+        }
+
+        // ---------------------------------------------------------------- Bubbles and shards
+
+        // Makes the sub's two particle systems: bubbles (rise and wobble) drawn just behind the hull, shards (spin
+        // and sink) just in front of it. Called once, from Awake.
+        private void CreateBubblesAndShards()
+        {
+            bubbleSystem = Effects.MakeBubbleSystem("Sub Bubbles", transform, hullRenderer.sortingOrder - 1, 400);
+            shardSystem = Effects.MakeShardSystem("Sub Shards", transform, hullRenderer.sortingOrder + 1, 150);
+            underwaterLastFrame = transform.position.y < Effects.SurfaceY;
+        }
+
+        // Every frame: the splash when the sub crosses the sea surface (the launch), the propeller's bubbles (while
+        // the sub is driven, more the faster it goes) and the leak (while the hull is below Leak Below Hull). The
+        // bubbles come out a fraction of a bubble per frame, so they're owed until there is a whole one. No bubbles
+        // above the surface (Effects.EmitBubble skips them).
+        private void UpdateBubbles()
+        {
+            Bounds hull = hullRenderer.bounds;
+            Vector2 facing = hullRenderer.flipX ? Vector2.left : Vector2.right;
+
+            // Splash: the sub's middle crossed the surface while moving (not a jump back to the base).
+            bool underwater = transform.position.y < Effects.SurfaceY;
+            if (underwater != underwaterLastFrame && body.linearVelocity.sqrMagnitude > 1f)
+            {
+                Effects.Play(EffectType.Splash, new Vector2(hull.center.x, Effects.SurfaceY), body.linearVelocity, hull.extents.x);
+            }
+            underwaterLastFrame = underwater;
+
+            // Propeller: at the tail, pushed out backwards.
+            bool driven = GetSteering() != Vector2.zero || autoPath != null;
+            float speed = Mathf.Clamp01(body.linearVelocity.magnitude / Mathf.Max(horizontalMaxSpeed, 0.01f));
+            if (driven)
+            {
+                thrusterBubblesOwed += thrusterBubbles * speed * Time.deltaTime;
+            }
+            Vector2 tail = (Vector2)hull.center - facing * hull.extents.x * 0.9f;
+            while (thrusterBubblesOwed >= 1f)
+            {
+                thrusterBubblesOwed -= 1f;
+                Vector2 position = tail + Random.insideUnitCircle * hull.extents.y * 0.3f;
+                Vector2 velocity = -facing * Random.Range(0.5f, 1.5f) + Random.insideUnitCircle * 0.4f;
+                EmitBubble(position, velocity, Random.Range(0.08f, 0.2f), Random.Range(0.8f, 1.6f));
+            }
+
+            // Leak: from one crack on top of the hull, toward the front. Starts as a trickle at Leak Below Hull.
+            float hullLeft = run.MaxHull > 0f ? run.Hull / run.MaxHull : 1f;
+            if (hullLeft < leakBelowHull)
+            {
+                float howBad = 1f - hullLeft / Mathf.Max(leakBelowHull, 0.01f);
+                leakBubblesOwed += leakBubbles * (0.3f + 0.7f * howBad) * Time.deltaTime;
+            }
+            Vector2 crack = (Vector2)hull.center + new Vector2(facing.x * hull.extents.x * 0.25f, hull.extents.y * 0.55f);
+            while (leakBubblesOwed >= 1f)
+            {
+                leakBubblesOwed -= 1f;
+                Vector2 velocity = new Vector2(Random.Range(-0.3f, 0.3f), Random.Range(0.3f, 0.9f));
+                EmitBubble(crack, velocity, Random.Range(0.05f, 0.12f), Random.Range(1.5f, 2.5f));
+            }
+        }
+
+        // A dodge: a burst of bubbles from along the hull, thrown out the opposite way to the dodge.
+        private void PlayDodgeBubbles(Vector2 dodgeDirection)
+        {
+            Bounds hull = hullRenderer.bounds;
+            for (int i = 0; i < dodgeBubbles; i++)
+            {
+                Vector2 position = (Vector2)hull.center + new Vector2(Random.Range(-0.6f, 0.6f) * hull.extents.x,
+                                                                      Random.Range(-0.5f, 0.5f) * hull.extents.y);
+                Vector2 velocity = -dodgeDirection * Random.Range(2f, 5f) + Random.insideUnitCircle;
+                EmitBubble(position, velocity, Random.Range(0.1f, 0.25f), Random.Range(0.8f, 1.5f));
+            }
+        }
+
+        // A hit: hull shards and a puff of bubbles fly off the side the hit came from (the push points away
+        // from it). No push (the sub being destroyed): from the middle, all around. Size 3 = three times as many.
+        private void PlayHitBurst(Vector2 push, float size)
+        {
+            Bounds hull = hullRenderer.bounds;
+            bool allAround = push.sqrMagnitude < 0.0001f;
+            Vector2 hitSide = allAround ? Vector2.zero : -push.normalized;
+            Vector2 impact = (Vector2)hull.center + new Vector2(hitSide.x * hull.extents.x, hitSide.y * hull.extents.y) * 0.7f;
+
+            int shards = Mathf.RoundToInt(hitShards * size);
+            for (int i = 0; i < shards; i++)
+            {
+                Vector2 outward = allAround ? Random.insideUnitCircle.normalized : hitSide;
+                Vector2 velocity = outward * Random.Range(1.5f, 4.5f) + Random.insideUnitCircle * 1.5f;
+                Color color = Random.value < 0.7f ? shardColor : shardAccentColor;
+                Effects.Emit(shardSystem, impact, velocity, Random.Range(0.1f, 0.22f), Random.Range(0.8f, 1.6f),
+                             color, Random.Range(0f, 360f), Random.Range(-360f, 360f));
+            }
+
+            int bubbles = Mathf.RoundToInt(hitShards * 0.5f * size);
+            for (int i = 0; i < bubbles; i++)
+            {
+                Vector2 outward = allAround ? Random.insideUnitCircle.normalized : hitSide;
+                Vector2 velocity = outward * Random.Range(0.5f, 2f) + Random.insideUnitCircle;
+                EmitBubble(impact, velocity, Random.Range(0.08f, 0.2f), Random.Range(0.8f, 1.6f));
+            }
+        }
+
+        // One bubble, upright (so its highlight stays at the top), a little more or less see-through than the next.
+        private void EmitBubble(Vector2 position, Vector2 velocity, float size, float lifetime)
+        {
+            Color color = bubbleColor;
+            color.a *= Random.Range(0.6f, 1f);
+            Effects.EmitBubble(bubbleSystem, position, velocity, size, lifetime, color);
         }
 
         // Shows the next hull copy exactly over the hull as it is right now: same picture, facing, place and size.

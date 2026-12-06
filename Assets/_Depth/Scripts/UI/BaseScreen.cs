@@ -206,6 +206,7 @@ namespace Depths.UI
             }
 
             VisualElement root = GetComponent<UIDocument>().rootVisualElement;
+            UiClickSound.Watch(root);   // every button on this screen clicks (UiClickSound.cs)
             screen = root.Q<VisualElement>(ScreenName);
             menuPanel = root.Q<VisualElement>(MenuPanelName);
             loadoutPanel = root.Q<VisualElement>(LoadoutPanelName);

@@ -131,6 +131,8 @@ MonoBehaviour:
   audioSource: {fileID: 5494245373725109276}
   shootSound: {fileID: 8300000, guid: 2f7cdd111c72b544ca18aa181b40ccdb, type: 3}
   shootVolume: 0.05
+  sporesPerSecond: 1.5
+  sporeColor: {r: 1, g: 0.6, b: 0.75, a: 0.6}
 --- !u!82 &5494245373725109276
 AudioSource:
   m_ObjectHideFlags: 0

@@ -148,6 +148,7 @@ namespace Depths.UI
             }
 
             VisualElement root = GetComponent<UIDocument>().rootVisualElement;
+            UiClickSound.Watch(root);   // every button on this screen clicks (UiClickSound.cs)
             screen = root.Q<VisualElement>(ScreenName);
             bubbleLayer = root.Q<VisualElement>(BubblesName);
             page = root.Q<VisualElement>(PageName);

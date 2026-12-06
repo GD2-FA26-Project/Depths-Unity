@@ -454,6 +454,10 @@ namespace Depths.World
         /// <returns>orthographicSize, or smaller so the whole view fits inside the box.</returns>
         public static float FitViewToBox(float orthographicSize, Rect box, float aspect)
         {
+            if (box.width <= 0f || box.height <= 0f || aspect <= 0f)
+            {
+                return orthographicSize;   // no real box to fit: keep the normal view rather than zoom in to nothing
+            }
             float fitWidth = box.width / (2f * aspect);
             float fitHeight = box.height / 2f;
             return Mathf.Min(orthographicSize, fitWidth, fitHeight);

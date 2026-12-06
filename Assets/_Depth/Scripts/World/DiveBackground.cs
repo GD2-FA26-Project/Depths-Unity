@@ -360,7 +360,7 @@ namespace Depths.World
         // UpdateSnow moves them against the camera's movement (parallax) and wraps them around the screen.
         private void MakeSnow()
         {
-            Material snowMaterial = ParticleArt.GetMaterial(ParticleShape.Dot);
+            Material snowMaterial = Effects.GetMaterial(ParticleShape.Dot);
             if (snowMaterial == null || snowBands.Length == 0)
             {
                 return;

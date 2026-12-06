@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Depths.Combat;
 using Depths.Player;
+using Depths.World;
 using UnityEngine;
 
 namespace Depths.Enemies
@@ -11,7 +12,8 @@ namespace Depths.Enemies
     ///                 > Tugged (the claw latched on: fights the rope, moved by the TugDuel)
     ///                 > Fleeing (after its core was extracted: swims away, then disappears for good).
     ///   - Attack:     touching the sub damages and pushes it (not while stunned, tugged or fleeing).
-    ///   - Stun:       weapon hits fill a stun meter; when full, the enemy is stunned. Weapons never kill.
+    ///   - Stun:       weapon hits fill a stun meter; when full, the enemy is stunned (a burst of sparks around it,
+    ///                 from Effects). Weapons never kill.
     ///   - Extraction: while stunned, the claw can latch onto its core; the tug of war decides whether it
     ///                 gives salvage and flees, or breaks free.
     ///   - Visuals:    a Stun Meter bar under the body fills as hits add up; while stunned it drains as the stun
@@ -666,8 +668,25 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
             state = State.Stunned;
             stunTimer = data.stunDuration;
             stunMeter = 0f;
+            PlayStunnedBurst();
 
             Debug.Log($"NEW STATE = {state}");
+        }
+
+        // The moment the stun lands: a ring of sparks and bubbles bursts out around the whole creature (Effects).
+        private void PlayStunnedBurst()
+        {
+            if (colliders.Length == 0)
+            {
+                Effects.Play(EffectType.Stunned, body.position, Vector2.zero, 1f);
+                return;
+            }
+            Bounds around = colliders[0].bounds;
+            for (int i = 1; i < colliders.Length; i++)
+            {
+                around.Encapsulate(colliders[i].bounds);
+            }
+            Effects.Play(EffectType.Stunned, around.center, Vector2.zero, Mathf.Max(around.extents.x, around.extents.y));
         }
 
         // The meter slowly drains when the enemy isn't being hit, so stray shots don't add up forever.
