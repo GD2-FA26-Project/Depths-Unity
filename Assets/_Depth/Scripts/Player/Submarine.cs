@@ -238,6 +238,8 @@ namespace Depths.Player
         [SerializeField] private AudioClip boostSound;
         [Tooltip("Sound when the sub dies.")]
         [SerializeField] private AudioClip deathsound;
+        [Tooltip("Sound when the player switches weapon (Q / E).")]
+        [SerializeField] private AudioClip switchWeaponSound;
 
         [Header("Movement Audio")]
         [SerializeField] private AudioSource engineSource;

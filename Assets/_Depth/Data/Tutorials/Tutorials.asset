@@ -13,13 +13,13 @@ MonoBehaviour:
   m_Name: Tutorials
   m_EditorClassIdentifier: Assembly-CSharp::Depths.UI.TutorialList
   tutorials:
-  - title: Move
+  - title: Movement
     section: 0
     needsUpgrade: 
     lines:
     - label: Move
       key: W A S D
-    note: The sub turns to face where it goes.
+    note: The submarine turns in the direction it's moving.
     stage: {fileID: 4243986552691394374, guid: 215f4165c4871b0478177e79e6caae8d, type: 3}
   - title: Shoot
     section: 0
@@ -29,7 +29,7 @@ MonoBehaviour:
       key: MOUSE
     - label: Fire
       key: LEFT CLICK
-    note: Shots never kill. They fill a creature's stun meter.
+    note: Shots never kill. They fill a creature's stun meter. When it's full, the creature is stunned.
     stage: {fileID: 3860044431925544204, guid: beca5b24b18c0b74d82af0be56e9dc67, type: 3}
   - title: Stun
     section: 0
@@ -37,7 +37,7 @@ MonoBehaviour:
     lines:
     - label: Fill the meter
       key: STUNNED
-    note: A stunned creature can't hurt you, and its core can be grabbed.
+    note: Stunned creatures can't hurt you and can be extracted.
     stage: {fileID: 4892116822376869858, guid: a365d0c722f043c1b8a38e4747199ec4, type: 3}
   - title: Change weapon
     section: 0
@@ -45,9 +45,9 @@ MonoBehaviour:
     lines:
     - label: Stun weapons
       key: Q
-    - label: Extract weapons
+    - label: Extract tools
       key: E
-    note: Press the same key again for that slot's other weapon.
+    note: Press the same key again to swap to the other one.
     stage: {fileID: 7200340546923164216, guid: 9eacf18231964fba85b7ffa2de83db82, type: 3}
   - title: Dash
     section: 0
@@ -55,7 +55,7 @@ MonoBehaviour:
     lines:
     - label: Dash
       key: SPACE
-    note: A quick burst of speed. It needs a moment to come back.
+    note: A quick burst of speed. Has a short cooldown.
     stage: {fileID: 577228600907205524, guid: caf7b5bf5d714bd899c6c0562bc8296d, type: 3}
   - title: Pause
     section: 0
@@ -65,9 +65,9 @@ MonoBehaviour:
       key: ESC
     - label: Menu
       key: TUTORIAL, MAP, END DIVE
-    note: The dive waits while paused. End Dive keeps your salvage.
+    note: The dive waits while paused. End Dive keeps every core you've extracted.
     stage: {fileID: 2640604940631474211, guid: cc4a4fafd7b1499980e0c014fafb1007, type: 3}
-  - title: Fire the claw
+  - title: Aiming
     section: 1
     needsUpgrade: 
     lines:
@@ -75,9 +75,9 @@ MonoBehaviour:
       key: HOLD LEFT CLICK
     - label: Fire
       key: LET GO
-    note: It only grabs the glowing core of a stunned creature.
+    note: Aim at the core! Only works on stunned creatures.
     stage: {fileID: 1024474598229651037, guid: 1282adf4f9d74c28b476e74aab40259e, type: 3}
-  - title: Pull
+  - title: Extracting
     section: 1
     needsUpgrade: 
     lines:
@@ -85,7 +85,7 @@ MonoBehaviour:
       key: SWIM AWAY
     note: Fill the bar to tear the core out. Stop pulling and it breaks free.
     stage: {fileID: 1927054325030145092, guid: 9cc0a436b2b94d468876c4ee46b3a862, type: 3}
-  - title: Which claw
+  - title: Tool Requirement
     section: 1
     needsUpgrade: 
     lines:
@@ -93,7 +93,7 @@ MonoBehaviour:
       key: FISH, CORAL
     - label: Hook
       key: CRAB, WORM
-    note: The wrong claw bounces off. Get the Hook in Upgrades.
+    note: Use the correct tool to extract. The Hook is available in the upgrades.
     stage: {fileID: 7829587783983964181, guid: d2eb24bd876c4a459a07f3f7a7c0ded8, type: 3}
   - title: Lunge
     section: 2
@@ -101,15 +101,15 @@ MonoBehaviour:
     lines:
     - label: Glows purple
       key: GET OUT OF ITS LINE
-    note: If it misses, it is dazed and easy to drag in.
+    note: Watch out! When it glows purple, it lunges at you. Dodge it and it's dazed, easy to drag in.
     stage: {fileID: 889138811833990617, guid: 102a52156bad4922a09642332defa337, type: 3}
-  - title: Surge
+  - title: Escape
     section: 2
     needsUpgrade: hook
     lines:
     - label: It sparkles
       key: SPACE
-    note: Dash right at the sparkle to yank it in. Too early and the surge hits.
+    note: When it sparkles and glows red, dash at the right time so it doesn't get away.
     stage: {fileID: 5464096185153137065, guid: 0c45646159384afcbb951e2c70c404a0, type: 3}
   - title: Air & hull
     section: 3
@@ -119,7 +119,7 @@ MonoBehaviour:
       key: DIVE OVER
     - label: Hull at 0
       key: DIVE OVER
-    note: Your salvage is kept either way. Swim back to the entrance to end a dive.
+    note: Either way, you keep every core you've extracted. You can also end your dive at the entrance.
     stage: {fileID: 7850005433895388151, guid: dc705153409d430683ec34f3695da21d, type: 3}
   - title: Map
     section: 3

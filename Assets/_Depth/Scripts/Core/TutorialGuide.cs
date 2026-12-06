@@ -92,11 +92,11 @@ namespace Depths.Core
         // THE TUTORIAL STEPS: the tutorial dive only. Checked first, top to bottom.
         private readonly Step[] tutorialSteps =
         {
-            new Step(Trigger.InTutorialRoom, 1, "Move", "Pause", "Map"),
+            new Step(Trigger.InTutorialRoom, 1, "Movement", "Pause", "Map"),
             new Step(Trigger.InTutorialRoom, 2, "Shoot", "Stun"),
-            new Step(Trigger.AnyStunned, 0, "Change weapon", "Fire the claw"),
-            new Step(Trigger.ClawTugging, 0, "Pull"),
-            new Step(Trigger.InTutorialRoom, 3, "Which claw"),
+            new Step(Trigger.AnyStunned, 0, "Change weapon", "Aiming"),
+            new Step(Trigger.ClawTugging, 0, "Extracting"),
+            new Step(Trigger.InTutorialRoom, 3, "Tool Requirement"),
             new Step(Trigger.InZone1, 0, "Air & hull"),
         };
 
@@ -105,8 +105,8 @@ namespace Depths.Core
         private readonly Step[] lastingSteps =
         {
             new Step("dash",      Trigger.UpgradeOwned, "dash",   "Dash"),
-            new Step("hook",      Trigger.UpgradeOwned, "hook",   "Which claw"),
-            new Step("hook duel", Trigger.HookTugging,  null,     "Lunge", "Surge"),
+            new Step("hook",      Trigger.UpgradeOwned, "hook",   "Tool Requirement"),
+            new Step("hook duel", Trigger.HookTugging,  null,     "Lunge", "Escape"),
         };
 
         private bool guiding;                 // this dive started in the tutorial: the tutorial steps run

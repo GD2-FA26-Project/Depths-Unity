@@ -312,6 +312,7 @@ namespace Depths.Player
                 StopAiming(); // Leaving the extraction slot drops a held aim.
                 activeSlot = slot;
                 ShowSelection();
+                PlaySound(switchWeaponSound, 0.1f); // Plays weapon switch sound effect
                 return;
             }
 
@@ -337,6 +338,7 @@ namespace Depths.Player
                 {
                     SetSelectedIndex(activeSlot, next);
                     ShowSelection();
+                    PlaySound(switchWeaponSound, 0.5f); // Plays weapon switch sound effect
                     return;
                 }
             }
