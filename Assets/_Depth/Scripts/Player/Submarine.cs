@@ -232,12 +232,16 @@ namespace Depths.Player
 
         [Tooltip("Sound when sub is hit by an entity.")]
         [SerializeField] private AudioClip hitSound;
-        [Tooltip("Sound when the sub shoots the stun weapon.")]
-        [SerializeField] private AudioClip StunSound;
+        [Tooltip("Sound when the sub shoots the Gun.")]
+        [SerializeField] private AudioClip GunSound;
+        [Tooltip("Sound when the sub shoots the Torpedo.")]
+        [SerializeField] private AudioClip TorpedoSound;
         [Tooltip("Sound when the sub uses the boost.")]
         [SerializeField] private AudioClip boostSound;
         [Tooltip("Sound when the sub dies.")]
         [SerializeField] private AudioClip deathsound;
+        [Tooltip("Sound when the sub SwitchesWeapon.")]
+        [SerializeField] private AudioClip WswitchSound;
 
         [Header("Movement Audio")]
         [SerializeField] private AudioSource engineSource;
@@ -733,7 +737,7 @@ namespace Depths.Player
                 engineSource.Play();
             }
 
-            float targetVolume = Mathf.Clamp01(speed / horizontalMaxSpeed) * 0.01f;
+            float targetVolume = Mathf.Clamp01(speed / horizontalMaxSpeed) * 0.03f;
             engineSource.volume = Mathf.MoveTowards(
                 engineSource.volume,
                 targetVolume,

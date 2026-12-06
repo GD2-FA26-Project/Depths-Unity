@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine;
 
 namespace Depths.Player
 {
@@ -219,7 +220,7 @@ namespace Depths.Player
                 return; // No dodging out of a claw shot. (Not while latched: the tug of war needs the dodge.)
             }
 
-            PlaySound(boostSound, 0.1f); // Plays boost sound effect
+            PlaySound(boostSound, 0.15f); // Plays boost sound effect
             
             nextDodgeTime = Time.time + dodgeCooldown;
             dodgeCount++;

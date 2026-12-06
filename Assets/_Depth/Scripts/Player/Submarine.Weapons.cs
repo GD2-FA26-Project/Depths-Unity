@@ -312,6 +312,9 @@ namespace Depths.Player
                 StopAiming(); // Leaving the extraction slot drops a held aim.
                 activeSlot = slot;
                 ShowSelection();
+
+                PlaySound(WswitchSound, 0.85f); //Weapon Switch Sound effect
+
                 return;
             }
 
@@ -337,6 +340,7 @@ namespace Depths.Player
                 {
                     SetSelectedIndex(activeSlot, next);
                     ShowSelection();
+                    PlaySound(WswitchSound, 0.85f); //Weapon Switch Sound effect
                     return;
                 }
             }
@@ -381,8 +385,13 @@ namespace Depths.Player
                 nextStunFireTime = Time.time + weapon.fireCooldown;
             }
 
-            PlaySound(StunSound, 0.05f); //Stun weapon sound effect
-            
+            if (weapon.displayName == "Gun")
+            {
+                PlaySound(GunSound, 0.08f); //Gun sound effect
+            }
+            else if (weapon.displayName == "Torpedo") {
+                PlaySound(TorpedoSound, 0.08f); //Torpedo sound effect
+            }
             Projectile projectile = Instantiate(weapon.projectilePrefab, GetMuzzlePosition(weapon), GetMuzzleRotation());
             projectile.Launch(aimDirection, weapon);
         }

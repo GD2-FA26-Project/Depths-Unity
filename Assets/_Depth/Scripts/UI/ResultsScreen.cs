@@ -27,6 +27,10 @@ namespace Depths.UI
     {
         [SerializeField] private RunState run;
 
+        //Testing Result audio
+        [SerializeField] private AudioSource audioSource;
+        [SerializeField] private AudioClip diveCompleteClip;
+
         // Element names in Results.uxml. If you rename an element there, change it here too.
         private const string ScreenName = "results-screen";
         private const string TitleLabelName = "title-label";
@@ -38,6 +42,8 @@ namespace Depths.UI
         private Label titleLabel;
         private Label salvageLabel;
         private Label depthLabel;
+
+        private bool completionSoundPlayed;
 
         // ---------------------------------------------------------------- Unity events
 
@@ -76,6 +82,14 @@ namespace Depths.UI
             }
 
             screen.style.display = DisplayStyle.Flex;
+
+            if (!completionSoundPlayed
+                && GameFlow.Current.GetDiveEndReason() == DiveEndReason.ReachedExit)
+            {
+                audioSource.PlayOneShot(diveCompleteClip);
+                completionSoundPlayed = true;
+            }
+
             ShowWhyItEnded();
             ShowNumbers();
         }

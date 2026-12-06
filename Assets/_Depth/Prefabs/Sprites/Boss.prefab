@@ -144,17 +144,17 @@ MonoBehaviour:
   cooldown: 2.5
   beamLength: 200
   beamWidth: 1
-  beamDamage: 15
+  beamDamage: 25
   beamPushForce: 2
   shotgunWarningPrefab: {fileID: 6167429972437940112, guid: 4c5b9b42db5b7ee4e90933fa1f0a1860, type: 3}
   shotgunBulletPrefab: {fileID: 6867969746283390020, guid: c3fe57defa67f5d41a1c92acd274be1a, type: 3}
   shotgunWarningDuration: 1
   shotgunCooldown: 2.5
-  shotgunRange: 40
-  shotgunConeWidth: 20
-  shotgunProjectileCount: 7
-  shotgunSpreadAngle: 50
-  shotgunProjectileDamage: 5
+  shotgunRange: 18
+  shotgunConeWidth: 12
+  shotgunProjectileCount: 10
+  shotgunSpreadAngle: 25
+  shotgunProjectileDamage: 15
   shotgunWarningAngleOffset: 0
 --- !u!61 &5138604724960310281
 BoxCollider2D:

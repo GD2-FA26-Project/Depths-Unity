@@ -109,6 +109,9 @@ namespace Depths.Combat
         [Tooltip("How big the biggest sparks are, in units.")]
         [SerializeField] private float sparkSize = 0.12f;
 
+        [Tooltip("Sound that plays when duel is won")]
+        [SerializeField] private AudioClip DuelWinClip;
+
         // How close the reeling claw must get to the end of the weapon to count as "back". Small, so it is put
         // away exactly where the turret draws it.
         private const float ArriveDistance = 0.1f;
@@ -481,6 +484,8 @@ namespace Depths.Combat
 
             if (duel.IsWon())
             {
+                AudioSource.PlayClipAtPoint(DuelWinClip, transform.position);
+
                 carriedSalvage = latchedEnemy.Extract();
                 PlayMoment(TugMoment.CoreOut);
                 ShowCarriedCore();
