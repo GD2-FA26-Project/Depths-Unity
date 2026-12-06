@@ -32,12 +32,7 @@ namespace Depths.Player
         /// </summary>
         public void CheatRefill()
         {
-            if (isDestroyed)
-            {
-                return;
-            }
-            run.Hull = run.MaxHull;
-            run.Oxygen = run.MaxOxygen;
+            RefillHullAndAir();
         }
 
         /// <summary>
@@ -64,13 +59,7 @@ namespace Depths.Player
         /// <param name="point">Where to put the sub, in world units. Pick open water, not rock.</param>
         public void CheatTeleport(Vector2 point)
         {
-            if (isDestroyed)
-            {
-                return;
-            }
-            body.position = point;
-            transform.position = point;   // right away too, so anything reading the transform this frame sees it
-            body.linearVelocity = Vector2.zero;
+            PlaceAt(point);
         }
 
         /// <summary>

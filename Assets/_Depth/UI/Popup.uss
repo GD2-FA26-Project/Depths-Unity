@@ -285,6 +285,13 @@
     width: 960px;
 }
 
+/* NEXT / GOT IT under a tutorial card (only while cards are showing; PauseMenu.cs hides it otherwise). */
+.tutorial-card-button {
+    width: 260px;
+    align-self: flex-end;
+    margin: 18px 0 0 0;
+}
+
 /* The animation: PauseMenu.cs puts the stage camera's picture in as the background.
    CHANGE CHECKLIST: 16:9, the same shape as TutorialStage.Aspect, so the picture isn't stretched
    (see "Change the shape of the tutorial picture" in ARCHITECTURE.md). */

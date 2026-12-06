@@ -48,6 +48,10 @@
                 </ui:VisualElement>
             </ui:VisualElement>
 
+            <!-- Only for tutorial cards (PausePage.TutorialCard): NEXT, or GOT IT on the last card. PauseMenu.cs
+                 sets its text and hides the list and the X while cards are showing. -->
+            <ui:Button name="tutorial-card-button" text="GOT IT" class="popup-button tutorial-card-button" />
+
             <ui:Label text="Esc to close" class="popup-hint" />
         </ui:VisualElement>
     </ui:VisualElement>

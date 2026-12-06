@@ -1,0 +1,4865 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &766600838365187239
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4976358646326166722}
+  m_Layer: 0
+  m_Name: Door Bottom
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4976358646326166722
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 766600838365187239}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 9, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8406325167547529416}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &4212532491018983879
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5775085900283592767}
+  - component: {fileID: 4970377290993569526}
+  - component: {fileID: 2655965280892914245}
+  m_Layer: 0
+  m_Name: Ink
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5775085900283592767
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4212532491018983879}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3914021786212046888}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1971053207 &4970377290993569526
+SpriteShapeRenderer:
+  serializedVersion: 2
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4212532491018983879}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 0
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 0
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 0
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 1
+  m_MaskInteraction: 0
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_ShapeTexture: {fileID: 0}
+  m_Sprites: []
+  m_LocalAABB:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 1048576, y: 1048576, z: 1048576}
+  m_SpriteSortPoint: 0
+--- !u!114 &2655965280892914245
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4212532491018983879}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 90539df1cd5704abcb25fec9f3f5f84b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.2D.SpriteShape.Runtime::UnityEngine.U2D.SpriteShapeController
+  m_Spline:
+    m_IsOpenEnded: 1
+    m_ControlPoints:
+    - position: {x: 5.90625, y: -0.53125, z: 0}
+      leftTangent: {x: -0.014839411, y: -0.109375, z: 0}
+      rightTangent: {x: 0.014839411, y: 0.109375, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 5.9952865, y: 0.125, z: 0}
+      leftTangent: {x: -0.013630311, y: -0.19270833, z: 0}
+      rightTangent: {x: 0.013630311, y: 0.19270833, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 5.988032, y: 0.625, z: 0}
+      leftTangent: {x: 0.0050124326, y: -0.20298891, z: 0}
+      rightTangent: {x: -0.0050124326, y: 0.20298891, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 5.965212, y: 1.3429334, z: 0}
+      leftTangent: {x: 0.05188918, y: -0.19560169, z: 0}
+      rightTangent: {x: -0.05188918, y: 0.19560169, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 5.676697, y: 1.7986101, z: 0}
+      leftTangent: {x: 0.14076717, y: -0.09853363, z: 0}
+      rightTangent: {x: -0.14076717, y: 0.09853363, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 5.120609, y: 1.9341352, z: 0}
+      leftTangent: {x: 0.21012616, y: -0.029826203, z: 0}
+      rightTangent: {x: -0.21012616, y: 0.029826203, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 4.41594, y: 1.9775673, z: 0}
+      leftTangent: {x: 0.19545531, y: -0.064790286, z: 0}
+      rightTangent: {x: -0.19545531, y: 0.064790286, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 3.947877, y: 2.322877, z: 0}
+      leftTangent: {x: 0.14246984, y: -0.11809224, z: 0}
+      rightTangent: {x: -0.14246984, y: 0.11809224, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 3.5611207, y: 2.6861207, z: 0}
+      leftTangent: {x: 0.12537026, y: -0.124629736, z: 0}
+      rightTangent: {x: -0.12537026, y: 0.124629736, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 3.1956553, y: 3.0706553, z: 0}
+      leftTangent: {x: 0.10615599, y: -0.15757032, z: 0}
+      rightTangent: {x: -0.10615599, y: 0.15757032, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.9241848, y: 3.6315427, z: 0}
+      leftTangent: {x: 0.03744511, y: -0.21226835, z: 0}
+      rightTangent: {x: -0.03744511, y: 0.21226835, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.9709847, y: 4.3442655, z: 0}
+      leftTangent: {x: 0.032683928, y: -0.20358975, z: 0}
+      rightTangent: {x: -0.032683928, y: 0.20358975, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.7280812, y: 4.853081, z: 0}
+      leftTangent: {x: 0.10158535, y: -0.14870119, z: 0}
+      rightTangent: {x: -0.10158535, y: 0.14870119, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.3614726, y: 5.2364726, z: 0}
+      leftTangent: {x: 0.1022987, y: -0.13705523, z: 0}
+      rightTangent: {x: -0.1022987, y: 0.13705523, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.114289, y: 5.6754127, z: 0}
+      leftTangent: {x: 0.036008995, y: -0.18975456, z: 0}
+      rightTangent: {x: -0.036008995, y: 0.18975456, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.1454186, y: 6.375, z: 0}
+      leftTangent: {x: -0.011979024, y: -0.19993122, z: 0}
+      rightTangent: {x: 0.011979024, y: 0.19993122, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.1861632, y: 6.875, z: 0}
+      leftTangent: {x: -0.013768196, y: -0.16666667, z: 0}
+      rightTangent: {x: 0.013768196, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.2280278, y: 7.375, z: 0}
+      leftTangent: {x: -0.014044921, y: -0.16666667, z: 0}
+      rightTangent: {x: 0.014044921, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.2704327, y: 7.875, z: 0}
+      leftTangent: {x: -0.013405998, y: -0.16666667, z: 0}
+      rightTangent: {x: 0.013405998, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.3084638, y: 8.375, z: 0}
+      leftTangent: {x: -0.010891636, y: -0.16666667, z: 0}
+      rightTangent: {x: 0.010891636, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.3357825, y: 8.875, z: 0}
+      leftTangent: {x: -0.006400784, y: -0.16666667, z: 0}
+      rightTangent: {x: 0.006400784, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.3468685, y: 9.375, z: 0}
+      leftTangent: {x: -0.0004644394, y: -0.16666667, z: 0}
+      rightTangent: {x: 0.0004644394, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.3385692, y: 9.875, z: 0}
+      leftTangent: {x: 0.0059859753, y: -0.16666667, z: 0}
+      rightTangent: {x: -0.0059859753, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.3109527, y: 10.375, z: 0}
+      leftTangent: {x: 0.011850079, y: -0.16666667, z: 0}
+      rightTangent: {x: -0.011850079, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.2674687, y: 10.875, z: 0}
+      leftTangent: {x: 0.005862435, y: -0.17891836, z: 0}
+      rightTangent: {x: -0.005862435, y: 0.17891836, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.275778, y: 11.44851, z: 0}
+      leftTangent: {x: -0.063610636, y: -0.18347788, z: 0}
+      rightTangent: {x: 0.063610636, y: 0.18347788, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.6491325, y: 11.975867, z: 0}
+      leftTangent: {x: -0.11533133, y: -0.15978734, z: 0}
+      rightTangent: {x: 0.11533133, y: 0.15978734, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.967766, y: 12.407234, z: 0}
+      leftTangent: {x: -0.106570125, y: -0.14342992, z: 0}
+      rightTangent: {x: 0.106570125, y: 0.14342992, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 3.2885532, y: 12.836447, z: 0}
+      leftTangent: {x: -0.11028528, y: -0.13971472, z: 0}
+      rightTangent: {x: 0.11028528, y: 0.13971472, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 3.6294777, y: 13.2455225, z: 0}
+      leftTangent: {x: -0.11689901, y: -0.13310099, z: 0}
+      rightTangent: {x: 0.11689901, y: 0.13310099, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 3.9899473, y: 13.635053, z: 0}
+      leftTangent: {x: -0.12346391, y: -0.12653606, z: 0}
+      rightTangent: {x: 0.12346391, y: 0.12653606, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 4.370261, y: 14.004739, z: 0}
+      leftTangent: {x: -0.12954855, y: -0.11877505, z: 0}
+      rightTangent: {x: 0.12954855, y: 0.11877505, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 4.7672386, y: 14.347703, z: 0}
+      leftTangent: {x: -0.10877991, y: -0.14478858, z: 0}
+      rightTangent: {x: 0.10877991, y: 0.14478858, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 5.0229406, y: 14.87347, z: 0}
+      leftTangent: {x: -0.068603195, y: -0.19081037, z: 0}
+      rightTangent: {x: 0.068603195, y: 0.19081037, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 5.178858, y: 15.492565, z: 0}
+      leftTangent: {x: -0.11093656, y: -0.1592118, z: 0}
+      rightTangent: {x: 0.11093656, y: 0.1592118, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 5.68856, y: 15.828741, z: 0}
+      leftTangent: {x: -0.19935703, y: -0.051454067, z: 0}
+      rightTangent: {x: 0.19935703, y: 0.051454067, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 6.375, y: 15.80129, z: 0}
+      leftTangent: {x: -0.19774, y: 0.011290391, z: 0}
+      rightTangent: {x: 0.19774, y: -0.011290391, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 6.875, y: 15.760999, z: 0}
+      leftTangent: {x: -0.16666667, y: 0.012790044, z: 0}
+      rightTangent: {x: 0.16666667, y: -0.012790044, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 7.375, y: 15.724549, z: 0}
+      leftTangent: {x: -0.16666667, y: 0.01010704, z: 0}
+      rightTangent: {x: 0.16666667, y: -0.01010704, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 7.875, y: 15.7003565, z: 0}
+      leftTangent: {x: -0.16666667, y: 0.0047860146, z: 0}
+      rightTangent: {x: 0.16666667, y: -0.0047860146, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 8.375, y: 15.695833, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.002564907, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.002564907, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 8.875, y: 15.715746, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.010917187, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.010917187, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 9.375, y: 15.761336, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.019041697, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.019041697, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 9.875, y: 15.829996, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.025691668, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.025691668, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 10.375, y: 15.915486, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.029777208, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.029777208, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 10.875, y: 16.00866, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.030555567, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.030555567, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 11.375, y: 16.09882, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.027810097, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.027810097, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 11.875, y: 16.17552, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.022031149, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.022031149, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 12.375, y: 16.231007, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.014603297, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.014603297, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 12.875, y: 16.26314, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.007978757, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.007978757, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 13.375, y: 16.27888, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.004628817, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.004628817, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 13.875, y: 16.290913, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.003431638, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.003431638, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 14.375, y: 16.299469, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.0019976299, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.0019976299, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 14.875, y: 16.302898, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.00023714702, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.00023714702, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 15.375, y: 16.300892, z: 0}
+      leftTangent: {x: -0.16666667, y: 0.0014508566, z: 0}
+      rightTangent: {x: 0.16666667, y: -0.0014508566, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 15.875, y: 16.294193, z: 0}
+      leftTangent: {x: -0.16666667, y: 0.0027666092, z: 0}
+      rightTangent: {x: 0.16666667, y: -0.0027666092, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 16.375, y: 16.284292, z: 0}
+      leftTangent: {x: -0.16666667, y: 0.0035066605, z: 0}
+      rightTangent: {x: 0.16666667, y: -0.0035066605, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 16.875, y: 16.273153, z: 0}
+      leftTangent: {x: -0.16666667, y: 0.0035651524, z: 0}
+      rightTangent: {x: 0.16666667, y: -0.0035651524, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 17.375, y: 16.262901, z: 0}
+      leftTangent: {x: -0.16666667, y: 0.002934138, z: 0}
+      rightTangent: {x: 0.16666667, y: -0.002934138, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 17.875, y: 16.255548, z: 0}
+      leftTangent: {x: -0.16666667, y: 0.0017026266, z: 0}
+      rightTangent: {x: 0.16666667, y: -0.0017026266, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 18.375, y: 16.252686, z: 0}
+      leftTangent: {x: -0.16666667, y: 0.000058492024, z: 0}
+      rightTangent: {x: 0.16666667, y: -0.000058492024, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 18.875, y: 16.255198, z: 0}
+      leftTangent: {x: -0.17492993, y: -0.012623469, z: 0}
+      rightTangent: {x: 0.17492993, y: 0.012623469, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 19.42458, y: 16.328426, z: 0}
+      leftTangent: {x: -0.14996815, y: -0.0743014, z: 0}
+      rightTangent: {x: 0.14996815, y: 0.0743014, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 19.774809, y: 16.701006, z: 0}
+      leftTangent: {x: -0.08156236, y: -0.17442894, z: 0}
+      rightTangent: {x: 0.08156236, y: 0.17442894, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 19.913954, y: 17.375, z: 0}
+      leftTangent: {x: -0.03506692, y: -0.19566567, z: 0}
+      rightTangent: {x: 0.03506692, y: 0.19566567, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 19.98521, y: 17.875, z: 0}
+      leftTangent: {x: 0.0012839636, y: -0.19270833, z: 0}
+      rightTangent: {x: -0.0012839636, y: 0.19270833, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 19.90625, y: 18.53125, z: 0}
+      leftTangent: {x: 0.0131600695, y: -0.109375, z: 0}
+      rightTangent: {x: -0.0131600695, y: 0.109375, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+  m_SpriteShape: {fileID: 11400000, guid: e23d34fb682f9a84ab2dc97b29a8adf9, type: 2}
+  m_FillPixelPerUnit: 100
+  m_StretchTiling: 1
+  m_SplineDetail: 16
+  m_AdaptiveUV: 1
+  m_StretchUV: 0
+  m_WorldSpaceUV: 0
+  m_CornerAngleThreshold: 30
+  m_ColliderDetail: 16
+  m_ColliderOffset: 0
+  m_UpdateCollider: 0
+  m_EnableTangents: 0
+  m_GeometryCached: 0
+  m_UTess2D: 1
+  m_UpdateShadow: 0
+  m_ShadowDetail: 16
+  m_ShadowOffset: 0.5
+  m_BoundsScale: 2
+  m_UpdateGeometry: 1
+  m_Creator: {fileID: 0}
+  m_Modifiers: []
+  m_ColliderSegment: []
+  m_ShadowSegment: []
+--- !u!1 &4258464272659843649
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3295942244451322467}
+  m_Layer: 0
+  m_Name: Spot 0 (fish)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3295942244451322467
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4258464272659843649}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 16.5, y: 10, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8406325167547529416}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &4568523644638881198
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8406325167547529416}
+  - component: {fileID: 879405683549455346}
+  m_Layer: 0
+  m_Name: tutorial 2 fish
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8406325167547529416
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4568523644638881198}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 462620626380369774}
+  - {fileID: 4976358646326166722}
+  - {fileID: 3295942244451322467}
+  - {fileID: 3914021786212046888}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &879405683549455346
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4568523644638881198}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b02c3b1858da65e4a87fed9a3ba2e50d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Depths.World.Room
+  size: {x: 32, y: 18}
+  doors:
+  - {fileID: 462620626380369774}
+  - {fileID: 4976358646326166722}
+  spawnSpots:
+  - {fileID: 3295942244451322467}
+  wallSeed: 12
+  smoothing: 2
+  bumpiness: 0.6
+  rockCells: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010100000000000000000000010101010000000000000000000101010000000001000000000000000000000001010101000000000000000000000101000000000100000000000000000000000001010000000000000000000000000100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000010000000001000000000000000000000000000000000000000000000000000101000000000101000000000000000000000000000000000000000000000000000100000000010101000000000000000000000000000000000000000000000000000000000001010100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+--- !u!1 &4588736312201664995
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2120001458603493317}
+  - component: {fileID: 7712283438147288110}
+  - component: {fileID: 3629297706127823785}
+  - component: {fileID: 4248062204687743405}
+  m_Layer: 11
+  m_Name: Rock
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2120001458603493317
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4588736312201664995}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3914021786212046888}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1971053207 &7712283438147288110
+SpriteShapeRenderer:
+  serializedVersion: 2
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4588736312201664995}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 0
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 0
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 0
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_ShapeTexture: {fileID: 0}
+  m_Sprites: []
+  m_LocalAABB:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 1048576, y: 1048576, z: 1048576}
+  m_SpriteSortPoint: 0
+--- !u!114 &3629297706127823785
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4588736312201664995}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 90539df1cd5704abcb25fec9f3f5f84b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.2D.SpriteShape.Runtime::UnityEngine.U2D.SpriteShapeController
+  m_Spline:
+    m_IsOpenEnded: 0
+    m_ControlPoints:
+    - position: {x: -0.125, y: -1, z: 0}
+      leftTangent: {x: -0.21354167, y: 0.078125, z: 0}
+      rightTangent: {x: 0.21354167, y: -0.078125, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 0.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 0.875, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 1.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 1.875, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.875, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 3.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 3.875, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 4.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 4.875, y: -1, z: 0}
+      leftTangent: {x: -0.19270833, y: -0.015625, z: 0}
+      rightTangent: {x: 0.19270833, y: 0.015625, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 5.53125, y: -0.90625, z: 0}
+      leftTangent: {x: -0.171875, y: -0.078125, z: 0}
+      rightTangent: {x: 0.171875, y: 0.078125, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 5.90625, y: -0.53125, z: 0}
+      leftTangent: {x: -0.07733941, y: -0.171875, z: 0}
+      rightTangent: {x: 0.07733941, y: 0.171875, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 5.9952865, y: 0.125, z: 0}
+      leftTangent: {x: -0.013630311, y: -0.19270833, z: 0}
+      rightTangent: {x: 0.013630311, y: 0.19270833, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 5.988032, y: 0.625, z: 0}
+      leftTangent: {x: 0.0050124326, y: -0.20298891, z: 0}
+      rightTangent: {x: -0.0050124326, y: 0.20298891, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 5.965212, y: 1.3429334, z: 0}
+      leftTangent: {x: 0.05188918, y: -0.19560169, z: 0}
+      rightTangent: {x: -0.05188918, y: 0.19560169, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 5.676697, y: 1.7986101, z: 0}
+      leftTangent: {x: 0.14076717, y: -0.09853363, z: 0}
+      rightTangent: {x: -0.14076717, y: 0.09853363, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 5.120609, y: 1.9341352, z: 0}
+      leftTangent: {x: 0.21012616, y: -0.029826203, z: 0}
+      rightTangent: {x: -0.21012616, y: 0.029826203, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 4.41594, y: 1.9775673, z: 0}
+      leftTangent: {x: 0.19545531, y: -0.064790286, z: 0}
+      rightTangent: {x: -0.19545531, y: 0.064790286, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 3.947877, y: 2.322877, z: 0}
+      leftTangent: {x: 0.14246984, y: -0.11809224, z: 0}
+      rightTangent: {x: -0.14246984, y: 0.11809224, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 3.5611207, y: 2.6861207, z: 0}
+      leftTangent: {x: 0.12537026, y: -0.124629736, z: 0}
+      rightTangent: {x: -0.12537026, y: 0.124629736, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 3.1956553, y: 3.0706553, z: 0}
+      leftTangent: {x: 0.10615599, y: -0.15757032, z: 0}
+      rightTangent: {x: -0.10615599, y: 0.15757032, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.9241848, y: 3.6315427, z: 0}
+      leftTangent: {x: 0.03744511, y: -0.21226835, z: 0}
+      rightTangent: {x: -0.03744511, y: 0.21226835, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.9709847, y: 4.3442655, z: 0}
+      leftTangent: {x: 0.032683928, y: -0.20358975, z: 0}
+      rightTangent: {x: -0.032683928, y: 0.20358975, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.7280812, y: 4.853081, z: 0}
+      leftTangent: {x: 0.10158535, y: -0.14870119, z: 0}
+      rightTangent: {x: -0.10158535, y: 0.14870119, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.3614726, y: 5.2364726, z: 0}
+      leftTangent: {x: 0.1022987, y: -0.13705523, z: 0}
+      rightTangent: {x: -0.1022987, y: 0.13705523, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.114289, y: 5.6754127, z: 0}
+      leftTangent: {x: 0.036008995, y: -0.18975456, z: 0}
+      rightTangent: {x: -0.036008995, y: 0.18975456, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.1454186, y: 6.375, z: 0}
+      leftTangent: {x: -0.011979024, y: -0.19993122, z: 0}
+      rightTangent: {x: 0.011979024, y: 0.19993122, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.1861632, y: 6.875, z: 0}
+      leftTangent: {x: -0.013768196, y: -0.16666667, z: 0}
+      rightTangent: {x: 0.013768196, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.2280278, y: 7.375, z: 0}
+      leftTangent: {x: -0.014044921, y: -0.16666667, z: 0}
+      rightTangent: {x: 0.014044921, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.2704327, y: 7.875, z: 0}
+      leftTangent: {x: -0.013405998, y: -0.16666667, z: 0}
+      rightTangent: {x: 0.013405998, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.3084638, y: 8.375, z: 0}
+      leftTangent: {x: -0.010891636, y: -0.16666667, z: 0}
+      rightTangent: {x: 0.010891636, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.3357825, y: 8.875, z: 0}
+      leftTangent: {x: -0.006400784, y: -0.16666667, z: 0}
+      rightTangent: {x: 0.006400784, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.3468685, y: 9.375, z: 0}
+      leftTangent: {x: -0.0004644394, y: -0.16666667, z: 0}
+      rightTangent: {x: 0.0004644394, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.3385692, y: 9.875, z: 0}
+      leftTangent: {x: 0.0059859753, y: -0.16666667, z: 0}
+      rightTangent: {x: -0.0059859753, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.3109527, y: 10.375, z: 0}
+      leftTangent: {x: 0.011850079, y: -0.16666667, z: 0}
+      rightTangent: {x: -0.011850079, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.2674687, y: 10.875, z: 0}
+      leftTangent: {x: 0.005862435, y: -0.17891836, z: 0}
+      rightTangent: {x: -0.005862435, y: 0.17891836, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.275778, y: 11.44851, z: 0}
+      leftTangent: {x: -0.063610636, y: -0.18347788, z: 0}
+      rightTangent: {x: 0.063610636, y: 0.18347788, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.6491325, y: 11.975867, z: 0}
+      leftTangent: {x: -0.11533133, y: -0.15978734, z: 0}
+      rightTangent: {x: 0.11533133, y: 0.15978734, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.967766, y: 12.407234, z: 0}
+      leftTangent: {x: -0.106570125, y: -0.14342992, z: 0}
+      rightTangent: {x: 0.106570125, y: 0.14342992, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 3.2885532, y: 12.836447, z: 0}
+      leftTangent: {x: -0.11028528, y: -0.13971472, z: 0}
+      rightTangent: {x: 0.11028528, y: 0.13971472, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 3.6294777, y: 13.2455225, z: 0}
+      leftTangent: {x: -0.11689901, y: -0.13310099, z: 0}
+      rightTangent: {x: 0.11689901, y: 0.13310099, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 3.9899473, y: 13.635053, z: 0}
+      leftTangent: {x: -0.12346391, y: -0.12653606, z: 0}
+      rightTangent: {x: 0.12346391, y: 0.12653606, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 4.370261, y: 14.004739, z: 0}
+      leftTangent: {x: -0.12954855, y: -0.11877505, z: 0}
+      rightTangent: {x: 0.12954855, y: 0.11877505, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 4.7672386, y: 14.347703, z: 0}
+      leftTangent: {x: -0.10877991, y: -0.14478858, z: 0}
+      rightTangent: {x: 0.10877991, y: 0.14478858, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 5.0229406, y: 14.87347, z: 0}
+      leftTangent: {x: -0.068603195, y: -0.19081037, z: 0}
+      rightTangent: {x: 0.068603195, y: 0.19081037, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 5.178858, y: 15.492565, z: 0}
+      leftTangent: {x: -0.11093656, y: -0.1592118, z: 0}
+      rightTangent: {x: 0.11093656, y: 0.1592118, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 5.68856, y: 15.828741, z: 0}
+      leftTangent: {x: -0.19935703, y: -0.051454067, z: 0}
+      rightTangent: {x: 0.19935703, y: 0.051454067, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 6.375, y: 15.80129, z: 0}
+      leftTangent: {x: -0.19774, y: 0.011290391, z: 0}
+      rightTangent: {x: 0.19774, y: -0.011290391, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 6.875, y: 15.760999, z: 0}
+      leftTangent: {x: -0.16666667, y: 0.012790044, z: 0}
+      rightTangent: {x: 0.16666667, y: -0.012790044, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 7.375, y: 15.724549, z: 0}
+      leftTangent: {x: -0.16666667, y: 0.01010704, z: 0}
+      rightTangent: {x: 0.16666667, y: -0.01010704, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 7.875, y: 15.7003565, z: 0}
+      leftTangent: {x: -0.16666667, y: 0.0047860146, z: 0}
+      rightTangent: {x: 0.16666667, y: -0.0047860146, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 8.375, y: 15.695833, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.002564907, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.002564907, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 8.875, y: 15.715746, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.010917187, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.010917187, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 9.375, y: 15.761336, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.019041697, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.019041697, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 9.875, y: 15.829996, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.025691668, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.025691668, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 10.375, y: 15.915486, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.029777208, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.029777208, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 10.875, y: 16.00866, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.030555567, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.030555567, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 11.375, y: 16.09882, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.027810097, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.027810097, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 11.875, y: 16.17552, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.022031149, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.022031149, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 12.375, y: 16.231007, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.014603297, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.014603297, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 12.875, y: 16.26314, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.007978757, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.007978757, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 13.375, y: 16.27888, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.004628817, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.004628817, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 13.875, y: 16.290913, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.003431638, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.003431638, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 14.375, y: 16.299469, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.0019976299, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.0019976299, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 14.875, y: 16.302898, z: 0}
+      leftTangent: {x: -0.16666667, y: -0.00023714702, z: 0}
+      rightTangent: {x: 0.16666667, y: 0.00023714702, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 15.375, y: 16.300892, z: 0}
+      leftTangent: {x: -0.16666667, y: 0.0014508566, z: 0}
+      rightTangent: {x: 0.16666667, y: -0.0014508566, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 15.875, y: 16.294193, z: 0}
+      leftTangent: {x: -0.16666667, y: 0.0027666092, z: 0}
+      rightTangent: {x: 0.16666667, y: -0.0027666092, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 16.375, y: 16.284292, z: 0}
+      leftTangent: {x: -0.16666667, y: 0.0035066605, z: 0}
+      rightTangent: {x: 0.16666667, y: -0.0035066605, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 16.875, y: 16.273153, z: 0}
+      leftTangent: {x: -0.16666667, y: 0.0035651524, z: 0}
+      rightTangent: {x: 0.16666667, y: -0.0035651524, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 17.375, y: 16.262901, z: 0}
+      leftTangent: {x: -0.16666667, y: 0.002934138, z: 0}
+      rightTangent: {x: 0.16666667, y: -0.002934138, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 17.875, y: 16.255548, z: 0}
+      leftTangent: {x: -0.16666667, y: 0.0017026266, z: 0}
+      rightTangent: {x: 0.16666667, y: -0.0017026266, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 18.375, y: 16.252686, z: 0}
+      leftTangent: {x: -0.16666667, y: 0.000058492024, z: 0}
+      rightTangent: {x: 0.16666667, y: -0.000058492024, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 18.875, y: 16.255198, z: 0}
+      leftTangent: {x: -0.17492993, y: -0.012623469, z: 0}
+      rightTangent: {x: 0.17492993, y: 0.012623469, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 19.42458, y: 16.328426, z: 0}
+      leftTangent: {x: -0.14996815, y: -0.0743014, z: 0}
+      rightTangent: {x: 0.14996815, y: 0.0743014, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 19.774809, y: 16.701006, z: 0}
+      leftTangent: {x: -0.08156236, y: -0.17442894, z: 0}
+      rightTangent: {x: 0.08156236, y: 0.17442894, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 19.913954, y: 17.375, z: 0}
+      leftTangent: {x: -0.03506692, y: -0.19566567, z: 0}
+      rightTangent: {x: 0.03506692, y: 0.19566567, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 19.98521, y: 17.875, z: 0}
+      leftTangent: {x: 0.0012839636, y: -0.19270833, z: 0}
+      rightTangent: {x: -0.0012839636, y: 0.19270833, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 19.90625, y: 18.53125, z: 0}
+      leftTangent: {x: 0.07566007, y: -0.171875, z: 0}
+      rightTangent: {x: -0.07566007, y: 0.171875, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 19.53125, y: 18.90625, z: 0}
+      leftTangent: {x: 0.171875, y: -0.078125, z: 0}
+      rightTangent: {x: -0.171875, y: 0.078125, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 18.875, y: 19, z: 0}
+      leftTangent: {x: 0.19270833, y: -0.015625, z: 0}
+      rightTangent: {x: -0.19270833, y: 0.015625, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 18.375, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 17.875, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 17.375, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 16.875, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 16.375, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 15.875, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 15.375, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 14.875, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 14.375, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 13.875, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 13.375, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 12.875, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 12.375, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 11.875, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 11.375, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 10.875, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 10.375, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 9.875, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 9.375, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 8.875, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 8.375, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 7.875, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 7.375, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 6.875, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 6.375, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 5.875, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 5.375, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 4.875, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 4.375, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 3.875, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 3.375, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.875, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 2.375, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 1.875, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 1.375, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 0.875, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 0.375, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -0.125, y: 19, z: 0}
+      leftTangent: {x: 0.17708333, y: 0.03125, z: 0}
+      rightTangent: {x: -0.17708333, y: -0.03125, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -0.6875, y: 18.8125, z: 0}
+      leftTangent: {x: 0.140625, y: 0.109375, z: 0}
+      rightTangent: {x: -0.140625, y: -0.109375, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -0.96875, y: 18.34375, z: 0}
+      leftTangent: {x: 0.052083332, y: 0.19791667, z: 0}
+      rightTangent: {x: -0.052083332, y: -0.19791667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 17.625, z: 0}
+      leftTangent: {x: 0.0052083335, y: 0.203125, z: 0}
+      rightTangent: {x: -0.0052083335, y: -0.203125, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 17.125, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 16.625, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 16.125, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 15.625, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 15.125, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 14.625, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 14.125, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 13.625, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 13.125, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 12.625, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 12.125, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 11.625, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 11.125, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 10.625, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 10.125, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 9.625, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 9.125, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 8.625, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 8.125, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 7.625, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 7.125, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 6.625, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 6.125, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 5.625, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 5.125, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 4.625, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 4.125, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 3.625, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 3.125, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 2.625, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 2.125, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 1.625, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 1.125, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 0.625, z: 0}
+      leftTangent: {x: -0, y: 0.16666667, z: 0}
+      rightTangent: {x: 0, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -1, y: 0.125, z: 0}
+      leftTangent: {x: -0.015625, y: 0.19270833, z: 0}
+      rightTangent: {x: 0.015625, y: -0.19270833, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: -0.90625, y: -0.53125, z: 0}
+      leftTangent: {x: -0.14583333, y: 0.1875, z: 0}
+      rightTangent: {x: 0.14583333, y: -0.1875, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+  m_SpriteShape: {fileID: 11400000, guid: 368bd2d26cc3b4647a8dedcb74342923, type: 2}
+  m_FillPixelPerUnit: 100
+  m_StretchTiling: 1
+  m_SplineDetail: 16
+  m_AdaptiveUV: 1
+  m_StretchUV: 0
+  m_WorldSpaceUV: 0
+  m_CornerAngleThreshold: 30
+  m_ColliderDetail: 16
+  m_ColliderOffset: 0
+  m_UpdateCollider: 0
+  m_EnableTangents: 0
+  m_GeometryCached: 0
+  m_UTess2D: 1
+  m_UpdateShadow: 0
+  m_ShadowDetail: 16
+  m_ShadowOffset: 0.5
+  m_BoundsScale: 2
+  m_UpdateGeometry: 1
+  m_Creator: {fileID: 0}
+  m_Modifiers: []
+  m_ColliderSegment: []
+  m_ShadowSegment: []
+--- !u!60 &4248062204687743405
+PolygonCollider2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4588736312201664995}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Density: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ForceSendLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ForceReceiveLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ContactCaptureLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_CallbackLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_IsTrigger: 0
+  m_UsedByEffector: 0
+  m_CompositeOperation: 0
+  m_CompositeOrder: 0
+  m_Offset: {x: 0, y: 0}
+  m_SpriteTilingProperty:
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pivot: {x: 0, y: 0}
+    oldSize: {x: 0, y: 0}
+    newSize: {x: 0, y: 0}
+    adaptiveTilingThreshold: 0
+    drawMode: 0
+    adaptiveTiling: 0
+  m_AutoTiling: 0
+  m_Points:
+    m_Paths:
+    - - {x: -0.125, y: -1}
+      - {x: 0.375, y: -1}
+      - {x: 0.875, y: -1}
+      - {x: 1.375, y: -1}
+      - {x: 1.875, y: -1}
+      - {x: 2.375, y: -1}
+      - {x: 2.875, y: -1}
+      - {x: 3.375, y: -1}
+      - {x: 3.875, y: -1}
+      - {x: 4.375, y: -1}
+      - {x: 4.875, y: -1}
+      - {x: 5.53125, y: -0.90625}
+      - {x: 5.90625, y: -0.53125}
+      - {x: 5.9952865, y: 0.125}
+      - {x: 5.988032, y: 0.625}
+      - {x: 5.965212, y: 1.3429334}
+      - {x: 5.676697, y: 1.7986101}
+      - {x: 5.120609, y: 1.9341352}
+      - {x: 4.41594, y: 1.9775673}
+      - {x: 3.947877, y: 2.322877}
+      - {x: 3.5611207, y: 2.6861207}
+      - {x: 3.1956553, y: 3.0706553}
+      - {x: 2.9241848, y: 3.6315427}
+      - {x: 2.9709847, y: 4.3442655}
+      - {x: 2.7280812, y: 4.853081}
+      - {x: 2.3614726, y: 5.2364726}
+      - {x: 2.114289, y: 5.6754127}
+      - {x: 2.1454186, y: 6.375}
+      - {x: 2.1861632, y: 6.875}
+      - {x: 2.2280278, y: 7.375}
+      - {x: 2.2704327, y: 7.875}
+      - {x: 2.3084638, y: 8.375}
+      - {x: 2.3357825, y: 8.875}
+      - {x: 2.3468685, y: 9.375}
+      - {x: 2.3385692, y: 9.875}
+      - {x: 2.3109527, y: 10.375}
+      - {x: 2.2674687, y: 10.875}
+      - {x: 2.275778, y: 11.44851}
+      - {x: 2.6491325, y: 11.975867}
+      - {x: 2.967766, y: 12.407234}
+      - {x: 3.2885532, y: 12.836447}
+      - {x: 3.6294777, y: 13.2455225}
+      - {x: 3.9899473, y: 13.635053}
+      - {x: 4.370261, y: 14.004739}
+      - {x: 4.7672386, y: 14.347703}
+      - {x: 5.0229406, y: 14.87347}
+      - {x: 5.178858, y: 15.492565}
+      - {x: 5.68856, y: 15.828741}
+      - {x: 6.375, y: 15.80129}
+      - {x: 6.875, y: 15.760999}
+      - {x: 7.375, y: 15.724549}
+      - {x: 7.875, y: 15.7003565}
+      - {x: 8.375, y: 15.695833}
+      - {x: 8.875, y: 15.715746}
+      - {x: 9.375, y: 15.761336}
+      - {x: 9.875, y: 15.829996}
+      - {x: 10.375, y: 15.915486}
+      - {x: 10.875, y: 16.00866}
+      - {x: 11.375, y: 16.09882}
+      - {x: 11.875, y: 16.17552}
+      - {x: 12.375, y: 16.231007}
+      - {x: 12.875, y: 16.26314}
+      - {x: 13.375, y: 16.27888}
+      - {x: 13.875, y: 16.290913}
+      - {x: 14.375, y: 16.299469}
+      - {x: 14.875, y: 16.302898}
+      - {x: 15.375, y: 16.300892}
+      - {x: 15.875, y: 16.294193}
+      - {x: 16.375, y: 16.284292}
+      - {x: 16.875, y: 16.273153}
+      - {x: 17.375, y: 16.262901}
+      - {x: 17.875, y: 16.255548}
+      - {x: 18.375, y: 16.252686}
+      - {x: 18.875, y: 16.255198}
+      - {x: 19.42458, y: 16.328426}
+      - {x: 19.774809, y: 16.701006}
+      - {x: 19.913954, y: 17.375}
+      - {x: 19.98521, y: 17.875}
+      - {x: 19.90625, y: 18.53125}
+      - {x: 19.53125, y: 18.90625}
+      - {x: 18.875, y: 19}
+      - {x: 18.375, y: 19}
+      - {x: 17.875, y: 19}
+      - {x: 17.375, y: 19}
+      - {x: 16.875, y: 19}
+      - {x: 16.375, y: 19}
+      - {x: 15.875, y: 19}
+      - {x: 15.375, y: 19}
+      - {x: 14.875, y: 19}
+      - {x: 14.375, y: 19}
+      - {x: 13.875, y: 19}
+      - {x: 13.375, y: 19}
+      - {x: 12.875, y: 19}
+      - {x: 12.375, y: 19}
+      - {x: 11.875, y: 19}
+      - {x: 11.375, y: 19}
+      - {x: 10.875, y: 19}
+      - {x: 10.375, y: 19}
+      - {x: 9.875, y: 19}
+      - {x: 9.375, y: 19}
+      - {x: 8.875, y: 19}
+      - {x: 8.375, y: 19}
+      - {x: 7.875, y: 19}
+      - {x: 7.375, y: 19}
+      - {x: 6.875, y: 19}
+      - {x: 6.375, y: 19}
+      - {x: 5.875, y: 19}
+      - {x: 5.375, y: 19}
+      - {x: 4.875, y: 19}
+      - {x: 4.375, y: 19}
+      - {x: 3.875, y: 19}
+      - {x: 3.375, y: 19}
+      - {x: 2.875, y: 19}
+      - {x: 2.375, y: 19}
+      - {x: 1.875, y: 19}
+      - {x: 1.375, y: 19}
+      - {x: 0.875, y: 19}
+      - {x: 0.375, y: 19}
+      - {x: -0.125, y: 19}
+      - {x: -0.6875, y: 18.8125}
+      - {x: -0.96875, y: 18.34375}
+      - {x: -1, y: 17.625}
+      - {x: -1, y: 17.125}
+      - {x: -1, y: 16.625}
+      - {x: -1, y: 16.125}
+      - {x: -1, y: 15.625}
+      - {x: -1, y: 15.125}
+      - {x: -1, y: 14.625}
+      - {x: -1, y: 14.125}
+      - {x: -1, y: 13.625}
+      - {x: -1, y: 13.125}
+      - {x: -1, y: 12.625}
+      - {x: -1, y: 12.125}
+      - {x: -1, y: 11.625}
+      - {x: -1, y: 11.125}
+      - {x: -1, y: 10.625}
+      - {x: -1, y: 10.125}
+      - {x: -1, y: 9.625}
+      - {x: -1, y: 9.125}
+      - {x: -1, y: 8.625}
+      - {x: -1, y: 8.125}
+      - {x: -1, y: 7.625}
+      - {x: -1, y: 7.125}
+      - {x: -1, y: 6.625}
+      - {x: -1, y: 6.125}
+      - {x: -1, y: 5.625}
+      - {x: -1, y: 5.125}
+      - {x: -1, y: 4.625}
+      - {x: -1, y: 4.125}
+      - {x: -1, y: 3.625}
+      - {x: -1, y: 3.125}
+      - {x: -1, y: 2.625}
+      - {x: -1, y: 2.125}
+      - {x: -1, y: 1.625}
+      - {x: -1, y: 1.125}
+      - {x: -1, y: 0.625}
+      - {x: -1, y: 0.125}
+      - {x: -0.90625, y: -0.53125}
+  m_UseDelaunayMesh: 1
+--- !u!1 &5302670034321230135
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6296507124955230677}
+  - component: {fileID: 5996532715730212635}
+  - component: {fileID: 4566310519798065054}
+  - component: {fileID: 2224713746973276882}
+  m_Layer: 11
+  m_Name: Rock
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6296507124955230677
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5302670034321230135}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3914021786212046888}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1971053207 &5996532715730212635
+SpriteShapeRenderer:
+  serializedVersion: 2
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5302670034321230135}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 0
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 0
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 0
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_ShapeTexture: {fileID: 0}
+  m_Sprites: []
+  m_LocalAABB:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 1048576, y: 1048576, z: 1048576}
+  m_SpriteSortPoint: 0
+--- !u!114 &4566310519798065054
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5302670034321230135}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 90539df1cd5704abcb25fec9f3f5f84b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.2D.SpriteShape.Runtime::UnityEngine.U2D.SpriteShapeController
+  m_Spline:
+    m_IsOpenEnded: 0
+    m_ControlPoints:
+    - position: {x: 12.875, y: -1, z: 0}
+      leftTangent: {x: -0.21354167, y: 0.078125, z: 0}
+      rightTangent: {x: 0.21354167, y: -0.078125, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 13.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 13.875, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 14.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 14.875, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 15.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 15.875, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 16.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 16.875, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 17.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 17.875, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 18.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 18.875, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 19.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 19.875, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 20.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 20.875, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 21.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 21.875, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 22.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 22.875, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 23.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 23.875, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 24.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 24.875, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 25.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 25.875, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 26.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 26.875, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 27.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 27.875, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.875, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.875, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 30.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 30.875, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 31.375, y: -1, z: 0}
+      leftTangent: {x: -0.16666667, y: -0, z: 0}
+      rightTangent: {x: 0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 31.875, y: -1, z: 0}
+      leftTangent: {x: -0.19270833, y: -0.015625, z: 0}
+      rightTangent: {x: 0.19270833, y: 0.015625, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 32.53125, y: -0.90625, z: 0}
+      leftTangent: {x: -0.171875, y: -0.078125, z: 0}
+      rightTangent: {x: 0.171875, y: 0.078125, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 32.90625, y: -0.53125, z: 0}
+      leftTangent: {x: -0.078125, y: -0.171875, z: 0}
+      rightTangent: {x: 0.078125, y: 0.171875, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 0.125, z: 0}
+      leftTangent: {x: -0.015625, y: -0.19270833, z: 0}
+      rightTangent: {x: 0.015625, y: 0.19270833, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 0.625, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 1.125, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 1.625, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 2.125, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 2.625, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 3.125, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 3.625, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 4.125, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 4.625, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 5.125, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 5.625, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 6.125, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 6.625, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 7.125, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 7.625, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 8.125, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 8.625, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 9.125, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 9.625, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 10.125, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 10.625, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 11.125, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 11.625, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 12.125, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 12.625, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 13.125, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 13.625, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 14.125, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 14.625, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 15.125, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 15.625, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 16.125, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 16.625, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 17.125, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 17.625, z: 0}
+      leftTangent: {x: -0, y: -0.16666667, z: 0}
+      rightTangent: {x: 0, y: 0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 33, y: 18.125, z: 0}
+      leftTangent: {x: 0.03125, y: -0.17708333, z: 0}
+      rightTangent: {x: -0.03125, y: 0.17708333, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 32.8125, y: 18.6875, z: 0}
+      leftTangent: {x: 0.109375, y: -0.140625, z: 0}
+      rightTangent: {x: -0.109375, y: 0.140625, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 32.34375, y: 18.96875, z: 0}
+      leftTangent: {x: 0.19791667, y: -0.052083332, z: 0}
+      rightTangent: {x: -0.19791667, y: 0.052083332, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 31.625, y: 19, z: 0}
+      leftTangent: {x: 0.203125, y: -0.0052083335, z: 0}
+      rightTangent: {x: -0.203125, y: 0.0052083335, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 31.125, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 30.625, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 30.125, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.625, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.125, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.625, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.125, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 27.625, y: 19, z: 0}
+      leftTangent: {x: 0.16666667, y: -0, z: 0}
+      rightTangent: {x: -0.16666667, y: 0, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 27.125, y: 19, z: 0}
+      leftTangent: {x: 0.19270833, y: 0.015625, z: 0}
+      rightTangent: {x: -0.19270833, y: -0.015625, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 26.46875, y: 18.90625, z: 0}
+      leftTangent: {x: 0.171875, y: 0.078125, z: 0}
+      rightTangent: {x: -0.171875, y: -0.078125, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 26.09375, y: 18.53125, z: 0}
+      leftTangent: {x: 0.07850615, y: 0.171875, z: 0}
+      rightTangent: {x: -0.07850615, y: -0.171875, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 25.997713, y: 17.875, z: 0}
+      leftTangent: {x: 0.016342482, y: 0.19270833, z: 0}
+      rightTangent: {x: -0.016342482, y: -0.19270833, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 25.995695, y: 17.375, z: 0}
+      leftTangent: {x: -0.00911808, y: 0.20231056, z: 0}
+      rightTangent: {x: 0.00911808, y: -0.20231056, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 26.052422, y: 16.661137, z: 0}
+      leftTangent: {x: -0.05848376, y: 0.19060993, z: 0}
+      rightTangent: {x: 0.05848376, y: -0.19060993, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 26.346598, y: 16.23134, z: 0}
+      leftTangent: {x: -0.13789654, y: 0.09818554, z: 0}
+      rightTangent: {x: 0.13789654, y: -0.09818554, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 26.8798, y: 16.072023, z: 0}
+      leftTangent: {x: -0.21306705, y: 0.028096199, z: 0}
+      rightTangent: {x: 0.21306705, y: -0.028096199, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 27.625, y: 16.062763, z: 0}
+      leftTangent: {x: -0.2075332, y: 0.0043903985, z: 0}
+      rightTangent: {x: 0.2075332, y: -0.0043903985, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.125, y: 16.045681, z: 0}
+      leftTangent: {x: -0.16666667, y: 0.006740888, z: 0}
+      rightTangent: {x: 0.16666667, y: -0.006740888, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.625, y: 16.022318, z: 0}
+      leftTangent: {x: -0.16663902, y: 0.008027554, z: 0}
+      rightTangent: {x: 0.16663902, y: -0.008027554, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.124834, y: 15.997516, z: 0}
+      leftTangent: {x: -0.1744051, y: 0.038413048, z: 0}
+      rightTangent: {x: 0.1744051, y: -0.038413048, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.67143, y: 15.79184, z: 0}
+      leftTangent: {x: -0.13439369, y: 0.11040529, z: 0}
+      rightTangent: {x: 0.13439369, y: -0.11040529, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.931196, y: 15.335084, z: 0}
+      leftTangent: {x: -0.040480297, y: 0.18717115, z: 0}
+      rightTangent: {x: 0.040480297, y: -0.18717115, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.914312, y: 14.668813, z: 0}
+      leftTangent: {x: 0.048173267, y: 0.1837066, z: 0}
+      rightTangent: {x: -0.048173267, y: -0.1837066, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.642157, y: 14.232844, z: 0}
+      leftTangent: {x: 0.10786978, y: 0.13515122, z: 0}
+      rightTangent: {x: -0.10786978, y: -0.13515122, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.267094, y: 13.857905, z: 0}
+      leftTangent: {x: 0.1252559, y: 0.124744415, z: 0}
+      rightTangent: {x: -0.1252559, y: -0.124744415, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.890621, y: 13.484378, z: 0}
+      leftTangent: {x: 0.12557125, y: 0.12442859, z: 0}
+      rightTangent: {x: -0.12557125, y: -0.12442859, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.513666, y: 13.111334, z: 0}
+      leftTangent: {x: 0.1276722, y: 0.12494898, z: 0}
+      rightTangent: {x: -0.1276722, y: -0.12494898, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.124588, y: 12.734684, z: 0}
+      leftTangent: {x: 0.048593838, y: 0.16903846, z: 0}
+      rightTangent: {x: -0.048593838, y: -0.16903846, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.222103, y: 12.097103, z: 0}
+      leftTangent: {x: -0.07486693, y: 0.17264907, z: 0}
+      rightTangent: {x: 0.07486693, y: -0.17264907, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.57379, y: 11.69879, z: 0}
+      leftTangent: {x: -0.10504818, y: 0.16365735, z: 0}
+      rightTangent: {x: 0.10504818, y: -0.16365735, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.852392, y: 11.115159, z: 0}
+      leftTangent: {x: -0.07495657, y: 0.21032636, z: 0}
+      rightTangent: {x: 0.07495657, y: -0.21032636, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.02353, y: 10.436831, z: 0}
+      leftTangent: {x: -0.097268425, y: 0.17569256, z: 0}
+      rightTangent: {x: 0.097268425, y: -0.17569256, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.436003, y: 10.061004, z: 0}
+      leftTangent: {x: -0.1393779, y: 0.118757725, z: 0}
+      rightTangent: {x: 0.1393779, y: -0.118757725, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.859797, y: 9.724285, z: 0}
+      leftTangent: {x: -0.11381594, y: 0.15467946, z: 0}
+      rightTangent: {x: 0.11381594, y: -0.15467946, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 30.118898, y: 9.132927, z: 0}
+      leftTangent: {x: -0.04975192, y: 0.18321419, z: 0}
+      rightTangent: {x: 0.04975192, y: -0.18321419, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 30.158308, y: 8.625, z: 0}
+      leftTangent: {x: -0.010531108, y: 0.16798782, z: 0}
+      rightTangent: {x: 0.010531108, y: -0.16798782, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 30.182085, y: 8.125, z: 0}
+      leftTangent: {x: -0.0050566993, y: 0.16666667, z: 0}
+      rightTangent: {x: 0.0050566993, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 30.188648, y: 7.625, z: 0}
+      leftTangent: {x: 0.00041262308, y: 0.16666667, z: 0}
+      rightTangent: {x: -0.00041262308, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 30.17961, y: 7.125, z: 0}
+      leftTangent: {x: 0.0097134905, y: 0.16767438, z: 0}
+      rightTangent: {x: -0.0097134905, y: -0.16767438, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 30.130367, y: 6.6189537, z: 0}
+      leftTangent: {x: 0.060866356, y: 0.17740202, z: 0}
+      rightTangent: {x: -0.060866356, y: -0.17740202, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.814411, y: 6.060588, z: 0}
+      leftTangent: {x: 0.11186377, y: 0.15885639, z: 0}
+      rightTangent: {x: -0.11186377, y: -0.15885639, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.459185, y: 5.6658154, z: 0}
+      leftTangent: {x: 0.097891174, y: 0.15845425, z: 0}
+      rightTangent: {x: -0.097891174, y: -0.15845425, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.227064, y: 5.1098623, z: 0}
+      leftTangent: {x: 0.045016926, y: 0.17673524, z: 0}
+      rightTangent: {x: -0.045016926, y: -0.17673524, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.189083, y: 4.605404, z: 0}
+      leftTangent: {x: 0.061007816, y: 0.18264651, z: 0}
+      rightTangent: {x: -0.061007816, y: -0.18264651, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.861017, y: 4.0139832, z: 0}
+      leftTangent: {x: 0.114364624, y: 0.16388325, z: 0}
+      rightTangent: {x: -0.114364624, y: -0.16388325, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.502895, y: 3.6221044, z: 0}
+      leftTangent: {x: 0.120337486, y: 0.12966263, z: 0}
+      rightTangent: {x: -0.120337486, y: -0.12966263, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.138992, y: 3.2360075, z: 0}
+      leftTangent: {x: 0.12268734, y: 0.12731266, z: 0}
+      rightTangent: {x: -0.12268734, y: -0.12731266, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 27.766771, y: 2.8582284, z: 0}
+      leftTangent: {x: 0.12898381, y: 0.12101606, z: 0}
+      rightTangent: {x: -0.12898381, y: -0.12101606, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 27.36509, y: 2.509911, z: 0}
+      leftTangent: {x: 0.13526948, y: 0.11473056, z: 0}
+      rightTangent: {x: -0.13526948, y: -0.11473056, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 26.955154, y: 2.169845, z: 0}
+      leftTangent: {x: 0.16412385, y: 0.10620781, z: 0}
+      rightTangent: {x: -0.16412385, y: -0.10620781, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 26.380346, y: 1.8726642, z: 0}
+      leftTangent: {x: 0.18002574, y: 0.054536898, z: 0}
+      rightTangent: {x: -0.18002574, y: -0.054536898, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 25.875, y: 1.8426237, z: 0}
+      leftTangent: {x: 0.16755772, y: 0.0058918796, z: 0}
+      rightTangent: {x: -0.16755772, y: -0.0058918796, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 25.375, y: 1.8373129, z: 0}
+      leftTangent: {x: 0.16666667, y: 0.0030293067, z: 0}
+      rightTangent: {x: -0.16666667, y: -0.0030293067, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 24.875, y: 1.8244479, z: 0}
+      leftTangent: {x: 0.16666667, y: 0.005153338, z: 0}
+      rightTangent: {x: -0.16666667, y: -0.005153338, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 24.375, y: 1.8063929, z: 0}
+      leftTangent: {x: 0.16666667, y: 0.006292343, z: 0}
+      rightTangent: {x: -0.16666667, y: -0.006292343, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 23.875, y: 1.7866938, z: 0}
+      leftTangent: {x: 0.16666667, y: 0.0062074265, z: 0}
+      rightTangent: {x: -0.16666667, y: -0.0062074265, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 23.375, y: 1.7691483, z: 0}
+      leftTangent: {x: 0.16666667, y: 0.004933834, z: 0}
+      rightTangent: {x: -0.16666667, y: -0.004933834, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 22.875, y: 1.7570908, z: 0}
+      leftTangent: {x: 0.16666667, y: 0.0027127266, z: 0}
+      rightTangent: {x: -0.16666667, y: -0.0027127266, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 22.375, y: 1.752872, z: 0}
+      leftTangent: {x: 0.16666667, y: -0.00007992983, z: 0}
+      rightTangent: {x: -0.16666667, y: 0.00007992983, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 21.875, y: 1.7575704, z: 0}
+      leftTangent: {x: 0.16666667, y: -0.0030049484, z: 0}
+      rightTangent: {x: -0.16666667, y: 0.0030049484, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 21.375, y: 1.7709017, z: 0}
+      leftTangent: {x: 0.16666667, y: -0.0056299963, z: 0}
+      rightTangent: {x: -0.16666667, y: 0.0056299963, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 20.875, y: 1.7913504, z: 0}
+      leftTangent: {x: 0.16666667, y: -0.007599354, z: 0}
+      rightTangent: {x: -0.16666667, y: 0.007599354, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 20.375, y: 1.8164978, z: 0}
+      leftTangent: {x: 0.16666667, y: -0.008704285, z: 0}
+      rightTangent: {x: -0.16666667, y: 0.008704285, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 19.875, y: 1.8435761, z: 0}
+      leftTangent: {x: 0.16666667, y: -0.008760135, z: 0}
+      rightTangent: {x: -0.16666667, y: 0.008760135, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 19.375, y: 1.8690586, z: 0}
+      leftTangent: {x: 0.16789341, y: -0.0076693497, z: 0}
+      rightTangent: {x: -0.16789341, y: 0.0076693497, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 18.86764, y: 1.8895922, z: 0}
+      leftTangent: {x: 0.18930817, y: -0.037356097, z: 0}
+      rightTangent: {x: -0.18930817, y: 0.037356097, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 18.239151, y: 2.0931952, z: 0}
+      leftTangent: {x: 0.16932137, y: -0.120870985, z: 0}
+      rightTangent: {x: -0.16932137, y: 0.120870985, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 17.851711, y: 2.614818, z: 0}
+      leftTangent: {x: 0.081936516, y: -0.16916227, z: 0}
+      rightTangent: {x: -0.081936516, y: 0.16916227, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 17.747532, y: 3.1081688, z: 0}
+      leftTangent: {x: 0.064190544, y: -0.16279165, z: 0}
+      rightTangent: {x: -0.064190544, y: 0.16279165, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 17.466568, y: 3.591568, z: 0}
+      leftTangent: {x: 0.11349487, y: -0.13889892, z: 0}
+      rightTangent: {x: -0.11349487, y: 0.13889892, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 17.066563, y: 3.9415624, z: 0}
+      leftTangent: {x: 0.13270633, y: -0.11729375, z: 0}
+      rightTangent: {x: -0.13270633, y: 0.11729375, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 16.67033, y: 4.2953305, z: 0}
+      leftTangent: {x: 0.13500595, y: -0.10820321, z: 0}
+      rightTangent: {x: -0.13500595, y: 0.10820321, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 16.256527, y: 4.5907817, z: 0}
+      leftTangent: {x: 0.15705507, y: -0.060417097, z: 0}
+      rightTangent: {x: -0.15705507, y: 0.060417097, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 15.728, y: 4.657833, z: 0}
+      leftTangent: {x: 0.17639954, y: 0.027318558, z: 0}
+      rightTangent: {x: -0.17639954, y: -0.027318558, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 15.19813, y: 4.4268703, z: 0}
+      leftTangent: {x: 0.16241996, y: 0.08938551, z: 0}
+      rightTangent: {x: -0.16241996, y: -0.08938551, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 14.75348, y: 4.12152, z: 0}
+      leftTangent: {x: 0.14750957, y: 0.10249051, z: 0}
+      rightTangent: {x: -0.14750957, y: -0.10249051, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 14.313072, y: 3.8119273, z: 0}
+      leftTangent: {x: 0.13209724, y: 0.12692244, z: 0}
+      rightTangent: {x: -0.13209724, y: -0.12692244, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 13.9608965, y: 3.3599854, z: 0}
+      leftTangent: {x: 0.07197221, y: 0.18924709, z: 0}
+      rightTangent: {x: -0.07197221, y: -0.18924709, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 13.881239, y: 2.6764448, z: 0}
+      leftTangent: {x: 0.07845068, y: 0.19598465, z: 0}
+      rightTangent: {x: -0.07845068, y: -0.19598465, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 13.490192, y: 2.1840775, z: 0}
+      leftTangent: {x: 0.16931899, y: 0.08855315, z: 0}
+      rightTangent: {x: -0.16931899, y: -0.08855315, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 12.865325, y: 2.1451259, z: 0}
+      leftTangent: {x: 0.21376674, y: 0.039449256, z: 0}
+      rightTangent: {x: -0.21376674, y: -0.039449256, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 12.207592, y: 1.947382, z: 0}
+      leftTangent: {x: 0.16013463, y: 0.12868829, z: 0}
+      rightTangent: {x: -0.16013463, y: -0.12868829, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 11.904517, y: 1.3729961, z: 0}
+      leftTangent: {x: 0.042333443, y: 0.220397, z: 0}
+      rightTangent: {x: -0.042333443, y: -0.220397, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 11.953591, y: 0.625, z: 0}
+      leftTangent: {x: -0.014778773, y: 0.20799935, z: 0}
+      rightTangent: {x: 0.014778773, y: -0.20799935, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 11.99319, y: 0.125, z: 0}
+      leftTangent: {x: -0.023359776, y: 0.19270833, z: 0}
+      rightTangent: {x: 0.023359776, y: -0.19270833, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 12.09375, y: -0.53125, z: 0}
+      leftTangent: {x: -0.14696836, y: 0.1875, z: 0}
+      rightTangent: {x: 0.14696836, y: -0.1875, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+  m_SpriteShape: {fileID: 11400000, guid: 368bd2d26cc3b4647a8dedcb74342923, type: 2}
+  m_FillPixelPerUnit: 100
+  m_StretchTiling: 1
+  m_SplineDetail: 16
+  m_AdaptiveUV: 1
+  m_StretchUV: 0
+  m_WorldSpaceUV: 0
+  m_CornerAngleThreshold: 30
+  m_ColliderDetail: 16
+  m_ColliderOffset: 0
+  m_UpdateCollider: 0
+  m_EnableTangents: 0
+  m_GeometryCached: 0
+  m_UTess2D: 1
+  m_UpdateShadow: 0
+  m_ShadowDetail: 16
+  m_ShadowOffset: 0.5
+  m_BoundsScale: 2
+  m_UpdateGeometry: 1
+  m_Creator: {fileID: 0}
+  m_Modifiers: []
+  m_ColliderSegment: []
+  m_ShadowSegment: []
+--- !u!60 &2224713746973276882
+PolygonCollider2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5302670034321230135}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Density: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ForceSendLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ForceReceiveLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ContactCaptureLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_CallbackLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_IsTrigger: 0
+  m_UsedByEffector: 0
+  m_CompositeOperation: 0
+  m_CompositeOrder: 0
+  m_Offset: {x: 0, y: 0}
+  m_SpriteTilingProperty:
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pivot: {x: 0, y: 0}
+    oldSize: {x: 0, y: 0}
+    newSize: {x: 0, y: 0}
+    adaptiveTilingThreshold: 0
+    drawMode: 0
+    adaptiveTiling: 0
+  m_AutoTiling: 0
+  m_Points:
+    m_Paths:
+    - - {x: 12.875, y: -1}
+      - {x: 13.375, y: -1}
+      - {x: 13.875, y: -1}
+      - {x: 14.375, y: -1}
+      - {x: 14.875, y: -1}
+      - {x: 15.375, y: -1}
+      - {x: 15.875, y: -1}
+      - {x: 16.375, y: -1}
+      - {x: 16.875, y: -1}
+      - {x: 17.375, y: -1}
+      - {x: 17.875, y: -1}
+      - {x: 18.375, y: -1}
+      - {x: 18.875, y: -1}
+      - {x: 19.375, y: -1}
+      - {x: 19.875, y: -1}
+      - {x: 20.375, y: -1}
+      - {x: 20.875, y: -1}
+      - {x: 21.375, y: -1}
+      - {x: 21.875, y: -1}
+      - {x: 22.375, y: -1}
+      - {x: 22.875, y: -1}
+      - {x: 23.375, y: -1}
+      - {x: 23.875, y: -1}
+      - {x: 24.375, y: -1}
+      - {x: 24.875, y: -1}
+      - {x: 25.375, y: -1}
+      - {x: 25.875, y: -1}
+      - {x: 26.375, y: -1}
+      - {x: 26.875, y: -1}
+      - {x: 27.375, y: -1}
+      - {x: 27.875, y: -1}
+      - {x: 28.375, y: -1}
+      - {x: 28.875, y: -1}
+      - {x: 29.375, y: -1}
+      - {x: 29.875, y: -1}
+      - {x: 30.375, y: -1}
+      - {x: 30.875, y: -1}
+      - {x: 31.375, y: -1}
+      - {x: 31.875, y: -1}
+      - {x: 32.53125, y: -0.90625}
+      - {x: 32.90625, y: -0.53125}
+      - {x: 33, y: 0.125}
+      - {x: 33, y: 0.625}
+      - {x: 33, y: 1.125}
+      - {x: 33, y: 1.625}
+      - {x: 33, y: 2.125}
+      - {x: 33, y: 2.625}
+      - {x: 33, y: 3.125}
+      - {x: 33, y: 3.625}
+      - {x: 33, y: 4.125}
+      - {x: 33, y: 4.625}
+      - {x: 33, y: 5.125}
+      - {x: 33, y: 5.625}
+      - {x: 33, y: 6.125}
+      - {x: 33, y: 6.625}
+      - {x: 33, y: 7.125}
+      - {x: 33, y: 7.625}
+      - {x: 33, y: 8.125}
+      - {x: 33, y: 8.625}
+      - {x: 33, y: 9.125}
+      - {x: 33, y: 9.625}
+      - {x: 33, y: 10.125}
+      - {x: 33, y: 10.625}
+      - {x: 33, y: 11.125}
+      - {x: 33, y: 11.625}
+      - {x: 33, y: 12.125}
+      - {x: 33, y: 12.625}
+      - {x: 33, y: 13.125}
+      - {x: 33, y: 13.625}
+      - {x: 33, y: 14.125}
+      - {x: 33, y: 14.625}
+      - {x: 33, y: 15.125}
+      - {x: 33, y: 15.625}
+      - {x: 33, y: 16.125}
+      - {x: 33, y: 16.625}
+      - {x: 33, y: 17.125}
+      - {x: 33, y: 17.625}
+      - {x: 33, y: 18.125}
+      - {x: 32.8125, y: 18.6875}
+      - {x: 32.34375, y: 18.96875}
+      - {x: 31.625, y: 19}
+      - {x: 31.125, y: 19}
+      - {x: 30.625, y: 19}
+      - {x: 30.125, y: 19}
+      - {x: 29.625, y: 19}
+      - {x: 29.125, y: 19}
+      - {x: 28.625, y: 19}
+      - {x: 28.125, y: 19}
+      - {x: 27.625, y: 19}
+      - {x: 27.125, y: 19}
+      - {x: 26.46875, y: 18.90625}
+      - {x: 26.09375, y: 18.53125}
+      - {x: 25.997713, y: 17.875}
+      - {x: 25.995695, y: 17.375}
+      - {x: 26.052422, y: 16.661137}
+      - {x: 26.346598, y: 16.23134}
+      - {x: 26.8798, y: 16.072023}
+      - {x: 27.625, y: 16.062763}
+      - {x: 28.125, y: 16.045681}
+      - {x: 28.625, y: 16.022318}
+      - {x: 29.124834, y: 15.997516}
+      - {x: 29.67143, y: 15.79184}
+      - {x: 29.931196, y: 15.335084}
+      - {x: 29.914312, y: 14.668813}
+      - {x: 29.642157, y: 14.232844}
+      - {x: 29.267094, y: 13.857905}
+      - {x: 28.890621, y: 13.484378}
+      - {x: 28.513666, y: 13.111334}
+      - {x: 28.124588, y: 12.734684}
+      - {x: 28.222103, y: 12.097103}
+      - {x: 28.57379, y: 11.69879}
+      - {x: 28.852392, y: 11.115159}
+      - {x: 29.02353, y: 10.436831}
+      - {x: 29.436003, y: 10.061004}
+      - {x: 29.859797, y: 9.724285}
+      - {x: 30.118898, y: 9.132927}
+      - {x: 30.158308, y: 8.625}
+      - {x: 30.182085, y: 8.125}
+      - {x: 30.188648, y: 7.625}
+      - {x: 30.17961, y: 7.125}
+      - {x: 30.130367, y: 6.6189537}
+      - {x: 29.814411, y: 6.060588}
+      - {x: 29.459185, y: 5.6658154}
+      - {x: 29.227064, y: 5.1098623}
+      - {x: 29.189083, y: 4.605404}
+      - {x: 28.861017, y: 4.0139832}
+      - {x: 28.502895, y: 3.6221044}
+      - {x: 28.138992, y: 3.2360075}
+      - {x: 27.766771, y: 2.8582284}
+      - {x: 27.36509, y: 2.509911}
+      - {x: 26.955154, y: 2.169845}
+      - {x: 26.380346, y: 1.8726642}
+      - {x: 25.875, y: 1.8426237}
+      - {x: 25.375, y: 1.8373129}
+      - {x: 24.875, y: 1.8244479}
+      - {x: 24.375, y: 1.8063929}
+      - {x: 23.875, y: 1.7866938}
+      - {x: 23.375, y: 1.7691483}
+      - {x: 22.875, y: 1.7570908}
+      - {x: 22.375, y: 1.752872}
+      - {x: 21.875, y: 1.7575704}
+      - {x: 21.375, y: 1.7709017}
+      - {x: 20.875, y: 1.7913504}
+      - {x: 20.375, y: 1.8164978}
+      - {x: 19.875, y: 1.8435761}
+      - {x: 19.375, y: 1.8690586}
+      - {x: 18.86764, y: 1.8895922}
+      - {x: 18.239151, y: 2.0931952}
+      - {x: 17.851711, y: 2.614818}
+      - {x: 17.747532, y: 3.1081688}
+      - {x: 17.466568, y: 3.591568}
+      - {x: 17.066563, y: 3.9415624}
+      - {x: 16.67033, y: 4.2953305}
+      - {x: 16.256527, y: 4.5907817}
+      - {x: 15.728, y: 4.657833}
+      - {x: 15.19813, y: 4.4268703}
+      - {x: 14.75348, y: 4.12152}
+      - {x: 14.313072, y: 3.8119273}
+      - {x: 13.9608965, y: 3.3599854}
+      - {x: 13.881239, y: 2.6764448}
+      - {x: 13.490192, y: 2.1840775}
+      - {x: 12.865325, y: 2.1451259}
+      - {x: 12.207592, y: 1.947382}
+      - {x: 11.904517, y: 1.3729961}
+      - {x: 11.953591, y: 0.625}
+      - {x: 11.99319, y: 0.125}
+      - {x: 12.09375, y: -0.53125}
+  m_UseDelaunayMesh: 1
+--- !u!1 &5442269574491606884
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3914021786212046888}
+  m_Layer: 0
+  m_Name: Walls
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3914021786212046888
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5442269574491606884}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 2120001458603493317}
+  - {fileID: 5775085900283592767}
+  - {fileID: 6296507124955230677}
+  - {fileID: 8640990792291696850}
+  m_Father: {fileID: 8406325167547529416}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &7771697486896805627
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 462620626380369774}
+  m_Layer: 0
+  m_Name: Door Top
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &462620626380369774
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7771697486896805627}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 23, y: 18, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8406325167547529416}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &7929477748798467528
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8640990792291696850}
+  - component: {fileID: 5628284327455677344}
+  - component: {fileID: 41887702687310132}
+  m_Layer: 0
+  m_Name: Ink
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8640990792291696850
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7929477748798467528}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3914021786212046888}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1971053207 &5628284327455677344
+SpriteShapeRenderer:
+  serializedVersion: 2
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7929477748798467528}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 0
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 0
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 0
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 1
+  m_MaskInteraction: 0
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_ShapeTexture: {fileID: 0}
+  m_Sprites: []
+  m_LocalAABB:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 1048576, y: 1048576, z: 1048576}
+  m_SpriteSortPoint: 0
+--- !u!114 &41887702687310132
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7929477748798467528}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 90539df1cd5704abcb25fec9f3f5f84b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.2D.SpriteShape.Runtime::UnityEngine.U2D.SpriteShapeController
+  m_Spline:
+    m_IsOpenEnded: 1
+    m_ControlPoints:
+    - position: {x: 26.09375, y: 18.53125, z: 0}
+      leftTangent: {x: 0.016006151, y: 0.109375, z: 0}
+      rightTangent: {x: -0.016006151, y: -0.109375, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 25.997713, y: 17.875, z: 0}
+      leftTangent: {x: 0.016342482, y: 0.19270833, z: 0}
+      rightTangent: {x: -0.016342482, y: -0.19270833, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 25.995695, y: 17.375, z: 0}
+      leftTangent: {x: -0.00911808, y: 0.20231056, z: 0}
+      rightTangent: {x: 0.00911808, y: -0.20231056, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 26.052422, y: 16.661137, z: 0}
+      leftTangent: {x: -0.05848376, y: 0.19060993, z: 0}
+      rightTangent: {x: 0.05848376, y: -0.19060993, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 26.346598, y: 16.23134, z: 0}
+      leftTangent: {x: -0.13789654, y: 0.09818554, z: 0}
+      rightTangent: {x: 0.13789654, y: -0.09818554, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 26.8798, y: 16.072023, z: 0}
+      leftTangent: {x: -0.21306705, y: 0.028096199, z: 0}
+      rightTangent: {x: 0.21306705, y: -0.028096199, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 27.625, y: 16.062763, z: 0}
+      leftTangent: {x: -0.2075332, y: 0.0043903985, z: 0}
+      rightTangent: {x: 0.2075332, y: -0.0043903985, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.125, y: 16.045681, z: 0}
+      leftTangent: {x: -0.16666667, y: 0.006740888, z: 0}
+      rightTangent: {x: 0.16666667, y: -0.006740888, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.625, y: 16.022318, z: 0}
+      leftTangent: {x: -0.16663902, y: 0.008027554, z: 0}
+      rightTangent: {x: 0.16663902, y: -0.008027554, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.124834, y: 15.997516, z: 0}
+      leftTangent: {x: -0.1744051, y: 0.038413048, z: 0}
+      rightTangent: {x: 0.1744051, y: -0.038413048, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.67143, y: 15.79184, z: 0}
+      leftTangent: {x: -0.13439369, y: 0.11040529, z: 0}
+      rightTangent: {x: 0.13439369, y: -0.11040529, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.931196, y: 15.335084, z: 0}
+      leftTangent: {x: -0.040480297, y: 0.18717115, z: 0}
+      rightTangent: {x: 0.040480297, y: -0.18717115, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.914312, y: 14.668813, z: 0}
+      leftTangent: {x: 0.048173267, y: 0.1837066, z: 0}
+      rightTangent: {x: -0.048173267, y: -0.1837066, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.642157, y: 14.232844, z: 0}
+      leftTangent: {x: 0.10786978, y: 0.13515122, z: 0}
+      rightTangent: {x: -0.10786978, y: -0.13515122, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.267094, y: 13.857905, z: 0}
+      leftTangent: {x: 0.1252559, y: 0.124744415, z: 0}
+      rightTangent: {x: -0.1252559, y: -0.124744415, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.890621, y: 13.484378, z: 0}
+      leftTangent: {x: 0.12557125, y: 0.12442859, z: 0}
+      rightTangent: {x: -0.12557125, y: -0.12442859, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.513666, y: 13.111334, z: 0}
+      leftTangent: {x: 0.1276722, y: 0.12494898, z: 0}
+      rightTangent: {x: -0.1276722, y: -0.12494898, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.124588, y: 12.734684, z: 0}
+      leftTangent: {x: 0.048593838, y: 0.16903846, z: 0}
+      rightTangent: {x: -0.048593838, y: -0.16903846, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.222103, y: 12.097103, z: 0}
+      leftTangent: {x: -0.07486693, y: 0.17264907, z: 0}
+      rightTangent: {x: 0.07486693, y: -0.17264907, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.57379, y: 11.69879, z: 0}
+      leftTangent: {x: -0.10504818, y: 0.16365735, z: 0}
+      rightTangent: {x: 0.10504818, y: -0.16365735, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.852392, y: 11.115159, z: 0}
+      leftTangent: {x: -0.07495657, y: 0.21032636, z: 0}
+      rightTangent: {x: 0.07495657, y: -0.21032636, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.02353, y: 10.436831, z: 0}
+      leftTangent: {x: -0.097268425, y: 0.17569256, z: 0}
+      rightTangent: {x: 0.097268425, y: -0.17569256, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.436003, y: 10.061004, z: 0}
+      leftTangent: {x: -0.1393779, y: 0.118757725, z: 0}
+      rightTangent: {x: 0.1393779, y: -0.118757725, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.859797, y: 9.724285, z: 0}
+      leftTangent: {x: -0.11381594, y: 0.15467946, z: 0}
+      rightTangent: {x: 0.11381594, y: -0.15467946, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 30.118898, y: 9.132927, z: 0}
+      leftTangent: {x: -0.04975192, y: 0.18321419, z: 0}
+      rightTangent: {x: 0.04975192, y: -0.18321419, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 30.158308, y: 8.625, z: 0}
+      leftTangent: {x: -0.010531108, y: 0.16798782, z: 0}
+      rightTangent: {x: 0.010531108, y: -0.16798782, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 30.182085, y: 8.125, z: 0}
+      leftTangent: {x: -0.0050566993, y: 0.16666667, z: 0}
+      rightTangent: {x: 0.0050566993, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 30.188648, y: 7.625, z: 0}
+      leftTangent: {x: 0.00041262308, y: 0.16666667, z: 0}
+      rightTangent: {x: -0.00041262308, y: -0.16666667, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 30.17961, y: 7.125, z: 0}
+      leftTangent: {x: 0.0097134905, y: 0.16767438, z: 0}
+      rightTangent: {x: -0.0097134905, y: -0.16767438, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 30.130367, y: 6.6189537, z: 0}
+      leftTangent: {x: 0.060866356, y: 0.17740202, z: 0}
+      rightTangent: {x: -0.060866356, y: -0.17740202, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.814411, y: 6.060588, z: 0}
+      leftTangent: {x: 0.11186377, y: 0.15885639, z: 0}
+      rightTangent: {x: -0.11186377, y: -0.15885639, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.459185, y: 5.6658154, z: 0}
+      leftTangent: {x: 0.097891174, y: 0.15845425, z: 0}
+      rightTangent: {x: -0.097891174, y: -0.15845425, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.227064, y: 5.1098623, z: 0}
+      leftTangent: {x: 0.045016926, y: 0.17673524, z: 0}
+      rightTangent: {x: -0.045016926, y: -0.17673524, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 29.189083, y: 4.605404, z: 0}
+      leftTangent: {x: 0.061007816, y: 0.18264651, z: 0}
+      rightTangent: {x: -0.061007816, y: -0.18264651, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.861017, y: 4.0139832, z: 0}
+      leftTangent: {x: 0.114364624, y: 0.16388325, z: 0}
+      rightTangent: {x: -0.114364624, y: -0.16388325, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.502895, y: 3.6221044, z: 0}
+      leftTangent: {x: 0.120337486, y: 0.12966263, z: 0}
+      rightTangent: {x: -0.120337486, y: -0.12966263, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 28.138992, y: 3.2360075, z: 0}
+      leftTangent: {x: 0.12268734, y: 0.12731266, z: 0}
+      rightTangent: {x: -0.12268734, y: -0.12731266, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 27.766771, y: 2.8582284, z: 0}
+      leftTangent: {x: 0.12898381, y: 0.12101606, z: 0}
+      rightTangent: {x: -0.12898381, y: -0.12101606, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 27.36509, y: 2.509911, z: 0}
+      leftTangent: {x: 0.13526948, y: 0.11473056, z: 0}
+      rightTangent: {x: -0.13526948, y: -0.11473056, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 26.955154, y: 2.169845, z: 0}
+      leftTangent: {x: 0.16412385, y: 0.10620781, z: 0}
+      rightTangent: {x: -0.16412385, y: -0.10620781, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 26.380346, y: 1.8726642, z: 0}
+      leftTangent: {x: 0.18002574, y: 0.054536898, z: 0}
+      rightTangent: {x: -0.18002574, y: -0.054536898, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 25.875, y: 1.8426237, z: 0}
+      leftTangent: {x: 0.16755772, y: 0.0058918796, z: 0}
+      rightTangent: {x: -0.16755772, y: -0.0058918796, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 25.375, y: 1.8373129, z: 0}
+      leftTangent: {x: 0.16666667, y: 0.0030293067, z: 0}
+      rightTangent: {x: -0.16666667, y: -0.0030293067, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 24.875, y: 1.8244479, z: 0}
+      leftTangent: {x: 0.16666667, y: 0.005153338, z: 0}
+      rightTangent: {x: -0.16666667, y: -0.005153338, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 24.375, y: 1.8063929, z: 0}
+      leftTangent: {x: 0.16666667, y: 0.006292343, z: 0}
+      rightTangent: {x: -0.16666667, y: -0.006292343, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 23.875, y: 1.7866938, z: 0}
+      leftTangent: {x: 0.16666667, y: 0.0062074265, z: 0}
+      rightTangent: {x: -0.16666667, y: -0.0062074265, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 23.375, y: 1.7691483, z: 0}
+      leftTangent: {x: 0.16666667, y: 0.004933834, z: 0}
+      rightTangent: {x: -0.16666667, y: -0.004933834, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 22.875, y: 1.7570908, z: 0}
+      leftTangent: {x: 0.16666667, y: 0.0027127266, z: 0}
+      rightTangent: {x: -0.16666667, y: -0.0027127266, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 22.375, y: 1.752872, z: 0}
+      leftTangent: {x: 0.16666667, y: -0.00007992983, z: 0}
+      rightTangent: {x: -0.16666667, y: 0.00007992983, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 21.875, y: 1.7575704, z: 0}
+      leftTangent: {x: 0.16666667, y: -0.0030049484, z: 0}
+      rightTangent: {x: -0.16666667, y: 0.0030049484, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 21.375, y: 1.7709017, z: 0}
+      leftTangent: {x: 0.16666667, y: -0.0056299963, z: 0}
+      rightTangent: {x: -0.16666667, y: 0.0056299963, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 20.875, y: 1.7913504, z: 0}
+      leftTangent: {x: 0.16666667, y: -0.007599354, z: 0}
+      rightTangent: {x: -0.16666667, y: 0.007599354, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 20.375, y: 1.8164978, z: 0}
+      leftTangent: {x: 0.16666667, y: -0.008704285, z: 0}
+      rightTangent: {x: -0.16666667, y: 0.008704285, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 19.875, y: 1.8435761, z: 0}
+      leftTangent: {x: 0.16666667, y: -0.008760135, z: 0}
+      rightTangent: {x: -0.16666667, y: 0.008760135, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 19.375, y: 1.8690586, z: 0}
+      leftTangent: {x: 0.16789341, y: -0.0076693497, z: 0}
+      rightTangent: {x: -0.16789341, y: 0.0076693497, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 18.86764, y: 1.8895922, z: 0}
+      leftTangent: {x: 0.18930817, y: -0.037356097, z: 0}
+      rightTangent: {x: -0.18930817, y: 0.037356097, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 18.239151, y: 2.0931952, z: 0}
+      leftTangent: {x: 0.16932137, y: -0.120870985, z: 0}
+      rightTangent: {x: -0.16932137, y: 0.120870985, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 17.851711, y: 2.614818, z: 0}
+      leftTangent: {x: 0.081936516, y: -0.16916227, z: 0}
+      rightTangent: {x: -0.081936516, y: 0.16916227, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 17.747532, y: 3.1081688, z: 0}
+      leftTangent: {x: 0.064190544, y: -0.16279165, z: 0}
+      rightTangent: {x: -0.064190544, y: 0.16279165, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 17.466568, y: 3.591568, z: 0}
+      leftTangent: {x: 0.11349487, y: -0.13889892, z: 0}
+      rightTangent: {x: -0.11349487, y: 0.13889892, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 17.066563, y: 3.9415624, z: 0}
+      leftTangent: {x: 0.13270633, y: -0.11729375, z: 0}
+      rightTangent: {x: -0.13270633, y: 0.11729375, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 16.67033, y: 4.2953305, z: 0}
+      leftTangent: {x: 0.13500595, y: -0.10820321, z: 0}
+      rightTangent: {x: -0.13500595, y: 0.10820321, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 16.256527, y: 4.5907817, z: 0}
+      leftTangent: {x: 0.15705507, y: -0.060417097, z: 0}
+      rightTangent: {x: -0.15705507, y: 0.060417097, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 15.728, y: 4.657833, z: 0}
+      leftTangent: {x: 0.17639954, y: 0.027318558, z: 0}
+      rightTangent: {x: -0.17639954, y: -0.027318558, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 15.19813, y: 4.4268703, z: 0}
+      leftTangent: {x: 0.16241996, y: 0.08938551, z: 0}
+      rightTangent: {x: -0.16241996, y: -0.08938551, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 14.75348, y: 4.12152, z: 0}
+      leftTangent: {x: 0.14750957, y: 0.10249051, z: 0}
+      rightTangent: {x: -0.14750957, y: -0.10249051, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 14.313072, y: 3.8119273, z: 0}
+      leftTangent: {x: 0.13209724, y: 0.12692244, z: 0}
+      rightTangent: {x: -0.13209724, y: -0.12692244, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 13.9608965, y: 3.3599854, z: 0}
+      leftTangent: {x: 0.07197221, y: 0.18924709, z: 0}
+      rightTangent: {x: -0.07197221, y: -0.18924709, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 13.881239, y: 2.6764448, z: 0}
+      leftTangent: {x: 0.07845068, y: 0.19598465, z: 0}
+      rightTangent: {x: -0.07845068, y: -0.19598465, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 13.490192, y: 2.1840775, z: 0}
+      leftTangent: {x: 0.16931899, y: 0.08855315, z: 0}
+      rightTangent: {x: -0.16931899, y: -0.08855315, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 12.865325, y: 2.1451259, z: 0}
+      leftTangent: {x: 0.21376674, y: 0.039449256, z: 0}
+      rightTangent: {x: -0.21376674, y: -0.039449256, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 12.207592, y: 1.947382, z: 0}
+      leftTangent: {x: 0.16013463, y: 0.12868829, z: 0}
+      rightTangent: {x: -0.16013463, y: -0.12868829, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 11.904517, y: 1.3729961, z: 0}
+      leftTangent: {x: 0.042333443, y: 0.220397, z: 0}
+      rightTangent: {x: -0.042333443, y: -0.220397, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 11.953591, y: 0.625, z: 0}
+      leftTangent: {x: -0.014778773, y: 0.20799935, z: 0}
+      rightTangent: {x: 0.014778773, y: -0.20799935, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 11.99319, y: 0.125, z: 0}
+      leftTangent: {x: -0.023359776, y: 0.19270833, z: 0}
+      rightTangent: {x: 0.023359776, y: -0.19270833, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+    - position: {x: 12.09375, y: -0.53125, z: 0}
+      leftTangent: {x: -0.01676003, y: 0.109375, z: 0}
+      rightTangent: {x: 0.01676003, y: -0.109375, z: 0}
+      mode: 1
+      height: 1
+      spriteIndex: 0
+      corner: 0
+      m_CornerMode: 1
+  m_SpriteShape: {fileID: 11400000, guid: e23d34fb682f9a84ab2dc97b29a8adf9, type: 2}
+  m_FillPixelPerUnit: 100
+  m_StretchTiling: 1
+  m_SplineDetail: 16
+  m_AdaptiveUV: 1
+  m_StretchUV: 0
+  m_WorldSpaceUV: 0
+  m_CornerAngleThreshold: 30
+  m_ColliderDetail: 16
+  m_ColliderOffset: 0
+  m_UpdateCollider: 0
+  m_EnableTangents: 0
+  m_GeometryCached: 0
+  m_UTess2D: 1
+  m_UpdateShadow: 0
+  m_ShadowDetail: 16
+  m_ShadowOffset: 0.5
+  m_BoundsScale: 2
+  m_UpdateGeometry: 1
+  m_Creator: {fileID: 0}
+  m_Modifiers: []
+  m_ColliderSegment: []
+  m_ShadowSegment: []

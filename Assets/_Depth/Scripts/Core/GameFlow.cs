@@ -41,6 +41,8 @@ namespace Depths.Core
         Menu,      // the pause menu (PauseMenu): RESUME, TUTORIAL, MAP, END DIVE. Escape opens it.
         Tutorial,  // the list of small animated tutorials (PauseMenu). TUTORIAL in the pause menu opens it.
         Map,       // the map, revealed where the sub has been (MapScreen). M opens it.
+        TutorialCard, // one or more tutorial cards with GOT IT (PauseMenu). The TutorialGuide asks for it during
+                      // the tutorial dive (ShowTutorialCards).
     }
 
     /// <summary>
@@ -70,15 +72,21 @@ namespace Depths.Core
     ///   - who controls the sub: GameFlow at the base, during the launch, while paused and after the dive;
     ///     the player during the dive
     ///   - when the run starts (full hull and air)
+    ///   - the tutorial (see ARCHITECTURE.md, "The tutorial level"): whether a dive launches into the tutorial rooms
+    ///     or (once beaten) fades straight to Zone 1's entrance, and beating it: reaching Zone 1's entrance room
+    ///     saves it, refills the hull and air, and starts the exit rule over
     ///   - what ends a dive and why (back at an exit, hull broken, air gone, END DIVE in the pause menu)
     ///   - pausing (Escape, only during the dive) and freezing the world (Time.timeScale): the world is frozen
     ///     while paused and behind the results popup. Nothing else sets Time.timeScale.
-    ///   - which page the pause shows (PausePage: the menu, the tutorial, the map) and going back between them:
+    ///   - which page the pause shows (PausePage: the menu, the tutorial, the map, tutorial cards) and going back
+    ///     between them, and which tutorial cards are asked for (ShowTutorialCards; the TutorialGuide asks):
     ///     M opens the map; closing a page (Escape, M on the map, a CLOSE button) goes back to the page the pause
     ///     started on, and closing that one resumes the dive.
     ///   - WHEN progress is saved: the Profile is loaded every time a scene starts (Awake), the loadout is saved
-    ///     when a dive starts, and the dive's salvage is banked and saved when the results open
-    ///   - the screen fade (in when the scene starts, out when returning to the base) and the scene reload
+    ///     when a dive starts, the tutorial when it's beaten, and the dive's salvage is banked and saved when the
+    ///     results open
+    ///   - the screen fade (in when the scene starts, out when returning to the base, out and in again on the
+    ///     launch to Zone 1) and the scene reload
     ///   - starting a new journal (deleting the save) and quitting the game
     /// Never does: menus or popups (BaseScreen, ResultsScreen, PauseMenu), how the sub moves, fights or dies
     /// (Submarine), HUD values (Hud), how the save file is read or written (Profile).
@@ -90,16 +98,24 @@ namespace Depths.Core
     ///                    Its START DIVING button asks for StartDive(), its upgrade page's BUY for BuyUpgrade().
     ///   - Hud:           hidden during MainMenu, Intro and AtBase (shown while paused).
     ///   - ResultsScreen: shown during Results and ReturningToBase. Its RETURN TO BASE button asks for ReturnToBase().
-    ///   - PauseMenu:     its pages show while GetPausePage() is Menu or Tutorial, and its intro page during Intro.
-    ///                    RESUME asks for Resume(), TUTORIAL and MAP for OpenPausePage(), END DIVE for EndDiveEarly(),
-    ///                    the tutorial page's X for ClosePausePage(), the intro's button for CloseIntro().
+    ///   - PauseMenu:     its pages show while GetPausePage() is Menu, Tutorial or TutorialCard, and its intro page
+    ///                    during Intro. RESUME asks for Resume(), TUTORIAL and MAP for OpenPausePage(), END DIVE for
+    ///                    EndDiveEarly(), the tutorial page's X and the last card's GOT IT for ClosePausePage(), the
+    ///                    intro's button for CloseIntro(). It reads the cards to show with GetTutorialCards().
+    ///   - TutorialGuide: watches the tutorial dive and asks for cards with ShowTutorialCards(). Reads
+    ///                    GetPhase(), IsPaused() and IsTutorialDone().
     ///   - MapScreen:     shown while GetPausePage() is Map. Its CLOSE button asks for ClosePausePage().
     ///   - Submarine:     doesn't know GameFlow exists. GameFlow controls it with SetPlayerControl /
-    ///                    SetAutoSteering / SetAutoPath / StartRun and checks IsDestroyed() every frame.
+    ///                    SetAutoSteering / SetAutoPath / PlaceAt / StartRun / RefillHullAndAir and checks
+    ///                    IsDestroyed() every frame.
     ///   - DiveExit:      doesn't know GameFlow exists. GameFlow asks it whether the sub is at an exit.
+    ///   - DiveDirector:  doesn't know GameFlow exists. GameFlow asks it where the launch goes (GetSeaDoor,
+    ///                    GetEntranceDoor), whether there is a tutorial (HasTutorial) and which room the sub is in.
     ///
     /// To change...
-    ///   - the launch (entrance, landing point, bend, speed), the pause before the results, the fade time:  the Inspector fields
+    ///   - the launch (landing drop, bend, speed), the pause before the results, the fade time:  the Inspector fields
+    ///   - the launch path:               BuildLaunchPath().   The launch to Zone 1 (fade):  UpdateLaunchToZone().
+    ///   - what beating the tutorial does: BeatTutorial().
     ///   - what happens when a phase begins:                                               the "Phase changes" section
     ///   - what ends a dive:  UpdateDiving(). A new reason: see "Add a way for a dive to end" in ARCHITECTURE.md.
     ///   - when the game can be paused:   OpenPausePage().   When the world is frozen:   FreezeWorldWhenNeeded().
@@ -112,8 +128,8 @@ namespace Depths.Core
     /// Setup: exactly ONE per scene that has a sub (there is a GameFlow prefab). A GameObject with a UIDocument
     /// (Source Asset = Fade.uxml, Panel Settings assigned, Sort Order higher than the other screens so the fade
     /// covers them) and this component, with the InputReader, RunState and Profile assets assigned. In a test scene without a base,
-    /// tick Skip Base. The scene also needs a DiveExit at the zone's entrance, or a dive can only end by losing the sub.
-    /// Launch Entrance must match where the DiveDirector is.
+    /// tick Skip Base. The scene also needs a DiveExit where the sub dives in, or a dive can only end by losing the sub,
+    /// and a DiveDirector: the launch goes in through its sea door (DiveDirector.GetSeaDoor).
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     public class GameFlow : MonoBehaviour
@@ -146,16 +162,13 @@ namespace Depths.Core
         [SerializeField] private UpgradeTree upgradeTree;
 
         [Header("Launch (from the base into the zone)")]
-        [Tooltip("The zone's entrance, in world units: put it where the DiveDirector is (the entrance room's top door). " +
-                 "The sub curves down into it and passes straight down through it. A DiveExit here is fine: exits " +
-                 "only count once the player has the sub.")]
-        [SerializeField] private Vector2 launchEntrance = new Vector2(30f, -10f);
-
-        [Tooltip("Where the sub stops after passing the entrance, in world units; the player takes over there. " +
-                 "Keep it straight below the entrance (same X) and outside the DiveExit's box. More than 7 units " +
-                 "below the entrance (the CameraDirector's Up Down Door Leave Distance), so the camera has already " +
-                 "blended from the entrance's door view to the room view when the dive begins.")]
-        [SerializeField] private Vector2 launchLanding = new Vector2(30f, -20f);
+        [Tooltip("How far below the sea door the sub stops, in units; the player takes over there. The sea door " +
+                 "(where the sub curves in, heading straight down) comes from the DiveDirector: the top tutorial " +
+                 "room's top door. Keep the landing outside the DiveExit's box, and more than 7 units down (the " +
+                 "CameraDirector's Up Down Door Leave Distance), so the camera has already blended from the door " +
+                 "view to the room view when the dive begins.")]
+        [Min(0f)]
+        [SerializeField] private float launchLandingDrop = 10f;
 
         [Tooltip("How round the curve from the base to the entrance is. 0 = a straight line; 1 = sideways first, " +
                  "then a tight turn straight down. Select GameFlow to see the path (cyan) in the Scene view.")]
@@ -182,6 +195,11 @@ namespace Depths.Core
         // Launch: how many points the curve to the entrance is made of. More = smoother.
         private const int LaunchCurvePoints = 32;
 
+        // Launch to Zone 1: the path ends this far above the sea door, so the camera never switches to the sea
+        // door's view (it starts 5 units above the door: the CameraDirector's Up Down Door Enter Distance) and the
+        // cut to Zone 1 happens from the free-following room view.
+        private const float ZoneLaunchStopHeight = 8f;
+
         /// <summary>
         /// The scene's GameFlow, or null if the scene has none.
         ///
@@ -196,14 +214,18 @@ namespace Depths.Core
         private GamePhase phase = GamePhase.AtBase;
         private PausePage pausePage = PausePage.None;  // not None only during Diving: the world is frozen and the player has no control
         private PausePage pauseStartPage;              // while paused: the page the pause opened on (closing it resumes the dive)
+        private string[] tutorialCards = new string[0]; // the cards last asked for by ShowTutorialCards (titles in the Tutorials asset)
         private DiveEndReason diveEndReason = DiveEndReason.None;
         private Submarine sub;
         private VisualElement fade;
         private float launchGiveUpTime;   // Launching: when the player takes over even if the sub hasn't landed (a Time.time value)
+        private bool launchToZone;        // Launching: the tutorial is beaten, so this launch fades to Zone 1's entrance
+        private bool launchFadingOut;     // Launching to Zone 1: the screen is going black (since fadeOutStartTime)
+        private Vector2 launchPathEnd;    // Launching: the last point of the launch path
         private bool subHasLeftExit;      // Diving: the sub has been outside every exit since the dive began
         private float resultsTime;        // DiveEnding: when the results popup opens (a Time.time value)
         private float fadeInStartTime;    // when this scene started (a Time.unscaledTime value): the screen fades in from black
-        private float fadeOutStartTime;   // ReturningToBase: when the screen starts going black (a Time.unscaledTime value)
+        private float fadeOutStartTime;   // ReturningToBase, or the launch to Zone 1: when the screen starts going black (a Time.unscaledTime value)
 
         // Whether each popup has opened by itself since the game started. Static, so they survive the scene
         // reload after each dive: each popup opens once per game start, not once per dive.
@@ -355,6 +377,18 @@ namespace Depths.Core
         }
 
         /// <summary>
+        /// Whether the player has beaten the tutorial (reached Zone 1's entrance through it, on this dive or before).
+        /// The map uses it to show the tutorial rooms in full.
+        ///
+        /// Example:  if (GameFlow.Current.IsTutorialDone()) { /* reveal the tutorial rooms */ }
+        /// </summary>
+        /// <returns>true once beaten (saved in the Profile); false before that, or without a Profile.</returns>
+        public bool IsTutorialDone()
+        {
+            return profile != null && profile.TutorialDone;
+        }
+
+        /// <summary>
         /// Asks to leave the main menu: the intro opens if it is due (the first time since the game started),
         /// otherwise the base. The MainMenu calls it for "Continue the dive"; it sees the new phase and plays its
         /// leaving animation. Ignored unless the main menu is open.
@@ -442,7 +476,19 @@ namespace Depths.Core
             phase = GamePhase.Launching;
             launchGiveUpTime = Time.time + launchMaxSeconds;
             sub.StartRun(GetOwnedUpgradeChanges());
-            sub.SetAutoPath(BuildLaunchPath(sub.GetPhysicsPosition()), launchSpeed);
+            DiveDirector level = DiveDirector.Current;
+            if (level == null)
+            {
+                Debug.LogError("GameFlow: there is no DiveDirector in the scene, so the launch has nowhere to go: " +
+                               "the sub only drops straight down.");
+            }
+
+            // Tutorial beaten: the launch heads into the sea as always, then fades to Zone 1 (UpdateLaunchToZone).
+            launchToZone = level != null && level.HasTutorial() && profile.TutorialDone;
+            launchFadingOut = false;
+            Vector2[] path = BuildLaunchPath(sub.GetPhysicsPosition(), level, launchToZone);
+            launchPathEnd = path[path.Length - 1];
+            sub.SetAutoPath(path, launchSpeed);
             SaveLoadout();
         }
 
@@ -465,6 +511,39 @@ namespace Depths.Core
             }
             SavePurchase(upgrade);
             return true;
+        }
+
+        /// <summary>
+        /// Asks to pause on tutorial cards: the world freezes and the PauseMenu shows the cards one after the other,
+        /// each with NEXT, the last with GOT IT, which resumes the dive (so does Escape, skipping the rest).
+        /// The TutorialGuide calls it. Ignored unless the player is diving and the game isn't paused already.
+        ///
+        /// Example:  GameFlow.Current.ShowTutorialCards("Shoot", "Stun");
+        /// </summary>
+        /// <param name="titles">The cards, in order: tutorial titles exactly as in the Tutorials asset.</param>
+        /// <returns>true if the cards are showing now; false if they were ignored (ask again later).</returns>
+        public bool ShowTutorialCards(params string[] titles)
+        {
+            if (phase != GamePhase.Diving || IsPaused() || titles.Length == 0)
+            {
+                return false;
+            }
+
+            tutorialCards = titles;
+            OpenPausePage(PausePage.TutorialCard);
+            return true;
+        }
+
+        /// <summary>
+        /// The tutorial cards last asked for by ShowTutorialCards. The PauseMenu shows them while the pause page is
+        /// TutorialCard. A new request gives a new array, so a screen can tell new cards from the same ones.
+        ///
+        /// Example:  string[] cards = GameFlow.Current.GetTutorialCards();
+        /// </summary>
+        /// <returns>Tutorial titles, in order. Empty before the first request. Read it, don't change it.</returns>
+        public string[] GetTutorialCards()
+        {
+            return tutorialCards;
         }
 
         /// <summary>
@@ -628,6 +707,12 @@ namespace Depths.Core
                 return;
             }
 
+            if (launchToZone)
+            {
+                UpdateLaunchToZone();
+                return;
+            }
+
             if (Time.time >= launchGiveUpTime)
             {
                 BeginDiving();   // Stuck on the way: take over anyway.
@@ -643,24 +728,37 @@ namespace Depths.Core
 
         // ---------------------------------------------------------------- Launch path
 
-        // The launch path, as many points close together: a curve from the sub's spot at the base to the entrance,
-        // then straight down to the landing. The curve leaves the base sideways and arrives at the entrance heading
-        // straight down, so the sub passes through the door without touching its walls.
-        // How it is drawn: a Bezier curve, which starts at 'start' heading toward handle1 and arrives at the entrance
-        // coming from handle2. launchBend moves both handles toward the corner (entrance X, start Y).
-        private Vector2[] BuildLaunchPath(Vector2 start)
+        // The launch path, as many points close together: a curve from the sub's spot at the base to the sea door
+        // (the DiveDirector's GetSeaDoor), then straight down to the landing (launchLandingDrop below it). The curve
+        // leaves the base sideways and arrives at the door heading straight down, so the sub passes through the door
+        // without touching its walls. Without a DiveDirector, the "door" is the start itself: the sub drops straight down.
+        // toZone (the tutorial is beaten): the curve ends ZoneLaunchStopHeight above the sea door instead, with no
+        // landing: the screen fades out there and the sub goes on to Zone 1 (UpdateLaunchToZone).
+        // How it is drawn: a Bezier curve, which starts at 'start' heading toward handle1 and arrives at the door
+        // coming from handle2. launchBend moves both handles toward the corner (door X, start Y).
+        private Vector2[] BuildLaunchPath(Vector2 start, DiveDirector level, bool toZone)
         {
+            Vector2 launchEntrance = level != null ? level.GetSeaDoor() : start;
+            Vector2 launchLanding = launchEntrance + Vector2.down * launchLandingDrop;
+            if (toZone)
+            {
+                launchEntrance += Vector2.up * ZoneLaunchStopHeight;
+            }
+
             Vector2 handle1 = new Vector2(Mathf.Lerp(start.x, launchEntrance.x, launchBend), start.y);
             Vector2 handle2 = new Vector2(launchEntrance.x, Mathf.Lerp(launchEntrance.y, start.y, launchBend));
 
-            Vector2[] path = new Vector2[LaunchCurvePoints + 2];
+            List<Vector2> path = new List<Vector2>();
             for (int i = 0; i <= LaunchCurvePoints; i++)
             {
                 float t = i / (float)LaunchCurvePoints;
-                path[i] = GetBezierPoint(start, handle1, handle2, launchEntrance, t);
+                path.Add(GetBezierPoint(start, handle1, handle2, launchEntrance, t));
             }
-            path[LaunchCurvePoints + 1] = launchLanding;
-            return path;
+            if (!toZone)
+            {
+                path.Add(launchLanding);
+            }
+            return path.ToArray();
         }
 
         // A point on a (cubic) Bezier curve from a to d, bent toward the handles b and c. t = 0 is a, t = 1 is d.
@@ -680,7 +778,8 @@ namespace Depths.Core
                 return;
             }
 
-            Vector2[] path = BuildLaunchPath(sceneSub.transform.position);
+            // DiveDirector.Current is only set in Play mode, so the editor looks for it.
+            Vector2[] path = BuildLaunchPath(sceneSub.transform.position, FindAnyObjectByType<DiveDirector>(), false);
             Gizmos.color = Color.cyan;
             for (int i = 1; i < path.Length; i++)
             {
@@ -691,12 +790,21 @@ namespace Depths.Core
         // What ends a dive: the sub is destroyed (it decides when), or it comes back to an exit.
         // When the dive begins the sub may still be inside the exit it dove in through, so an exit
         // only counts once the sub has been outside every exit.
+        // In the tutorial, reaching Zone 1's entrance room beats it (BeatTutorial), which starts the exit rule over:
+        // otherwise the exit at Zone 1's entrance would end the dive right there.
         private void UpdateDiving()
         {
             if (sub.IsDestroyed())
             {
                 EndDiveBecauseSubDestroyed();
                 return;
+            }
+
+            DiveDirector level = DiveDirector.Current;
+            if (!profile.TutorialDone && level != null && level.HasTutorial() &&
+                level.FindRoomAt(sub.transform.position) == level.GetEntranceRoom())
+            {
+                BeatTutorial();
             }
 
             bool atExit = DiveExit.IsInsideAny(sub.transform.position);
@@ -708,6 +816,45 @@ namespace Depths.Core
             {
                 EndDive(DiveEndReason.ReachedExit);
             }
+        }
+
+        // The launch once the tutorial is beaten: the sub curves off the base into the sea as always. As it nears the
+        // end of its path (above the sea door), the screen fades to black; then the sub is put at Zone 1's landing
+        // (launchLandingDrop below the entrance's top door; the camera cuts to it by itself), the screen fades back
+        // in, and the player takes over. A launch that gets stuck fades out anyway when launchMaxSeconds is up.
+        private void UpdateLaunchToZone()
+        {
+            if (!launchFadingOut)
+            {
+                bool nearTheEnd = Vector2.Distance(sub.GetPhysicsPosition(), launchPathEnd) <= launchSpeed * fadeSeconds;
+                if (nearTheEnd || sub.HasFinishedAutoPath() || Time.time >= launchGiveUpTime)
+                {
+                    launchFadingOut = true;
+                    fadeOutStartTime = Time.unscaledTime;
+                }
+                return;
+            }
+            if (Time.unscaledTime < fadeOutStartTime + fadeSeconds)
+            {
+                return;   // still going black
+            }
+
+            // Black: put the sub in Zone 1, fade back in, hand it over.
+            launchFadingOut = false;
+            launchToZone = false;
+            sub.PlaceAt(DiveDirector.Current.GetEntranceDoor() + Vector2.down * launchLandingDrop);
+            fadeInStartTime = Time.unscaledTime;
+            BeginDiving();
+        }
+
+        // The sub has reached Zone 1's entrance room through the tutorial: saved at once (so losing the sub later in
+        // this dive still counts it), full hull and air for Zone 1, and the exit rule starts over: the exit at Zone 1's
+        // entrance only counts once the sub has left it, like at the start of any dive.
+        private void BeatTutorial()
+        {
+            SaveTutorialBeaten();
+            sub.RefillHullAndAir();
+            subHasLeftExit = false;
         }
 
         // After a short pause, the results popup opens. Results then waits for ReturnToBase().
@@ -838,6 +985,14 @@ namespace Depths.Core
             profile.Save();
         }
 
+        // Called when the tutorial is beaten (BeatTutorial): saved at once, so the next dive goes straight to Zone 1
+        // even if this one ends badly.
+        private void SaveTutorialBeaten()
+        {
+            profile.MarkTutorialDone();
+            profile.Save();
+        }
+
         // Called when an upgrade is bought (BuyUpgrade, after the rules were checked): saved at once, so quitting
         // the game right after a purchase keeps it, and the salvage can't be spent twice.
         private void SavePurchase(Upgrade upgrade)
@@ -936,12 +1091,12 @@ namespace Depths.Core
         // ---------------------------------------------------------------- Fade
 
         // The black cover over the whole screen: 1 = black, 0 = clear.
-        // Fades in when the scene starts; fades out when returning to the base.
+        // Fades in when the scene starts; fades out when returning to the base; out and back in on the launch to Zone 1.
         // Real time, so it also plays while the world is frozen.
         private void ShowFade()
         {
             float blackness;
-            if (phase == GamePhase.ReturningToBase)
+            if (phase == GamePhase.ReturningToBase || launchFadingOut)
             {
                 blackness = Mathf.Clamp01((Time.unscaledTime - fadeOutStartTime) / fadeSeconds);
             }

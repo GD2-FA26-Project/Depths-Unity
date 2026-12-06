@@ -32,6 +32,8 @@ namespace Depths.World
     ///   DoorCamera → DoorCamera).
     ///   Fallback: if the sub ends up in another room without passing through an enter box (only possible at a
     ///   door very near a corner), the room view switches straight to the new room, which can jump.
+    ///   Jumps: if the sub moves more than JumpDistance in one frame (put somewhere else: the launch to Zone 1, a
+    ///   teleport cheat), the camera cuts straight to the room view on the sub (CutToRoom).
     ///
     /// Owns: which view is showing; the two DoorCameras (made at start as copies of the DiveCamera, so their lens
     ///   and screen shake always match it; they take turns, so a blend never starts from a camera that just moved); giving the cameras their room bounds, the Sub's aim camera included.
@@ -104,6 +106,11 @@ namespace Depths.World
         private Room aimRoom;            // the room the Sub's aim camera was last kept inside
         private bool aimRoomSet;         // false until the aim camera has been given a room (or the sea) once
 
+        // Moving farther than this in one frame is a jump, not swimming (even a dash covers far less): the camera cuts.
+        private const float JumpDistance = 10f;
+        private Vector2 lastSubPosition; // where the sub was last frame (during Launching and Diving)
+        private bool hasLastSubPosition; // false until the first frame of the launch
+
         // ---------------------------------------------------------------- Unity events
 
         private void Awake()
@@ -158,6 +165,15 @@ namespace Depths.World
 
             Vector2 subPosition = sub.transform.position;
             Room here = diveDirector.FindRoomAt(subPosition);
+
+            // A jump (the sub was put somewhere else: the launch to Zone 1, a teleport cheat): cut to its room at once.
+            if (hasLastSubPosition && Vector2.Distance(subPosition, lastSubPosition) > JumpDistance)
+            {
+                CutToRoom(here);
+            }
+            lastSubPosition = subPosition;
+            hasLastSubPosition = true;
+
             UpdateView(subPosition, here);
             UpdateAimBounds(sub, here);
         }
@@ -279,6 +295,19 @@ namespace Depths.World
                     doorCamera.gameObject.SetActive(false);
                 }
             }
+        }
+
+        // After a jump: the room view of the room the sub is in now, shown at once on the sub (no drifting in from
+        // where the camera was). From a door view, Cinemachine still blends back to the room view.
+        private void CutToRoom(Room room)
+        {
+            ShowRoom(room);
+            diveCamera.gameObject.SetActive(true);
+            foreach (CinemachineCamera doorCamera in doorCameras)
+            {
+                doorCamera.gameObject.SetActive(false);
+            }
+            diveCamera.PreviousStateIsValid = false;
         }
 
         // Keeps the Sub's aim camera inside the room the sub is in, so aiming near a wall doesn't show past it.

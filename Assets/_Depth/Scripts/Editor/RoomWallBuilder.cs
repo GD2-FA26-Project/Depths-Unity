@@ -54,9 +54,9 @@ namespace Depths.EditorTools
         // The seabed's name in the scene (Build Seabed replaces it).
         private const string SeabedName = "Seabed";
 
-        // The seabed's top edges, in units from the entrance's top door (where the DiveDirector is). Each line runs
+        // The seabed's top edges, in units from the sea door (DiveDirector.GetSeaDoor: the top tutorial room's top door). Each line runs
         // with the rock on its left, like a room outline: up out of the entrance's rock, along the top, and back down
-        // into it. The straight bottom that closes the shape is never seen: it lies 0.5 units inside the entrance
+        // into it. The straight bottom that closes the shape is never seen: it lies 0.5 units inside the top
         // room's top rock (which reaches 1 unit above the room, to y = +1 here).
         //   Left:  from the door's left side, west under the sub's launch curve, to under the base island.
         //   Right: from the room's right edge, west along a slope that rises to 5 units above the door, to the door's right side.
@@ -176,8 +176,9 @@ namespace Depths.EditorTools
         }
 
         /// <summary>
-        /// Builds the seabed in the open scene: rock (with a collider) and ink from the base down to the entrance
-        /// room's top door, placed from the scene's DiveDirector. Replaces the "Seabed" object if there is one.
+        /// Builds the seabed in the open scene: rock (with a collider) and ink from the base down to the sea door
+        /// (the top tutorial room's top door, or the entrance's without a tutorial), placed from the scene's
+        /// DiveDirector (GetSeaDoor). Replaces the "Seabed" object if there is one.
         /// Run it again after moving the DiveDirector or changing LeftSeabed / RightSeabed. Undo removes it.
         ///
         /// Usage:  open the Game scene, then Depths > Build Seabed, then save the scene.
@@ -216,8 +217,8 @@ namespace Depths.EditorTools
 
             // The seabed sits on the entrance room's corner: the rock texture repeats from each object's own origin
             // (every 5.12 units), so the same origin makes the two textures line up where the rocks overlap.
-            Vector2 door = director.transform.position;
-            Vector2 origin = FindEntranceCorner(director);
+            Vector2 door = director.GetSeaDoor();
+            Vector2 origin = FindTopRoomCorner(director, door);
             seabed.transform.position = origin;
 
             Vector2[][] lines = { LeftSeabed, RightSeabed };
@@ -255,27 +256,31 @@ namespace Depths.EditorTools
             Debug.Log("Build Seabed: built from the DiveDirector at " + door + ". Save the scene to keep it.", seabed);
         }
 
-        // Where the DiveDirector will put the entrance room's bottom-left corner: its top door minus that door's
-        // offset in the room (the same sum as DiveDirector.Build). Falls back to the door itself, with a warning,
-        // if the zone or its entrance room isn't set (the textures may then show a seam).
-        private static Vector2 FindEntranceCorner(DiveDirector director)
+        // Where the DiveDirector will put the bottom-left corner of the room under the sea door (the top tutorial
+        // room, or the entrance without a tutorial): the sea door minus that door's offset in the room. Falls back to
+        // the door itself, with a warning, if the zone or the room isn't set (the textures may then show a seam).
+        private static Vector2 FindTopRoomCorner(DiveDirector director, Vector2 seaDoor)
         {
-            Vector2 door = director.transform.position;
             ZoneData zone = new SerializedObject(director).FindProperty("zone").objectReferenceValue as ZoneData;
-            Room entrance = (zone != null && zone.entranceRoom != null) ? zone.entranceRoom.prefab : null;
-            if (entrance != null)
+            RoomData topData = null;
+            if (zone != null)
             {
-                for (int i = 0; i < entrance.GetDoorCount(); i++)
+                topData = zone.tutorialRooms.Count > 0 ? zone.tutorialRooms[0] : zone.entranceRoom;
+            }
+            Room top = topData != null ? topData.prefab : null;
+            if (top != null)
+            {
+                for (int i = 0; i < top.GetDoorCount(); i++)
                 {
-                    if (entrance.GetDoorSide(i) == DoorSide.Top)
+                    if (top.GetDoorSide(i) == DoorSide.Top)
                     {
-                        return door - entrance.GetDoorOffset(i);
+                        return seaDoor - top.GetDoorOffset(i);
                     }
                 }
             }
-            Debug.LogWarning("Build Seabed: couldn't find the zone's entrance room or its top door, so the rock " +
-                             "texture may not line up with the entrance's.", director);
-            return door;
+            Debug.LogWarning("Build Seabed: couldn't find the room under the sea door or its top door, so the rock " +
+                             "texture may not line up with the room's.", director);
+            return seaDoor;
         }
 
         // New objects go to the active scene; put the seabed in the DiveDirector's scene instead, in case another

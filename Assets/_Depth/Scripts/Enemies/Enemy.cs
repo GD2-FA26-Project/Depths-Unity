@@ -250,8 +250,8 @@ namespace Depths.Enemies
         }
 
         /// <summary>
-        /// Whether any enemy in the scene is stunned right now. GameFlow checks it every frame while diving,
-        /// to open the extraction tips the first time the player stuns one.
+        /// Whether any enemy in the scene is stunned right now. The TutorialGuide checks it every frame during the
+        /// tutorial dive, to show the claw cards the first time the player stuns one.
         ///
         /// Example:  if (Enemy.AnyStunned()) { /* explain the claw */ }
         /// </summary>

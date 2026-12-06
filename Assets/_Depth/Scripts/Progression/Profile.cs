@@ -6,8 +6,8 @@ namespace Depths.Progression
 {
     /// <summary>
     /// PROFILE: the player's saved progress. It lives in a save file, so it survives the scene reloading
-    /// and the game being closed. It holds the banked salvage, the loadout, the owned upgrades (by id) and
-    /// the deepest depth ever reached (later: creature notes).
+    /// and the game being closed. It holds the banked salvage, the loadout, the owned upgrades (by id),
+    /// the deepest depth ever reached and whether the tutorial is beaten (later: creature notes).
     ///
     /// Upgrades are saved only as ids, the facts "this was bought". What an upgrade costs and does is always
     /// read from the UpgradeTree asset, so retuning an upgrade changes it for old saves too.
@@ -55,6 +55,7 @@ namespace Depths.Progression
             public List<string> loadout = new List<string>();         // one WeaponData.id per weapon on the sub; "" = nothing saved
             public List<string> ownedUpgrades = new List<string>();   // the id of every upgrade bought, each once
             public float deepestDepth;                                // the deepest point of any dive, in meters
+            public bool tutorialDone;                                 // the sub has reached Zone 1 through the tutorial rooms
         }
 
         private SaveData data = new SaveData();
@@ -163,6 +164,40 @@ namespace Depths.Progression
         public void RecordDepth(float depth)
         {
             data.deepestDepth = Mathf.Max(data.deepestDepth, depth);
+        }
+
+        /// <summary>
+        /// Whether the player has beaten the tutorial: reached Zone 1's entrance through the tutorial rooms in some
+        /// dive. Until then every dive launches into the tutorial; after it, straight to Zone 1.
+        /// Only correct after Load() (GameFlow does that in Awake, so it is ready in every Start).
+        ///
+        /// Example:  if (!profile.TutorialDone) { /* launch into the tutorial */ }
+        /// </summary>
+        public bool TutorialDone
+        {
+            get { return data.tutorialDone; }
+        }
+
+        /// <summary>
+        /// Remembers that the tutorial is beaten. Doesn't save by itself: call Save() afterwards.
+        /// GameFlow calls it when the sub reaches Zone 1's entrance during the tutorial.
+        ///
+        /// Example:  profile.MarkTutorialDone();  profile.Save();
+        /// </summary>
+        public void MarkTutorialDone()
+        {
+            data.tutorialDone = true;
+        }
+
+        /// <summary>
+        /// TESTING ONLY: forgets that the tutorial is beaten, so the next dive plays it again. Doesn't save by itself:
+        /// call Save() afterwards. Only the DevCheats panel calls it.
+        ///
+        /// Example:  profile.ClearTutorialDone();  profile.Save();
+        /// </summary>
+        public void ClearTutorialDone()
+        {
+            data.tutorialDone = false;
         }
 
         /// <summary>

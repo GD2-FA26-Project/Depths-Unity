@@ -7,8 +7,8 @@ using UnityEngine.UIElements;
 namespace Depths.UI
 {
     /// <summary>
-    /// THE PAUSE MENU: the popup while the game is paused (Escape during the dive), the tutorial page, and the intro
-    /// popup GameFlow opens by itself.
+    /// THE PAUSE MENU: the popup while the game is paused (Escape during the dive), the tutorial page, tutorial cards,
+    /// and the intro popup GameFlow opens by itself.
     ///   Pause menu page:
     ///     - RESUME:    back to the dive, everything exactly where it was (Escape does the same).
     ///     - TUTORIAL:  opens the tutorial page.
@@ -18,17 +18,22 @@ namespace Depths.UI
     ///     its animation (a TutorialStage prefab, filmed by a camera of this menu) over a caption with a few big words.
     ///     A tutorial whose upgrade isn't owned yet is locked: listed in faded pencil with the upgrade's name, and
     ///     picking it shows its first frame under a lock and "Unlock HOOK". X (or Escape) goes back to the menu.
+    ///   Tutorial cards: the same page without the list and the X, showing the cards GameFlow was asked for
+    ///     (GetTutorialCards: the TutorialGuide asks during the tutorial dive) one after the other: NEXT, then GOT IT
+    ///     on the last one, which resumes the dive. Escape resumes at once.
     ///   Intro page: the game's goal, before the base. Not a pause (the phase is Intro), but the same kind of popup,
     ///     so it lives here. START opens the base.
     ///
-    /// Owns: showing these pages and their buttons; which tutorial is picked; whether a tutorial is locked (its
-    ///       upgrade owned in the Profile); the camera that films the tutorial animations, and the animation on show.
+    /// Owns: showing these pages and their buttons; which tutorial is picked, and which card is showing; whether a
+    ///       tutorial is locked (its upgrade owned in the Profile); the camera that films the tutorial animations,
+    ///       and the animation on show.
     /// Never does: pause, resume, switch pages or end anything itself. GameFlow handles the keys, the freeze and
     ///       which page shows; the buttons only ASK GameFlow (Resume, OpenPausePage, ClosePausePage, EndDiveEarly,
-    ///       CloseIntro). It never changes the Profile.
+    ///       CloseIntro). It never changes the Profile, and never decides which cards show or when (the TutorialGuide).
     ///
-    /// Visibility rule: each pause page while GameFlow.Current.GetPausePage() is its page (Menu, Tutorial; pausing is
-    /// not a phase: the phase stays Diving). The intro page while the phase is Intro.
+    /// Visibility rule: each pause page while GameFlow.Current.GetPausePage() is its page (Menu; Tutorial or
+    /// TutorialCard for the tutorial page; pausing is not a phase: the phase stays Diving). The intro page while the
+    /// phase is Intro.
     ///
     /// How the animation gets on the page: while the tutorial page is open, a camera of this menu films the picked
     /// tutorial's stage, made far above the level (StagePosition) where nothing else is, into a picture (a
@@ -69,6 +74,7 @@ namespace Depths.UI
         private const string EndDiveButtonName = "end-dive-button";
         private const string TutorialPageName = "tutorial-page";
         private const string TutorialCloseButtonName = "tutorial-close-button";
+        private const string TutorialCardButtonName = "tutorial-card-button";
         private const string TutorialListName = "tutorial-list";
         private const string TutorialStageName = "tutorial-stage";
         private const string TutorialStageEmptyName = "tutorial-stage-empty";
@@ -108,6 +114,8 @@ namespace Depths.UI
         private VisualElement introPage;
 
         // The tutorial page's parts.
+        private Button tutorialCloseButton;
+        private Button cardButton;
         private ScrollView tutorialList;
         private VisualElement stageView;
         private Label stageEmptyLabel;
@@ -119,7 +127,11 @@ namespace Depths.UI
         // The list's buttons, one per tutorial, in the asset's order (same index as tutorials.tutorials).
         private List<Button> tutorialButtons = new List<Button>();
         private int selectedIndex = -1;           // the picked tutorial; -1 = none yet (the first open one is picked)
-        private bool tutorialPageOpen;            // whether the page was showing last frame (to notice it opening and closing)
+        private PausePage tutorialPageShowing;    // the page's mode last frame: Tutorial, TutorialCard, or None (closed)
+
+        // Tutorial cards: the ones on show (GameFlow's array, so a new request is noticed) and which one is showing.
+        private string[] cardsOnShow;
+        private int cardIndex;
 
         // Filming the animation: made the first time the page opens, kept until the menu is destroyed.
         private GameObject stageHolder;           // at StagePosition: the camera and the stage on show are its children
@@ -145,6 +157,8 @@ namespace Depths.UI
             tutorialPage = root.Q<VisualElement>(TutorialPageName);
             introPage = root.Q<VisualElement>(IntroPageName);
 
+            tutorialCloseButton = root.Q<Button>(TutorialCloseButtonName);
+            cardButton = root.Q<Button>(TutorialCardButtonName);
             tutorialList = root.Q<ScrollView>(TutorialListName);
             stageView = root.Q<VisualElement>(TutorialStageName);
             stageEmptyLabel = root.Q<Label>(TutorialStageEmptyName);
@@ -158,7 +172,8 @@ namespace Depths.UI
             root.Q<Button>(TutorialButtonName).clicked += OpenTutorial;
             root.Q<Button>(MapButtonName).clicked += OpenMap;
             root.Q<Button>(EndDiveButtonName).clicked += EndDive;
-            root.Q<Button>(TutorialCloseButtonName).clicked += ClosePage;
+            tutorialCloseButton.clicked += ClosePage;
+            cardButton.clicked += NextCard;
             root.Q<Button>(IntroCloseButtonName).clicked += CloseIntro;
 
             ShowOnlyWhen(menu, false);
@@ -174,20 +189,28 @@ namespace Depths.UI
         {
             PausePage page = GameFlow.Current.GetPausePage();
             ShowOnlyWhen(menu, page == PausePage.Menu);
-            ShowOnlyWhen(tutorialPage, page == PausePage.Tutorial);
+            bool tutorialShowing = page == PausePage.Tutorial || page == PausePage.TutorialCard;
+            ShowOnlyWhen(tutorialPage, tutorialShowing);
             ShowOnlyWhen(introPage, GameFlow.Current.GetPhase() == GamePhase.Intro);
 
-            // The tutorial page fills itself when it opens and stops filming when it closes.
-            bool tutorialShowing = page == PausePage.Tutorial;
-            if (tutorialShowing && !tutorialPageOpen)
+            // The tutorial page fills itself when it opens (as the list or as cards) and stops filming when it closes.
+            PausePage nowShowing = tutorialShowing ? page : PausePage.None;
+            if (nowShowing != tutorialPageShowing)
             {
-                OnTutorialPageOpened();
+                if (tutorialPageShowing != PausePage.None)
+                {
+                    OnTutorialPageClosed();
+                }
+                tutorialPageShowing = nowShowing;
+                if (nowShowing == PausePage.Tutorial)
+                {
+                    OnTutorialPageOpened();
+                }
+                else if (nowShowing == PausePage.TutorialCard)
+                {
+                    OnCardsOpened();
+                }
             }
-            else if (!tutorialShowing && tutorialPageOpen)
-            {
-                OnTutorialPageClosed();
-            }
-            tutorialPageOpen = tutorialShowing;
         }
 
         // The camera and its picture aren't part of the scene file, so they are cleaned up by hand.
@@ -251,6 +274,13 @@ namespace Depths.UI
             GameFlow.Current.ClosePausePage();
         }
 
+        // NEXT / GOT IT under a tutorial card: the next card, or, after the last one, back to the dive.
+        private void NextCard()
+        {
+            cardIndex++;
+            ShowCard();
+        }
+
         // START on the intro: GameFlow opens the base.
         private void CloseIntro()
         {
@@ -263,6 +293,7 @@ namespace Depths.UI
         // is kept between openings; the first time, the first open tutorial is picked.
         private void OnTutorialPageOpened()
         {
+            SetCardMode(false);
             BuildTutorialList();
 
             if (selectedIndex < 0 || selectedIndex >= tutorialButtons.Count)
@@ -457,6 +488,71 @@ namespace Depths.UI
                                    tutorial.needsUpgrade + "\", which isn't in the UpgradeTree asset. Check its id.", tutorials);
                 }
             }
+        }
+
+        // ---------------------------------------------------------------- Tutorial cards
+
+        // The page opened as cards. New cards start at the first one; the same cards (back from the map, opened
+        // with M over a card) carry on where they were.
+        private void OnCardsOpened()
+        {
+            SetCardMode(true);
+            string[] cards = GameFlow.Current.GetTutorialCards();
+            if (cards != cardsOnShow)
+            {
+                cardsOnShow = cards;
+                cardIndex = 0;
+            }
+            ShowCard();
+        }
+
+        // Cards hide the list and the X and show the NEXT / GOT IT button; the list shows them the other way round.
+        private void SetCardMode(bool cards)
+        {
+            ShowOnlyWhen(tutorialList, !cards);
+            ShowOnlyWhen(tutorialCloseButton, !cards);
+            ShowOnlyWhen(cardButton, cards);
+        }
+
+        // Shows the card at cardIndex: its caption and its animation, never locked. A title the Tutorials asset
+        // doesn't have is skipped with an error. Past the last card, asks GameFlow to go back to the dive.
+        private void ShowCard()
+        {
+            while (cardIndex < cardsOnShow.Length)
+            {
+                int index = FindTutorial(cardsOnShow[cardIndex]);
+                if (index >= 0)
+                {
+                    Tutorial tutorial = tutorials.tutorials[index];
+                    ShowCaption(tutorial, false);
+                    ShowStage(tutorial, false);
+                    bool isLast = cardIndex == cardsOnShow.Length - 1;
+                    cardButton.text = isLast ? "GOT IT" : "NEXT";
+                    return;
+                }
+
+                Debug.LogError("PauseMenu: there is no tutorial called \"" + cardsOnShow[cardIndex] + "\" in the " +
+                               "Tutorials asset. Check the title in TutorialGuide.cs.", tutorials);
+                cardIndex++;
+            }
+            GameFlow.Current.ClosePausePage();
+        }
+
+        // The index of the tutorial with this title (exactly as in the asset), or -1 if there is none.
+        private int FindTutorial(string title)
+        {
+            if (tutorials == null)
+            {
+                return -1;
+            }
+            for (int i = 0; i < tutorials.tutorials.Count; i++)
+            {
+                if (tutorials.tutorials[i].title == title)
+                {
+                    return i;
+                }
+            }
+            return -1;
         }
 
         // ---------------------------------------------------------------- Tutorial page: the animation

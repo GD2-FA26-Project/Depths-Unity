@@ -155,6 +155,18 @@ namespace Depths.Player
             return activeClaw != null && !activeClaw.HasLatched();
         }
 
+        /// <summary>
+        /// Is the claw latched onto a creature's core, with the tug of war running? The TutorialGuide uses it to
+        /// show the Pull card.
+        ///
+        /// Example:  if (Submarine.Current.IsClawTugging()) { /* the duel is on */ }
+        /// </summary>
+        /// <returns>True while the duel runs; false while aiming, flying, reeling back, or with no claw out.</returns>
+        public bool IsClawTugging()
+        {
+            return activeClaw != null && activeClaw.IsTugging();
+        }
+
         // ---------------------------------------------------------------- Aiming
 
         private void UpdateAiming()

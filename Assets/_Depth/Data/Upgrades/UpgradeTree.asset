@@ -30,7 +30,7 @@ MonoBehaviour:
     description: Unlocks the torpedo, slow but with a big stun and push.
     column: 0
     cost: 45
-    depthNeeded: 100
+    depthNeeded: 208
     requires: 
     unlocksWeapon: {fileID: 11400000, guid: ef9a377931bc71344a5074d56354faac, type: 2}
     changes: []
@@ -39,7 +39,7 @@ MonoBehaviour:
     description: The torpedo stuns more.
     column: 0
     cost: 80
-    depthNeeded: 180
+    depthNeeded: 288
     requires: torpedo
     unlocksWeapon: {fileID: 0}
     changes:
@@ -60,7 +60,7 @@ MonoBehaviour:
     description: The harpoon and the hook reach further.
     column: 1
     cost: 40
-    depthNeeded: 100
+    depthNeeded: 208
     requires: 
     unlocksWeapon: {fileID: 0}
     changes:
@@ -75,7 +75,7 @@ MonoBehaviour:
     description: The hook's rope pulls tight again faster after a creature yanks it.
     column: 1
     cost: 80
-    depthNeeded: 180
+    depthNeeded: 288
     requires: hook
     unlocksWeapon: {fileID: 0}
     changes:
@@ -99,7 +99,7 @@ MonoBehaviour:
     description: Dash again sooner.
     column: 2
     cost: 40
-    depthNeeded: 100
+    depthNeeded: 208
     requires: dash
     unlocksWeapon: {fileID: 0}
     changes:
@@ -111,7 +111,7 @@ MonoBehaviour:
     description: More time to dash out of a creature's move in a duel.
     column: 2
     cost: 80
-    depthNeeded: 180
+    depthNeeded: 288
     requires: dash
     unlocksWeapon: {fileID: 0}
     changes:
@@ -159,7 +159,7 @@ MonoBehaviour:
     description: More air for each dive.
     column: 4
     cost: 15
-    depthNeeded: 60
+    depthNeeded: 168
     requires: 
     unlocksWeapon: {fileID: 0}
     changes:
@@ -171,7 +171,7 @@ MonoBehaviour:
     description: More air for each dive.
     column: 4
     cost: 40
-    depthNeeded: 120
+    depthNeeded: 228
     requires: oxygen_1
     unlocksWeapon: {fileID: 0}
     changes:
@@ -183,7 +183,7 @@ MonoBehaviour:
     description: More air for each dive.
     column: 4
     cost: 80
-    depthNeeded: 180
+    depthNeeded: 288
     requires: oxygen_2
     unlocksWeapon: {fileID: 0}
     changes:

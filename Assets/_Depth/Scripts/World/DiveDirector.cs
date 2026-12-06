@@ -32,12 +32,15 @@ namespace Depths.World
     ///     reaches above the entrance; the main path never leaves a room through its top door; it leaves the entrance
     ///     and enters the end room going down; the end room's depth is inside the zone's depth range; at most the
     ///     zone's Max Rooms In A Row side by side; every door that isn't connected gets the zone's door cap.
+    ///   - the tutorial rooms (the zone's Tutorial Rooms): stacked above the entrance, the same way every dive
+    ///     (see ARCHITECTURE.md, "The tutorial level"). They are the only rooms above the entrance.
     ///   - each room's enemies: one of the Enemy Combinations in its RoomData, picked by Weight. They come from
     ///     the same seed, so replaying a seed gives the same enemies too.
     ///   - answering questions about the built level: which rooms it has (GetRooms), which doors connect them
-    ///     (GetDoorLinks) and which room a point is in (FindRoomAt). The CameraDirector and the MapScreen use them.
-    /// Never does: decide anything about a room's inside (Room), know about the phases or the sub (GameFlow), or
-    ///   move the camera (CameraDirector).
+    ///     (GetDoorLinks), which room a point is in (FindRoomAt) and where the sub dives in from the sea
+    ///     (GetSeaDoor). The CameraDirector, the MapScreen and GameFlow's launch use them.
+    /// Never does: decide anything about a room's inside (Room), know about the phases, the sub or whether the
+    ///   tutorial was beaten (GameFlow), or move the camera (CameraDirector).
     ///
     /// How a level is built (in Start, so it's ready before the sub dives):
     ///   1. PLAN (nothing spawned yet; the shapes are read from the room prefabs):
@@ -50,6 +53,8 @@ namespace Depths.World
     ///         it if it fits. The last move goes into the end room.
     ///      d. CHECK DEPTH: room heights vary, so the end room can still miss the depth range. Then, or if the
     ///         plan got stuck, try again with the next seed.
+    ///      e. TUTORIAL: stack the tutorial rooms on the entrance's top door (AddTutorialRooms). Their sea door
+    ///         becomes the level's sea door. No random numbers, so a seed builds the same Zone 1 with or without them.
     ///   2. PICK ENEMIES for every planned room (only once a plan worked, so the layout of a seed never changes).
     ///   3. SPAWN the planned rooms (as children of this object), cap their unconnected doors, and hand each room
     ///      its enemies (Room.SpawnEnemies). A room's name in the Hierarchy says which combination it got.
@@ -60,11 +65,15 @@ namespace Depths.World
     ///   - how the route is planned:                     PlanRoute(), GetDownMoveRange()
     ///   - which room may go where:                      AttachRoom(), Fits()
     ///   - how enemies are picked:                       PickEnemies()
+    ///   - the tutorial rooms, or their order:           the ZoneData asset (Tutorial Rooms)
+    ///   - how the tutorial rooms are stacked:           GetTutorialCorners(), AddTutorialRooms()
     ///   - replay a dive's layout:                       copy its seed from the Console into Seed
     ///
-    /// Setup: ONE per scene with a dive. Place it where the entrance room's top door should be: just below the sea
-    /// where the sub dives in (it draws that door as a yellow line in the Scene view). No rotation, scale 1 (the rooms
-    /// are spawned as its children). Assign the Zone.
+    /// Setup: ONE per scene with a dive. Place it where the entrance room's top door should be (a yellow line in the
+    /// Scene view). Without tutorial rooms that is just below the sea, where the sub dives in. With them, it is deeper:
+    /// the Scene view draws the tutorial rooms above it (cyan boxes) and the sea door at their top (a second yellow
+    /// line), so the seabed and the exits can be built around them. No rotation, scale 1 (the rooms are spawned as
+    /// its children). Assign the Zone.
     /// </summary>
     public class DiveDirector : MonoBehaviour
     {
@@ -162,10 +171,12 @@ namespace Depths.World
                 int trySeed = firstSeed + attempt;
                 if (PlanLayout(trySeed))
                 {
+                    AddTutorialRooms();
                     PickEnemies();
                     SpawnLayout();
-                    Debug.Log($"Dive built from seed {trySeed}: {layout.Count} rooms, end room {endDepth:0} m deep, " +
-                              $"route {GetRouteText()}.", this);
+                    Debug.Log($"Dive built from seed {trySeed}: {layout.Count - zone.tutorialRooms.Count} rooms " +
+                              $"(+ {zone.tutorialRooms.Count} tutorial rooms above), end room {endDepth:0} m below the " +
+                              $"entrance, route {GetRouteText()}.", this);
                     return;
                 }
             }
@@ -173,20 +184,116 @@ namespace Depths.World
                            "The zone may need more rooms, rooms with more doors, or a wider depth range.", this);
         }
 
-        // Draws where the entrance's top door goes (yellow line), in the Scene view only.
+        // Draws where the entrance's top door goes (yellow line), in the Scene view only. With tutorial rooms, also
+        // their boxes (cyan) and the sea door at their top (a second yellow line), so the seabed and the exits can
+        // be built around them before pressing Play.
         private void OnDrawGizmos()
+        {
+            DrawDoorGizmo(transform.position);
+
+            Vector2[] corners = GetTutorialCorners();
+            if (corners == null)
+            {
+                return;
+            }
+            Gizmos.color = Color.cyan;
+            for (int i = 0; i < corners.Length; i++)
+            {
+                Vector2 size = zone.tutorialRooms[i].prefab.GetSize();
+                Gizmos.DrawWireCube(corners[i] + size / 2f, size);
+            }
+            if (corners.Length > 0)
+            {
+                DrawDoorGizmo(GetSeaDoor());
+            }
+        }
+
+        // A door as a yellow line, with a short tick pointing down (the way the sub goes through it).
+        private static void DrawDoorGizmo(Vector2 door)
         {
             Gizmos.color = Color.yellow;
             Vector3 halfOpening = Vector3.right * (Room.DoorWidth / 2f);
-            Gizmos.DrawLine(transform.position - halfOpening, transform.position + halfOpening);
-            Gizmos.DrawLine(transform.position, transform.position + Vector3.down * 2f);
+            Gizmos.DrawLine((Vector3)door - halfOpening, (Vector3)door + halfOpening);
+            Gizmos.DrawLine(door, door + Vector2.down * 2f);
         }
 
         // ---------------------------------------------------------------- Public API
 
         /// <summary>
-        /// Every room of the built level, the entrance first, then in the order the main path added them.
-        /// Empty until the level is built (in Start). Read it, don't change it.
+        /// Where the sub dives in from the sea: the center of the top tutorial room's top door, or of the entrance's
+        /// top door if the zone has no tutorial rooms. Worked out from the zone's room prefabs, so it can be asked
+        /// before the level is built (even in the editor, for gizmos). GameFlow's launch goes through it.
+        ///
+        /// Example:  Vector2 seaDoor = DiveDirector.Current.GetSeaDoor();
+        /// </summary>
+        /// <returns>A point in the world. If the tutorial rooms are broken (CheckZone logs why), the entrance's top door.</returns>
+        public Vector2 GetSeaDoor()
+        {
+            Vector2[] corners = GetTutorialCorners();
+            if (corners == null || corners.Length == 0)
+            {
+                return transform.position;
+            }
+            Room top = zone.tutorialRooms[0].prefab;
+            return corners[0] + top.GetDoorOffset(FindDoor(top, DoorSide.Top));
+        }
+
+        /// <summary>
+        /// Where the zone's entrance room's top door is (where this object is): the end of the tutorial, and where
+        /// the launch goes in once the tutorial is beaten. Can be asked before the level is built.
+        ///
+        /// Example:  Vector2 landing = DiveDirector.Current.GetEntranceDoor() + Vector2.down * 10f;
+        /// </summary>
+        /// <returns>A point in the world.</returns>
+        public Vector2 GetEntranceDoor()
+        {
+            return transform.position;
+        }
+
+        /// <summary>
+        /// Whether the level has tutorial rooms above the entrance (the zone's Tutorial Rooms, all usable).
+        /// Can be asked before the level is built.
+        ///
+        /// Example:  bool launchIntoTutorial = DiveDirector.Current.HasTutorial() &amp;&amp; !profile.TutorialDone;
+        /// </summary>
+        /// <returns>true if the zone has tutorial rooms that stack; false without any (or if they're broken).</returns>
+        public bool HasTutorial()
+        {
+            Vector2[] corners = GetTutorialCorners();
+            return corners != null && corners.Length > 0;
+        }
+
+        /// <summary>
+        /// The zone's entrance room in the built level (the first room of Zone 1, under the tutorial).
+        ///
+        /// Example:  bool inZone1 = diveDirector.FindRoomAt(sub.transform.position) == diveDirector.GetEntranceRoom();
+        /// </summary>
+        /// <returns>The spawned entrance room, or null before the level is built.</returns>
+        public Room GetEntranceRoom()
+        {
+            return rooms.Count > 0 ? rooms[0] : null;
+        }
+
+        /// <summary>
+        /// The tutorial rooms of the built level, top to bottom (the last rooms of GetRooms()).
+        ///
+        /// Example:  foreach (Room room in DiveDirector.Current.GetTutorialRooms()) { Rect box = room.GetBounds(); }
+        /// </summary>
+        /// <returns>A new list; empty before the level is built, or if the zone has no tutorial rooms.</returns>
+        public List<Room> GetTutorialRooms()
+        {
+            int count = zone != null ? zone.tutorialRooms.Count : 0;
+            if (count == 0 || rooms.Count <= count)
+            {
+                return new List<Room>();
+            }
+            return rooms.GetRange(rooms.Count - count, count);
+        }
+
+        /// <summary>
+        /// Every room of the built level: the entrance first, then the main path's rooms in the order they were
+        /// added, then the tutorial rooms, top to bottom. Empty until the level is built (in Start). Read it, don't
+        /// change it.
         ///
         /// Example:  foreach (Room room in DiveDirector.Current.GetRooms()) { Rect box = room.GetBounds(); }
         /// </summary>
@@ -197,7 +304,8 @@ namespace Depths.World
         }
 
         /// <summary>
-        /// Every connected door of the built level, including the entrance's top door to the sea (roomB = null).
+        /// Every connected door of the built level, including the sea door (roomB = null). roomA is always the room
+        /// above or before on the way down (the tutorial rooms link top to bottom, the last one to the entrance).
         /// Empty until the level is built (in Start). Read it, don't change it.
         ///
         /// Example:  foreach (DoorLink link in diveDirector.GetDoorLinks()) { if (link.roomA == room) { ... } }
@@ -446,6 +554,82 @@ namespace Depths.World
             return true;
         }
 
+        // ---------------------------------------------------------------- Tutorial
+
+        // Adds the zone's tutorial rooms to the finished plan, stacked on the entrance's top door (GetTutorialCorners),
+        // and moves the sea door up to the top one. The links run downward, like the main path: the sea → the first
+        // tutorial room → ... → the last one → the entrance. Uses no random numbers.
+        // CheckZone has already made sure every tutorial room has a top and a bottom door.
+        private void AddTutorialRooms()
+        {
+            Vector2[] corners = GetTutorialCorners();
+            if (corners == null || corners.Length == 0)
+            {
+                return;
+            }
+
+            int first = layout.Count;
+            for (int i = 0; i < corners.Length; i++)
+            {
+                RoomData data = zone.tutorialRooms[i];
+                PlannedRoom placed = NewPlannedRoom(data, corners[i]);
+                placed.doorConnected[FindDoor(data.prefab, DoorSide.Top)] = true;
+                placed.doorConnected[FindDoor(data.prefab, DoorSide.Bottom)] = true;
+                layout.Add(placed);
+            }
+
+            // The sea's link (made with the entrance in PlanLayout) now starts at the first tutorial room's top door.
+            foreach (PlannedLink link in plannedLinks)
+            {
+                if (link.toRoom == -1)
+                {
+                    link.fromRoom = first;
+                    link.door = FindDoor(zone.tutorialRooms[0].prefab, DoorSide.Top);
+                }
+            }
+
+            // Each tutorial room's bottom door leads into the next one down; the last one's into the entrance (room 0).
+            for (int i = 0; i < corners.Length; i++)
+            {
+                int below = i + 1 < corners.Length ? first + i + 1 : 0;
+                AddPlannedLink(first + i, FindDoor(zone.tutorialRooms[i].prefab, DoorSide.Bottom), below);
+            }
+        }
+
+        // Where each tutorial room's bottom-left corner goes, top to bottom (same order as the zone's Tutorial Rooms).
+        // Worked out from the bottom up: the last room's bottom door sits on the entrance's top door (this object),
+        // and each room above sits with its bottom door on the top door of the room below it.
+        // Returns an empty array without tutorial rooms, and null if one can't be stacked (missing, no prefab, or
+        // no top or bottom door): CheckZone logs why.
+        private Vector2[] GetTutorialCorners()
+        {
+            if (zone == null)
+            {
+                return null;
+            }
+
+            int count = zone.tutorialRooms.Count;
+            Vector2[] corners = new Vector2[count];
+            Vector2 doorBelow = transform.position;
+            for (int i = count - 1; i >= 0; i--)
+            {
+                RoomData data = zone.tutorialRooms[i];
+                if (data == null || data.prefab == null)
+                {
+                    return null;
+                }
+                int bottomDoor = FindDoor(data.prefab, DoorSide.Bottom);
+                int topDoor = FindDoor(data.prefab, DoorSide.Top);
+                if (bottomDoor < 0 || topDoor < 0)
+                {
+                    return null;
+                }
+                corners[i] = doorBelow - data.prefab.GetDoorOffset(bottomDoor);
+                doorBelow = corners[i] + data.prefab.GetDoorOffset(topDoor);
+            }
+            return corners;
+        }
+
         // ---------------------------------------------------------------- Enemies
 
         // Picks one of its RoomData's enemy combinations for every planned room, by Weight (0 = never).
@@ -561,6 +745,22 @@ namespace Depths.World
                 Debug.LogError($"DiveDirector: the end room {zone.endRoom.name} needs a door on its top edge " +
                                "(the main path enters it going down).", this);
                 ok = false;
+            }
+
+            // The tutorial rooms: all of them must stack, or the sea door (where the launch goes) would be wrong.
+            foreach (RoomData room in zone.tutorialRooms)
+            {
+                if (!IsRoomUsable(room, "a room in Tutorial Rooms"))
+                {
+                    ok = false;
+                    continue;
+                }
+                if (FindDoors(room.prefab, DoorSide.Top).Count == 0 || FindDoors(room.prefab, DoorSide.Bottom).Count == 0)
+                {
+                    Debug.LogError($"DiveDirector: the tutorial room {room.name} needs a door on its top edge and one on " +
+                                   "its bottom edge (the tutorial rooms are stacked door on door).", room);
+                    ok = false;
+                }
             }
 
             usableRooms.Clear();

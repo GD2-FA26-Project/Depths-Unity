@@ -38,6 +38,25 @@ namespace Depths.Player
         }
 
         /// <summary>
+        /// Moves the sub to a point at once and stops it there. A claw that is out stays where it is and reels back.
+        /// The camera cuts to it by itself (the CameraDirector notices the jump). GameFlow uses it for the launch
+        /// straight to Zone 1 (while the screen is black). Does nothing once the sub is destroyed.
+        ///
+        /// Example:  sub.PlaceAt(new Vector2(30f, -128f));
+        /// </summary>
+        /// <param name="point">Where to put the sub, in world units. Pick open water, not rock.</param>
+        public void PlaceAt(Vector2 point)
+        {
+            if (isDestroyed)
+            {
+                return;
+            }
+            body.position = point;
+            transform.position = point;   // right away too, so anything reading the transform this frame sees it
+            body.linearVelocity = Vector2.zero;
+        }
+
+        /// <summary>
         /// The direction the sub is being steered right now, even if something holds the sub back:
         /// the player's WASD, or the auto steering while the player isn't in control.
         /// The tug of war uses it to tell how directly the player is pulling away.

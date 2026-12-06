@@ -39,6 +39,22 @@ namespace Depths.Player
         }
 
         /// <summary>
+        /// Fills the hull and the air back to this dive's maximum. Does nothing once the sub is destroyed.
+        /// GameFlow calls it when the tutorial is beaten, so Zone 1 starts with full hull and air.
+        ///
+        /// Example:  sub.RefillHullAndAir();
+        /// </summary>
+        public void RefillHullAndAir()
+        {
+            if (isDestroyed)
+            {
+                return;
+            }
+            run.Hull = run.MaxHull;
+            run.Oxygen = run.MaxOxygen;
+        }
+
+        /// <summary>
         /// Called when something hits the sub (e.g. an enemy ramming it).
         /// Applies the damage to the hull and the push to the velocity, then makes the sub
         /// invulnerable for a moment. Ignored while invulnerable or after the sub is destroyed.

@@ -20,6 +20,7 @@ namespace Depths.Core
     ///   5  Air down to a few seconds                           -  Teleport to the exit (ends the dive)
     ///   6  + salvage (diving: carried; at the base: banked)    =  Own every upgrade + depth record, reload
     ///                                                          Delete  Delete the save file, reload
+    ///                                                          T  Tutorial beaten on/off (saves), reload
     /// The three switches stay on across dives until Play mode stops.
     ///
     /// Owns: the panel, the cheat keys, and the switches.
@@ -171,6 +172,7 @@ namespace Depths.Core
             DrawLine(KeyCode.Minus, "-", "Teleport to the exit (ends the dive)");
             DrawLine(KeyCode.Equals, "=", "Own every upgrade + depth record (reloads)");
             DrawLine(KeyCode.Delete, "Del", "Delete the save file (reloads)");
+            DrawLine(KeyCode.T, "T", "Tutorial beaten (reloads)", profile != null && profile.TutorialDone);
 
             if (Time.unscaledTime < messageUntil)
             {
@@ -300,6 +302,9 @@ namespace Depths.Core
                     return true;
                 case KeyCode.Delete:
                     DeleteSave();
+                    return true;
+                case KeyCode.T:
+                    ToggleTutorialDone();
                     return true;
             }
             return false;
@@ -480,6 +485,28 @@ namespace Depths.Core
             }
             profile.DeleteSaveFile();
             Say("Save file deleted");
+            ReloadScene();
+        }
+
+        // Skips the tutorial (dives start at Zone 1's entrance) or forgets it was beaten (the next dive plays it,
+        // cards and all), then reloads so the next dive uses it.
+        private void ToggleTutorialDone()
+        {
+            if (!HasProfile())
+            {
+                return;
+            }
+            if (profile.TutorialDone)
+            {
+                profile.ClearTutorialDone();
+                Say("Tutorial not beaten: the next dive plays it");
+            }
+            else
+            {
+                profile.MarkTutorialDone();
+                Say("Tutorial beaten: dives start at Zone 1");
+            }
+            profile.Save();
             ReloadScene();
         }
 

@@ -102,7 +102,7 @@ MonoBehaviour:
     - label: Glows purple
       key: GET OUT OF ITS LINE
     note: If it misses, it is dazed and easy to drag in.
-    stage: {fileID: 0}
+    stage: {fileID: 889138811833990617, guid: 102a52156bad4922a09642332defa337, type: 3}
   - title: Surge
     section: 2
     needsUpgrade: hook
@@ -110,7 +110,7 @@ MonoBehaviour:
     - label: It sparkles
       key: SPACE
     note: Dash right at the sparkle to yank it in. Too early and the surge hits.
-    stage: {fileID: 0}
+    stage: {fileID: 5464096185153137065, guid: 0c45646159384afcbb951e2c70c404a0, type: 3}
   - title: Air & hull
     section: 3
     needsUpgrade: 

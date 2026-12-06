@@ -62,13 +62,14 @@ Scripts/
 │   ├── GameFlow.cs           [scene object] WHAT HAPPENS WHEN: the phase (at base, launching, diving,
 │   │                         end of dive, results), who controls the sub, what ends a dive,
 │   │                         fade + reload, pause + world freeze, the popups that open by themselves
+│   ├── TutorialGuide.cs      [on the GameFlow prefab] the tutorial dive's steps: which tutorial cards pop up when
 │   ├── DevCheats.cs          [on the GameFlow prefab] TESTING ONLY: the cheat panel (F1), editor and Development
 │   │                         Builds only
 │   └── GameDatabase.cs       (planned) [data] lists every data asset; the one asset loaded from Resources/
 │
 ├── Progression/              WHAT THE PLAYER HAS
 │   ├── Profile.cs            [asset] saved progress in a JSON save file: banked salvage, loadout,
-│   │                         owned upgrade ids, deepest depth record (planned: enemy notes)
+│   │                         owned upgrade ids, deepest depth record, tutorial done (planned: enemy notes)
 │   ├── RunState.cs           [asset] this dive's numbers: hull, oxygen, salvage, depth, deepest depth, weapons,
 │   │                         extraction progress
 │   └── UpgradeTree.cs        [data] every upgrade in one asset (skill tree + hull/oxygen levels): cost, depth
@@ -108,8 +109,9 @@ Scripts/
 ├── World/                    THE LEVEL (rooms and zones: section 9)
 │   ├── DiveExit.cs           the level's entrance: a zone where coming back ends the dive (no physics; GameFlow asks it)
 │   ├── DiveDirector.cs       [scene object] builds the dive from a seed: picks rooms, connects them, caps unused doors,
-│   │                         picks each room's enemy combination; answers which rooms there are, which doors link
-│   │                         them, which room a point is in (planned: side branches)
+│   │                         picks each room's enemy combination; stacks the tutorial rooms above the entrance;
+│   │                         answers which rooms there are, which doors link them, which room a point is in, where
+│   │                         the sea door is (planned: side branches)
 │   ├── DiveBackground.cs     [on the Main Camera] the water and the parallax background layers, darker with depth
 │   │                         (draws with _Depth/Shaders/BackgroundLayer.shader)
 │   ├── CameraDirector.cs     [on the DiveDirector's object] what the camera shows between rooms: room view / door view,
@@ -121,15 +123,17 @@ Scripts/
 │   │                         (EnemyCombination lives here too) (planned: tier, depth window)
 │   ├── Pickup.cs             (planned) things the sub collects: oxygen, repair (salvage comes back on the claw)
 │   └── ZoneData.cs           [data] one zone: entrance, end room, room pool, path length, depth range, rooms in a
-│                             row, door cap
+│                             row, door cap, tutorial rooms
 │                             (planned: enemies, art kit, difficulty curve, pacing rules)
 │
 ├── Editor/                   EDITOR TOOLS: only in the Unity editor, never in the game
 │   ├── RoomEditor.cs         the Room Inspector (problems, "Build greybox walls", painting cells in the Scene view,
 │   │                         "Build cave walls"); menu Depths > Rooms > Create Test Rooms
 │   │                         (greybox test rooms, their RoomData, a test zone, a door cap)
-│   └── RoomWallBuilder.cs    turns a room's painted cells into smooth SpriteShape walls and their colliders;
-│                             menu Depths > Build Seabed (the rock between the base and the entrance room)
+│   ├── RoomWallBuilder.cs    turns a room's painted cells into smooth SpriteShape walls and their colliders;
+│   │                         menu Depths > Build Seabed (the rock between the base and the sea door)
+│   └── TutorialRoomMaker.cs  menu Depths > Rooms > Create Tutorial Rooms: builds the 4 tutorial rooms from maps,
+│                             puts them in Zone 1, moves the DiveDirector down so the sea door stays put
 │
 └── UI/                       SCREENS: show things, ask systems to act; never decide
     ├── MainMenu.cs           the main menu at game start: a researcher's journal page sinking through the deep
@@ -141,7 +145,8 @@ Scripts/
     ├── ResultsScreen.cs      the popup after a dive: why it ended, salvage, deepest depth, RETURN TO BASE
     │                         (UI Toolkit: _Depth/UI/Results.uxml + Popup.uss)
     ├── PauseMenu.cs          the popup while paused: RESUME, TUTORIAL, MAP, END DIVE; the tutorial page (the list,
-    │                         the locks, the camera that films the picked tutorial's animation); the intro popup
+    │                         the locks, the camera that films the picked tutorial's animation); tutorial cards
+    │                         (the same page, NEXT / GOT IT); the intro popup
     │                         (UI Toolkit: _Depth/UI/Pause.uxml + Popup.uss)
     ├── TutorialList.cs       [data] every tutorial of the tutorial page: name, group, the upgrade that unlocks it,
     │                         its big lines and sentence, its animation (Data/Tutorials)
@@ -166,17 +171,18 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 
 | Class | Owns (the one place for these facts) | Never does |
 |---|---|---|
-| **GameFlow** | the phase ((MainMenu →) (Intro →) AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → reload) and every move between phases; who controls the sub; when the run starts; what ends a dive and why (`DiveEndReason`); pausing (Escape, only while Diving) and freezing the world (`Time.timeScale`: while paused and behind the results); which pause page shows (`PausePage`: Menu, Tutorial, Map) and going back between them (M opens the map); the popups that open by themselves once per game start (main menu, intro); when the Profile is loaded and saved; starting a new journal (deleting the save) and quitting; the screen fade; the scene reload. Inspector: InputReader, RunState, Profile, launch keys/time, pause before the results, fade time, Skip Base, Show Main Menu At Game Start, Show Intro At Game Start | menus and popups, how the sub moves/fights/dies, HUD values |
+| **GameFlow** | the phase ((MainMenu →) (Intro →) AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → reload) and every move between phases; who controls the sub; when the run starts; the tutorial (launching into it or fading past it, beating it); what ends a dive and why (`DiveEndReason`); pausing (Escape, only while Diving) and freezing the world (`Time.timeScale`: while paused and behind the results); which pause page shows (`PausePage`: Menu, Tutorial, Map) and going back between them (M opens the map); the popups that open by themselves once per game start (main menu, intro); when the Profile is loaded and saved; starting a new journal (deleting the save) and quitting; the screen fade; the scene reload. Inspector: InputReader, RunState, Profile, launch keys/time, pause before the results, fade time, Skip Base, Show Main Menu At Game Start, Show Intro At Game Start | menus and popups, how the sub moves/fights/dies, HUD values |
 | **MainMenu** | the main menu page (contents, the researcher's last entry, the player's notes from the Profile), its motion (sway, bubbles), changing what the page says (settings, the "Tear out every page?" check: the old text washes out, the new soaks in) and its leaving animation. Shown during MainMenu. Inspector: Profile, sway, bubbles, wash and leave times | deciding phases, deleting the save or quitting (it only *asks* `ContinueFromMainMenu()`, `StartNewJournal()`, `QuitGame()`) |
 | **BaseScreen** | the base menus, the ShoreView / LoadoutView cameras, the weapon picks (put on the sub; when the base opens, the saved loadout first), the upgrade page (cards and details from the `UpgradeTree`). Shown only AtBase (hidden during MainMenu and Intro, shore camera on); closes itself (cameras off) when the phase moves past the base | deciding phases, controlling the sub (it only *asks* `GameFlow.StartDive()` and `GameFlow.BuyUpgrade()`), deciding what can be bought (the `UpgradeTree`), saving |
 | **Hud** | showing the RunState's values; the mouse pointer (the crosshair replaces the system's arrow for the whole game, menus too, set once at start). Hidden during MainMenu, Intro and AtBase (the crosshair stays). Inspector: RunState, Crosshair, cooldown ring colours | changing anything |
 | **ResultsScreen** | the popup after a dive: why it ended (from GameFlow), salvage and deepest depth (from the RunState). Shown during Results and ReturningToBase | deciding anything (RETURN TO BASE only *asks* `GameFlow.ReturnToBase()`) |
-| **PauseMenu** | the pause menu page (RESUME, TUTORIAL, MAP, END DIVE), the tutorial page (which tutorial is picked, which are locked: their upgrade not owned in the Profile; the camera that films the picked tutorial's stage), the intro. Pages shown while `GetPausePage()` is Menu / Tutorial; the intro while the phase is Intro. Inspector: Tutorials, Profile, UpgradeTree | pausing, resuming, switching pages or ending anything (the keys are GameFlow's; the buttons only *ask* `Resume()`, `OpenPausePage()`, `ClosePausePage()`, `EndDiveEarly()`, `CloseIntro()`), changing the Profile |
-| **MapScreen** | the map popup; the map's ink drawing of the level and how much of it the sub has revealed this dive. Inspector: reveal radius and softness, background, water and ink colors. Shown while `GetPausePage()` is Map | opening or closing itself (its X only *asks* `ClosePausePage()`), knowing how the level is built (asks the DiveDirector and each Room's `GetRockOutlines`) |
+| **PauseMenu** | the pause menu page (RESUME, TUTORIAL, MAP, END DIVE), the tutorial page (which tutorial is picked, which are locked: their upgrade not owned in the Profile; the camera that films the picked tutorial's stage), the tutorial cards (the same page without the list: which card is showing, NEXT / GOT IT; the cards come from `GetTutorialCards()`), the intro. Pages shown while `GetPausePage()` is Menu / Tutorial / TutorialCard; the intro while the phase is Intro. Inspector: Tutorials, Profile, UpgradeTree | pausing, resuming, switching pages or ending anything (the keys are GameFlow's; the buttons only *ask* `Resume()`, `OpenPausePage()`, `ClosePausePage()`, `EndDiveEarly()`, `CloseIntro()`), changing the Profile, deciding which cards show when |
+| **TutorialGuide** | the tutorial dive's step list (which cards pop up when: entering a tutorial room, the first stun, the claw latching, reaching Zone 1) and which steps have shown this dive. Guides only a dive that starts with the tutorial not beaten. No Inspector fields | pausing or drawing anything (it *asks* `GameFlow.ShowTutorialCards()`), what a card says (the `Tutorials` asset) |
+| **MapScreen** | the map popup; the map's ink drawing of the level and how much of it the sub has revealed this dive. Shows the tutorial rooms in full once the tutorial is beaten. Inspector: reveal radius and softness, background, water and ink colors. Shown while `GetPausePage()` is Map | opening or closing itself (its X only *asks* `ClosePausePage()`), knowing how the level is built (asks the DiveDirector and each Room's `GetRockOutlines`) or whether the tutorial is beaten (asks `GameFlow.IsTutorialDone`) |
 | **Submarine** | how the sub moves, aims, fires, takes damage, uses air and gets destroyed (and whether the air or the hull gave out); writing the RunState | knowing that GameFlow, the base or phases exist |
 | **DiveExit** | where the level's exit is (a box, no physics) | ending the dive, knowing about the sub (GameFlow asks `IsInsideAny`) |
 | **RunState** | the current dive's numbers | any logic |
-| **Profile** | the saved progress (banked salvage, loadout as weapon ids, owned upgrade ids, deepest depth record) and the save file: reading and writing it | deciding when to load or save (GameFlow), turning ids back into weapons (BaseScreen), what anything costs |
+| **Profile** | the saved progress (banked salvage, loadout as weapon ids, owned upgrade ids, deepest depth record, whether the tutorial is beaten) and the save file: reading and writing it | deciding when to load or save (GameFlow), turning ids back into weapons (BaseScreen), what anything costs |
 | **Enemy / Worm** | how a species moves, attacks, gets stunned and extracted | — |
 | **StunMeterBar** | how the bar under a creature looks and stays level under its body | deciding when it shows or what it shows (Enemy calls `Show` / `Hide` every frame) |
 | **Claw** | the claw's journey (flying, latched, reeling), whether it has latched (the sub polls `HasLatched()`), starting and ending the duel, how the rope looks, the kicks | the rules of the duel, slowing the sub |
@@ -187,7 +193,7 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 | **Room** | its shape facts (size, doors, enemy spawn spots), read from its children; what's wrong with it (`FindProblems`); the door width (`Room.DoorWidth`); spawning the enemies it was given (`SpawnEnemies`); its camera bounds (`GetCameraBounds`, made from Size while the game runs); its cave walls' outlines (`GetRockOutlines`, read from the rock colliders under its `Walls` child, for the map). Planned: its own fight (spawning them when the sub enters, locking its doors until they're beaten) | choosing its enemies or its neighbours |
 | **RoomData** | a room's tuning: which prefab, type, weight, max uses, which enemy combinations it can get; what's wrong with it (`FindProblems`, including its prefab's problems) | the room's shape (read from the prefab) |
 | **InputReader** | everything the Input System does | game rules |
-| **DevCheats** | the testing panel: F1 opens it, number keys run a cheat (god mode, endless air, no cooldowns, refill, salvage, stun nearby, win the tug, teleport to a room or the exit, own every upgrade, delete the save); the cheat switches (static, reset when Play mode starts). Switched off in normal builds. Inspector: Profile, UpgradeTree, the cheats' numbers | changing the sub, creatures or the duel directly (it calls `Submarine.Cheats.cs`, `Claw.WinTugNow`, or normal public methods); game code never calls it or the `Cheat…` hooks |
+| **DevCheats** | the testing panel: F1 opens it, number keys run a cheat (god mode, endless air, no cooldowns, refill, salvage, stun nearby, win the tug, teleport to a room or the exit, own every upgrade, delete the save, tutorial beaten on/off); the cheat switches (static, reset when Play mode starts). Switched off in normal builds. Inspector: Profile, UpgradeTree, the cheats' numbers | changing the sub, creatures or the duel directly (it calls `Submarine.Cheats.cs`, `Claw.WinTugNow`, or normal public methods); game code never calls it or the `Cheat…` hooks |
 
 ### Direction of knowledge
 ```
@@ -213,7 +219,8 @@ Every class header repeats its line here as **Owns / Never does / To change…**
  (numbers)        RunState ◄──reads── Hud, ResultsScreen      InputReader ◄──reads── Submarine (Sub map), GameFlow (Menu map)
                   Profile  ◄──loads, saves loadout + salvage── GameFlow;  ◄──reads── BaseScreen   (save file: profile.json)
 ```
-Not drawn: the MapScreen also reads the DiveDirector (`GetRooms`, `GetDoorLinks`), each Room's wall outlines
+Not drawn: the MapScreen also reads the DiveDirector (`GetRooms`, `GetDoorLinks`, `GetTutorialRooms`), GameFlow
+(`IsTutorialDone`), each Room's wall outlines
 (`GetRockOutlines`) and the sub's position (`Submarine.Current`). The PauseMenu also reads the Profile (owned
 upgrades, for the tutorial locks) and the UpgradeTree (the name of the upgrade a locked tutorial needs).
 Nothing points upward: the Submarine and DiveExit never call GameFlow, GameFlow never calls a screen.
@@ -490,13 +497,14 @@ for runtime copies, for upgrades: see "How upgrades reach the game". The arrays 
 ### Where single-place changes go (no checklist needed)
 | To change… | Go to |
 |---|---|
-| launch entrance / landing point / bend / speed, pause before the results, fade time | GameFlow Inspector |
+| launch landing drop / bend / speed, pause before the results, fade time | GameFlow Inspector (where the launch goes in: the DiveDirector's `GetSeaDoor`) |
 | what happens when a phase begins | `GameFlow`, "Phase changes" section |
 | when an existing way of ending a dive counts (e.g. the exit rule) | `GameFlow.UpdateDiving()` |
 | a new way for a dive to end | checklist "Add a way for a dive to end" above |
 | where the exit is, its size | the `DiveExit` object in the scene (position, **Size**) |
 | when the sub dies, how air drains | `Submarine` (`Hit`, `UpdateOxygen`, `DestroySub`) |
 | when the game can be paused | `GameFlow.OpenPausePage()` |
+| which tutorial cards pop up when, in the tutorial dive | `TutorialGuide`, the `steps` list |
 | what Escape and M do, where closing a page goes | `GameFlow.UpdatePauseKeys()`, `GameFlow.ClosePausePage()` |
 | when the popups open by themselves (main menu, intro), switching them off | `GameFlow.Start()` (+ the tick boxes under "Popups that open by themselves") |
 | when the world is frozen | `GameFlow.FreezeWorldWhenNeeded()` |
@@ -814,8 +822,9 @@ back toward the target.
   asset (`AimBlends`), so the camera eases onto the sub while it glides down instead of snapping to it.
 - Launch: GameFlow builds a path and the sub glides along it (`SetAutoPath`), speeding up and slowing down
   no faster than its own acceleration allows. The path is a curve (a Bezier curve, `Launch Bend` sets how round)
-  from the sub's spot at the base to the zone's entrance (`Launch Entrance`, where the DiveDirector is), arriving
-  straight down so the sub passes the door without touching its walls, then straight down to `Launch Landing`.
+  from the sub's spot at the base to the sea door (the DiveDirector's `GetSeaDoor`: the top tutorial room's top door,
+  or the entrance's top door without a tutorial), arriving straight down so the sub passes the door without touching
+  its walls, then straight down `Launch Landing Drop` units to the landing.
   The player takes over once the sub has stopped there. Selecting GameFlow draws the path in the Scene view.
 - Returning to the base (the results popup's button) fades out and reloads the scene. That resets everything
   and starts at the shore view.
@@ -1012,7 +1021,8 @@ says "dash".
   Sub prefab) is taken off and its place left empty.
 
 **Skill tree: three branches, three rows**
-- Each row opens at a depth record: **0 m, 100 m, 180 m**. Every node is a **single purchase** (no levels).
+- Each row opens at a depth record: **0 m, 100 m, 180 m** below Zone 1's entrance (+108 m in the asset, the
+  tutorial's height: see "The tutorial level"). Every node is a **single purchase** (no levels).
 - Only real dependencies lock a node: Heavy shot needs the Torpedo, Winch needs the Hook, and every Dash node
   needs Dash. Nothing else needs an earlier node.
 - **The dash is not there from the start:** the first Dash node unlocks it (`UpgradeStat.HasDash`; the Sub prefab's
@@ -1317,7 +1327,8 @@ The artist never draws rooms; they draw a **zone kit**, and designers build room
 4. There is always a path from the entrance to the end (a tree guarantees it).
 5. The main path heads downward: it never leaves a room through its top door, and no room reaches above the
    entrance's top, so it can't run into the base. (A room may be *entered* through its top door.) It leaves the
-   entrance and enters the end room going down.
+   entrance and enters the end room going down. The only rooms above the entrance are the tutorial rooms, stacked
+   on its top door (see "The tutorial level" below).
 6. Every dive has a **seed**, so a broken layout can be reproduced ("seed 4821").
 7. **The end room lands inside the zone's depth range**, and the main path never has more than the zone's
    **Max Rooms In A Row** side by side.
@@ -1412,6 +1423,68 @@ The camera never shows what's outside a room's walls, and the sub is always on s
   door, so it blends through that door view into the entrance room like any other door, and the launch landing sits
   below that door view's leave box, so the camera has settled in the room view when the player takes over.
 - *Proposed next, if the switches feel wrong in play:* tune the margins and blend times first.
+
+### The tutorial level (team decision)
+A new player's first dive goes through 4 small tutorial rooms before Zone 1. Built: the rooms (menu Depths > Rooms >
+Create Tutorial Rooms), the stack above the entrance, both launches, beating the tutorial, the exit rule, the map
+showing the tutorial in full once beaten, the upgrade depths raised by 108 m, and the tutorial cards.
+
+- **Where it is:** the tutorial rooms are stacked **above Zone 1's entrance**, in the order of `ZoneData.tutorialRooms`
+  (top to bottom). Each has a door on its top edge and one on its bottom edge; each room's bottom door sits on the
+  top door of the room below it, and the lowest one's bottom door on the entrance's top door. So the tutorial's end
+  *is* Zone 1's entrance. The `DiveDirector` sits at Zone 1's entrance (its top door), as before; it draws the
+  tutorial rooms in the Scene view (cyan boxes), so the seabed and the exits can be built around them.
+- **Always built, the same every dive:** the `DiveDirector` stacks them every dive and never needs to know whether
+  the tutorial was beaten (it stays free of the Profile). They are planned after the main path and pick no random
+  numbers for their layout, so a seed still replays the same Zone 1. They stay on the map every dive; once the
+  tutorial is beaten (`GameFlow.IsTutorialDone`) the `MapScreen` shows them in full (`RevealTutorial`, asking
+  `DiveDirector.GetTutorialRooms`): at once when it's beaten mid-dive, and from the start of every later dive. So
+  the player sees they came from there.
+- **Built like any room:** a Room prefab (painted cells, "Build cave walls") and a `RoomData`, but small: one screen
+  (32 × 18) or a narrow shaft (32 × 36). Only fish and coral (the Harpoon, the starting claw, catches both).
+  The top one is the exception, 64 × 36 with its top door in the middle like Zone 1's entrance, so the seabed and the
+  launch fit it. Their doors are chosen so the sea door sits straight above Zone 1's entrance door: the tutorial only
+  pushed the `DiveDirector` 108 units down (to (30, −118)); the seabed and the first `DiveExit` stayed put.
+- **The launch (`GameFlow`):** the sub always launches from the base. `GameFlow` asks the `DiveDirector` where the
+  sea door is (`GetSeaDoor`: the top tutorial room's top door), so nothing has to be typed in twice.
+  - Tutorial not beaten: the sub curves down into the top tutorial room, as the launch always did.
+  - Tutorial beaten: the sub curves off the base toward the sea door, the screen fades to black before the camera
+    reaches the door's view, the sub is put at Zone 1's landing (`Launch Landing Drop` below the entrance's top door)
+    and the screen fades back in with the player in control. Quick every dive; tutorial rooms can be any shape.
+    The camera cuts to the sub by itself: the `CameraDirector` treats any move of more than 10 units in one frame as
+    a jump and cuts instead of blending (the teleport cheats get this too).
+- **Beating the tutorial:** reaching Zone 1's entrance room (`GameFlow.BeatTutorial`). Then, at once: `Profile.tutorialDone` is
+  saved, air and hull are refilled (so the first Zone 1 run is like every later one), and the exit rule starts over
+  (see below). Losing the sub inside the tutorial means the next dive plays it again.
+- **Exits:** one `DiveExit` at the tutorial's top (only reachable during the tutorial dive) and one at
+  Zone 1's entrance (a scene object, placed by hand where the `DiveDirector` is). `GameFlow` counts an exit once the sub has left every exit, so on the tutorial dive the sub
+  would end its dive the moment it reached Zone 1's entrance. So beating the tutorial resets that "has left" flag:
+  from then on the dive works like any other.
+- **Depth is the real depth** (surface = 0), so Zone 1 starts about 100 m down for everyone. The upgrades'
+  `depthNeeded` values are raised by the depth of Zone 1's entrance: **+108 m** in `UpgradeTree.asset` (tree rows
+  0 / 208 / 288 m, oxygen levels 168 / 228 / 288 m). The skill tree tables in section 8 give the depths measured
+  from Zone 1's entrance. A zone's depth range (`ZoneData`) is still measured from its own entrance, so it doesn't
+  change.
+- **Doors never lock** in the tutorial. A skipped step waits: its cards show when its condition happens later.
+- **Tutorial cards:** each step pauses the game and shows one or two cards from the `Tutorials` asset (the
+  picture and caption of the pause menu's tutorial page, without the list): NEXT, then GOT IT on the last, which
+  resumes the dive; Escape resumes at once. A pause page in `GameFlow` (`PausePage.TutorialCard`, asked for with
+  `ShowTutorialCards`), drawn by the `PauseMenu`. Which cards show when is one list in the `TutorialGuide`:
+
+  | When | Cards |
+  |------|-------|
+  | in tutorial room 1 (the launch has landed) | Move |
+  | in tutorial room 2 (fish) | Shoot, Stun |
+  | a creature is stunned | Change weapon, Fire the claw |
+  | the claw latches (the tug of war starts) | Pull |
+  | in tutorial room 3 (coral) | Which claw |
+  | in tutorial room 4 (fish and coral) | Pause, Map |
+  | in Zone 1's entrance (the tutorial is beaten) | Air & hull |
+
+  Each step shows once per dive; the guide only runs on a dive that starts with the tutorial not beaten, and keeps
+  running after it's beaten in that dive (for the last step). Shown cards aren't saved: losing the sub in the
+  tutorial replays it, cards and all. Dash, Lunge and Surge aren't in the tutorial (they need upgrades).
+  For testing, the DevCheats panel's T switches "tutorial beaten" on and off (saves and reloads).
 
 ### Open questions
 - Other room sizes besides 2×2 (the table above): yes, or 2×2 only?
