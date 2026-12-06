@@ -982,24 +982,6 @@ SpriteShapeRenderer:
     m_Center: {x: 50.13563, y: 38.484108, z: 0}
     m_Extent: {x: 15.015232, y: 3.0264378, z: 0}
   m_SpriteSortPoint: 0
---- !u!1 &403829271 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 6241797701806033429, guid: 58927fdf05ab5204398447823cff1def, type: 3}
-  m_PrefabInstance: {fileID: 8111027552993889564}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &403829276
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 403829271}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9e6e7b9a21338994f971068a345d445d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Depths.Core.TutorialGuide
-  showDelay: 0.6
 --- !u!1001 &507324760
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1251,27 +1233,27 @@ MonoBehaviour:
     texture: {fileID: 2800000, guid: f23e04f2fa008dd4c9b29e10caa5d361, type: 3}
     followWorld: 0.1
     tileSize: 32
-    fog: 0.5
-    shapeCutoff: 0.96
-    detail: 0.2
+    tint: {r: 0.36, g: 0.5, b: 0.6, a: 1}
+    fog: 0.75
+    detail: 0.5
     fadeOutDepth: 0.55
     lightAmount: 0.3
   - name: Mid
     texture: {fileID: 2800000, guid: d76cf11d55a330f48958cdabcc608da8, type: 3}
     followWorld: 0.3
     tileSize: 32
-    fog: 0.5
-    shapeCutoff: 0.96
-    detail: 0.6
+    tint: {r: 0.22, g: 0.33, b: 0.4, a: 1}
+    fog: 0.35
+    detail: 0.8
     fadeOutDepth: 0.8
     lightAmount: 0.6
   - name: Near-back
     texture: {fileID: 2800000, guid: ced0ad1d523a97545aacfa19b95a111e, type: 3}
     followWorld: 0.6
     tileSize: 32
-    fog: 0.5
-    shapeCutoff: 0.96
-    detail: 0.4
+    tint: {r: 0.14, g: 0.3, b: 0.17, a: 1}
+    fog: 0.25
+    detail: 0.8
     fadeOutDepth: 1.2
     lightAmount: 1
   surfaceY: 0
@@ -1306,8 +1288,41 @@ MonoBehaviour:
     m_ColorSpace: -1
     m_NumColorKeys: 3
     m_NumAlphaKeys: 2
-  rockShade: 0.35
   waterLight: 1
+  snowBands:
+  - name: Behind the walls
+    count: 220
+    size: {x: 0.05, y: 0.14}
+    followWorld: 0.7
+    sinkSpeed: 0.25
+    sway: 0.15
+    color: {r: 0.75, g: 0.85, b: 0.9, a: 0.35}
+    amountAtSurface: 1
+    amountAtDeepest: 0.5
+    glows: 0
+    sortingOrder: -2
+  - name: In front
+    count: 25
+    size: {x: 0.18, y: 0.35}
+    followWorld: 1.25
+    sinkSpeed: 0.4
+    sway: 0.25
+    color: {r: 0.8, g: 0.9, b: 0.95, a: 0.18}
+    amountAtSurface: 1
+    amountAtDeepest: 0.5
+    glows: 0
+    sortingOrder: 30
+  - name: Glowing (deep)
+    count: 40
+    size: {x: 0.06, y: 0.12}
+    followWorld: 0.85
+    sinkSpeed: 0.05
+    sway: 0.3
+    color: {r: 0.5, g: 0.95, b: 0.9, a: 0.8}
+    amountAtSurface: 0
+    amountAtDeepest: 1
+    glows: 1
+    sortingOrder: -2
   firstSortingOrder: -9
 --- !u!4 &587923953 stripped
 Transform:
@@ -4771,21 +4786,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: GameFlow
       objectReference: {fileID: 0}
-    - target: {fileID: 8087803942590890609, guid: 58927fdf05ab5204398447823cff1def, type: 3}
-      propertyPath: skipBase
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8087803942590890609, guid: 58927fdf05ab5204398447823cff1def, type: 3}
-      propertyPath: showMainMenuAtGameStart
-      value: 0
-      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 6241797701806033429, guid: 58927fdf05ab5204398447823cff1def, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 403829276}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 58927fdf05ab5204398447823cff1def, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:

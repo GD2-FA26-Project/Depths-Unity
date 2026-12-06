@@ -1,6 +1,6 @@
 // One background layer of the dive (see DiveBackground.cs, which sets every property each frame).
-// The texture is grey shapes on white. Every pixel darker than the cutoff is solid rock in _Color; white is
-// see-through, so the art needs no alpha channel. Nothing is drawn above the sea surface (_SurfaceY).
+// The texture is grey shapes on a transparent background: where the art is solid, the layer is solid rock in
+// _Color, shaded by the art's greys (_Detail). Nothing is drawn above the sea surface (_SurfaceY).
 //
 // Lit by the 2D lights (the sub's lamps) like any lit sprite: its color is multiplied by the light there, so with
 // only the Global Light (intensity 1) it looks exactly as set. _LightAmount says how much of that lighting it
@@ -10,10 +10,8 @@ Shader "Depths/BackgroundLayer"
 {
     Properties
     {
-        _MainTex ("Texture (grey shapes on white)", 2D) = "white" {}
+        _MainTex ("Texture (grey shapes, transparent background)", 2D) = "white" {}
         _Color ("Color (the shapes' color)", Color) = (1, 1, 1, 1)
-        _Cutoff ("Cutoff (greys darker than this are solid)", Range(0, 1)) = 0.96
-        _Softness ("Softness (how soft the shape edges are)", Range(0.001, 0.1)) = 0.01
         _Detail ("Detail (shading inside the shapes)", Range(0, 1)) = 0.5
         _SurfaceY ("Sea surface height (world Y)", Float) = 0
         _Solid ("Solid (1 = plain color, the texture is ignored: the water)", Float) = 0
@@ -36,8 +34,6 @@ Shader "Depths/BackgroundLayer"
         CBUFFER_START(UnityPerMaterial)
             float4 _MainTex_ST;
             half4 _Color;
-            half _Cutoff;
-            half _Softness;
             half _Detail;
             float _SurfaceY;
             half _Solid;
@@ -78,13 +74,15 @@ Shader "Depths/BackgroundLayer"
                 return half4(_Color.rgb, _Color.a * belowSurface);
             }
 
-            half grey = dot(SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv).rgb, half3(0.299, 0.587, 0.114));
+            half4 art = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
+            half grey = dot(art.rgb, half3(0.299, 0.587, 0.114));
 
-            // Solid inside a shape (darker than the cutoff), see-through outside, with a soft edge between.
-            half shape = 1.0 - smoothstep(_Cutoff - _Softness, _Cutoff + _Softness, grey);
+            // The shapes are where the art is solid: its own transparency, so even its white parts stay solid rock.
+            half shape = art.a;
 
-            // Shading inside the shape: the art's lighter parts come out a little brighter.
-            half shade = 1.0 + (grey - 0.8) * _Detail;
+            // Shading inside the shape from the art's own greys: lighter than a mid grey (0.7) comes out brighter,
+            // darker comes out darker, so rock faces and kelp bulbs read as forms, not flat silhouettes.
+            half shade = 1.0 + (grey - 0.7) * 2.0 * _Detail;
 
             return half4(_Color.rgb * shade, shape * _Color.a * belowSurface);
         }

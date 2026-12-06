@@ -252,6 +252,8 @@ namespace Depths.Player
         private bool isAiming;                       // Weapons; the claw is being aimed inside the arc
         private Vector2 aimArcCenter;                // Weapons; the middle of the arc (the aim when aiming started)
         private float aimArcHalfAngle;               // Weapons; how far the aim may turn from the middle, in degrees
+        private Collider2D aimCameraBounds;          // Weapons; the room the aim camera stays inside (null = the sea)
+        private float aimCameraSize = -1f;           // Weapons; the aim camera's Orthographic Size as set on the prefab; -1 = not read yet
         private float invulnerableUntil;             // Health; Visuals (the blink)
         private Color normalHullColor;               // Visuals; the hull's color without a flash
         private Color hullFlashColor;                // Visuals

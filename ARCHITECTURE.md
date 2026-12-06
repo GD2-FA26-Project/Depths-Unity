@@ -113,7 +113,7 @@ Scripts/
 │   │                         picks each room's enemy combination; stacks the tutorial rooms above the entrance;
 │   │                         answers which rooms there are, which doors link them, which room a point is in, where
 │   │                         the sea door is (planned: side branches)
-│   ├── DiveBackground.cs     [on the Main Camera] the water and the parallax background layers, darker with depth
+│   ├── DiveBackground.cs     [on the Main Camera] the water, the parallax background layers and the marine snow, darker with depth
 │   │                         (draws with _Depth/Shaders/BackgroundLayer.shader)
 │   ├── CameraDirector.cs     [on the DiveDirector's object] what the camera shows between rooms: room view / door view,
 │   │                         the switching buffer; makes the DoorCamera at start
@@ -190,7 +190,7 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 | **TugDuel** | how fast the creature moves on the rope, how hard the rope pulls the sub, the tug bar, the time limit, which phase plays | tuning numbers, knowing what a phase does, deciding what happens when the duel ends (the Claw does), drawing |
 | **TugPhase / DrummerPhase / ChargePhase** | how the creature moves while that phase plays, its warning color, and when the phase ends | the rope; the bar, except through `TugDuel.LoseBar` and `TugDuel.GainBar` |
 | **DiveDirector** | the dive's layout: which rooms, where, how they connect, capping unused doors; the seed; each room's enemies (one of its `RoomData`'s combinations, by weight); answering questions about the built level (`GetRooms`, `GetDoorLinks`, `FindRoomAt`). Planned: telling a room the sub entered | running a room's fight, knowing about phases, screens or the sub, moving the camera |
-| **CameraDirector** | which view the dive camera shows (room view or door view) and when it switches (the enter and leave boxes: Enter / Leave Distance per door type, Enter / Leave Margin); the two DoorCameras (copies of the DiveCamera, made at start, taking turns); giving the DiveCamera and the Sub's AimCamera their room bounds; answering whether the camera has settled (`IsSettledOn`, `IsBlending`, for the TutorialGuide) | building rooms or finding doors (asks the DiveDirector), moving the sub |
+| **CameraDirector** | which view the dive camera shows (room view or door view) and when it switches (the enter and leave boxes: Enter / Leave Distance per door type, Enter / Leave Margin); the two DoorCameras (copies of the DiveCamera, made at start, taking turns); giving the DiveCamera and the Sub's AimCamera their room bounds; zooming the room view in to fit a room narrower than the screen (`FitViewToBox`); answering whether the camera has settled (`IsSettledOn`, `IsBlending`, for the TutorialGuide) | building rooms or finding doors (asks the DiveDirector), moving the sub |
 | **Room** | its shape facts (size, doors, enemy spawn spots), read from its children; what's wrong with it (`FindProblems`); the door width (`Room.DoorWidth`); spawning the enemies it was given (`SpawnEnemies`); its camera bounds (`GetCameraBounds`, made from Size while the game runs); its cave walls' outlines (`GetRockOutlines`, read from the rock colliders under its `Walls` child, for the map). Planned: its own fight (spawning them when the sub enters, locking its doors until they're beaten) | choosing its enemies or its neighbours |
 | **RoomData** | a room's tuning: which prefab, type, weight, max uses, which enemy combinations it can get; what's wrong with it (`FindProblems`, including its prefab's problems) | the room's shape (read from the prefab) |
 | **InputReader** | everything the Input System does | game rules |
@@ -1297,16 +1297,18 @@ Variety comes from each room having several combinations, not from the game fill
   3. Decoration: coral, bones, plants, glowing growths; no collider; in front of or behind the walls.
   4. Back wall: the same rock, darker, no collision, so the cave feels like a space and not a cut-out.
   5. Background: 2–3 parallax layers of distant shapes fading into fog (`DiveBackground`). Each layer is grey shapes
-     on white that **repeat in both directions** (the dive goes down as well as sideways), so no tile may have a
-     horizon, floor or sky. In the shader every grey darker than a cutoff becomes **solid** rock and white
-     becomes see-through, so the art needs no alpha. The rock is always a darker shade of the water: distance is
-     shown by how much a layer blends into the water color (its fog), never by transparency, so layers don't
-     show through each other. The same layers serve every depth: `DiveBackground` darkens the water with depth,
-     and the far layers vanish into it first. The water and the layers are lit by the 2D lights like the walls
+     on a transparent background that **repeat in both directions** (the dive goes down as well as sideways), so
+     no tile may have a horizon, floor or sky. In the shader every solid part of the art becomes **solid** rock,
+     shaded by the art's greys, and the transparent parts show what is behind. Each layer has its own
+     **tint** so the player can tell what it is (blue-grey rock, green kelp, a pale blue far haze). Distance is
+     shown by how much a layer's tint blends into the water color (its fog), never by transparency, so layers
+     don't show through each other. The same layers serve every depth: `DiveBackground` darkens the water and
+     the tints with depth, and the far layers vanish into the water first. The water and the layers are lit by the 2D lights like the walls
      (the shader's Universal2D pass), scaled by `waterLight` and each layer's `lightAmount` (far layers low), so the
      sub's lamps light what is close. At Global Light intensity 1 the colors are exactly as set.
   6. Atmosphere (no art): darkness that grows with depth, the sub's headlight, glowing props (2D lights),
-     marine-snow particles.
+     marine-snow particles (`DiveBackground`'s Snow Bands: fine specks behind the walls, a few big soft ones in
+     front of everything, glowing specks deeper down; lit, so they shine in the sub's lamp).
 - **Readability rule: only things the sub can hit have the black ink outline.** Decoration and background have
   none and are darker and foggier. Players learn "outline = solid" once, and it holds in every zone.
 
@@ -1318,7 +1320,7 @@ The artist never draws rooms; they draw a **zone kit**, and designers build room
     512×512), optional corner pieces
   - back wall: the wall fill darkened with a colour tint (no new art)
   - props: about 5 large (wreck, giant skeleton, vent), 10 medium, 10 small scatter pieces
-  - background: 3 parallax layers that tile in both directions (2048 × 2048, Texture Type Default, Wrap Mode Repeat)
+  - background: 3 parallax layers that tile in both directions (2048 × 2048 PNG with transparency; Texture Type Default, Wrap Mode Repeat, Alpha Is Transparency on)
   - a door gate (shown while a room's doors are locked) and a door cap (seals a door the generator didn't
     connect), both matching the standard door width
   - particles: marine snow, bubbles (generic, reused everywhere)
@@ -1416,6 +1418,11 @@ The camera never shows what's outside a room's walls, and the sub is always on s
   The confiner's **Oversize Window** is on: in a room exactly one screen wide or tall (a 32-wide shaft, an 18-tall
   corridor) the camera has no room to move that way, and without it the confiner parks the camera in the middle of
   the room, losing the sub. With it, the camera slides along the room's middle line.
+- **Zoom to fit (wide screens):** the view is 18 units tall, so its width depends on the screen: 32 at 16:9, about
+  37 at 2:1, 42 at 21:9. A one-screen-wide room (32) on a wider screen would show past its walls, so the room view
+  zooms in just enough for the room to fill the width (`CameraDirector.FitViewToBox`, every frame, so resizing the
+  window works too). The view gets a little shorter and scrolls up and down instead. 16:9 screens see no change.
+  The door view and the `AimCamera` fit the same way.
 - **Door view:** a still `DoorCamera` centred on the door, showing half of each room. There are two DoorCameras
   (copies of the DiveCamera, both named `DoorCamera`) that take turns, so a blend never starts from a camera that
   was just moved to another door. If centring would show outside the walls (a door near a corner), it slides along
@@ -1431,7 +1438,8 @@ The camera never shows what's outside a room's walls, and the sub is always on s
   - *Along the wall*, each box is the door view shrunk by a margin, which keeps the sub on screen.
   - Leaving a leave box while already inside another door's enter box (two doors close together) goes straight to
     that door view.
-- **Aiming:** the Sub's `AimCamera` is held inside the room the sub is in, too.
+- **Aiming:** the Sub's `AimCamera` is held inside the room the sub is in, too, and zooms in a bit more if the room
+  is narrower than its view (it fits when the aim starts).
 - **Fallback:** a sub that reaches another room without entering a door view (only possible at a door very near a
   corner) switches straight to that room's view, which can jump.
 - **Who:** the `DiveDirector` knows the rooms and their door links (`GetDoorLinks`, `FindRoomAt`); the

@@ -78,8 +78,9 @@ namespace Depths.Player
             {
                 confiner = aimCamera.gameObject.AddComponent<CinemachineConfiner2D>();
             }
+            aimCameraBounds = bounds;
             confiner.BoundingShape2D = bounds;
-            confiner.OversizeWindow = CameraDirector.MakeOversizeWindow(aimCamera.Lens.OrthographicSize);
+            confiner.OversizeWindow = CameraDirector.MakeOversizeWindow(GetAimCameraSize());
             confiner.InvalidateBoundingShapeCache();   // without this it keeps using the old room
         }
 
@@ -466,7 +467,28 @@ namespace Depths.Player
             position.y = aimArcCenter.y * aimCameraLead;
             aimCamera.transform.localPosition = position;   // z (the distance in front of the scene) stays as set
 
+            // Zoom to fit: in a room narrower than the aim view (a wide screen), zoom in a bit more so it doesn't
+            // show past the walls (see CameraDirector.FitViewToBox).
+            float size = GetAimCameraSize();
+            if (aimCameraBounds != null)
+            {
+                Bounds box = aimCameraBounds.bounds;
+                Rect room = new Rect(box.min.x, box.min.y, box.size.x, box.size.y);
+                size = CameraDirector.FitViewToBox(size, room, mainCamera.aspect);
+            }
+            aimCamera.Lens.OrthographicSize = size;
+
             aimCamera.gameObject.SetActive(true);
+        }
+
+        // The aim camera's Orthographic Size as set on the Sub prefab (read once, before ZoomIn ever changes it).
+        private float GetAimCameraSize()
+        {
+            if (aimCameraSize < 0f)
+            {
+                aimCameraSize = aimCamera.Lens.OrthographicSize;
+            }
+            return aimCameraSize;
         }
 
         // The cone is every point between the arc's two edge directions, at any distance from the turret. If the

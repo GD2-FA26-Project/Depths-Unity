@@ -32,6 +32,10 @@ namespace Depths.World
     ///   DoorCamera → DoorCamera).
     ///   Fallback: if the sub ends up in another room without passing through an enter box (only possible at a
     ///   door very near a corner), the room view switches straight to the new room, which can jump.
+    ///   Zoom to fit: a room narrower than the screen (a one-screen-wide room on a screen wider than 16:9) would show
+    ///   past its walls, so the room view zooms in just enough for the room to fill the width (FitViewToBox, every
+    ///   frame, so resizing the window works too). The view gets a little shorter and scrolls up and down instead.
+    ///   The door view already does the same (FrameDoor), and the Sub's aim camera uses FitViewToBox when it zooms in.
     ///   Jumps: if the sub moves more than JumpDistance in one frame (put somewhere else: the launch to Zone 1, a
     ///   teleport cheat), the camera cuts straight to the room view on the sub (CutToRoom).
     ///
@@ -94,6 +98,8 @@ namespace Depths.World
         private DiveDirector diveDirector;
         private CinemachineConfiner2D diveConfiner;
         private CinemachineBrain brain;  // the brain that blends the cameras; found the first time it's asked for
+        private float roomViewSize;      // the DiveCamera's Orthographic Size as set in the scene: the view the room
+                                         // view and door views start from, before any zoom to fit
 
         // Two door cameras that take turns: each new door view uses the one NOT used last. A camera that Cinemachine
         // may still be blending away from is never moved, so going from one door view to a nearby one blends
@@ -124,6 +130,7 @@ namespace Depths.World
                 enabled = false;
                 return;
             }
+            roomViewSize = diveCamera.Lens.OrthographicSize;
 
             // The door cameras: copies of the DiveCamera (same lens, same screen shake) that stand still.
             for (int i = 0; i < doorCameras.Length; i++)
@@ -178,6 +185,14 @@ namespace Depths.World
 
             UpdateView(subPosition, here);
             UpdateAimBounds(sub, here);
+
+            // Zoom to fit (see the header): the room view never shows past the walls of a narrow room.
+            float fitted = roomViewSize;
+            if (currentRoom != null)
+            {
+                fitted = FitViewToBox(roomViewSize, currentRoom.GetBounds(), GetAspect());
+            }
+            diveCamera.Lens.OrthographicSize = fitted;
         }
 
         private void OnValidate()
@@ -332,7 +347,7 @@ namespace Depths.World
         private void FrameDoor(DoorLink link, out Vector2 center, out float orthographicSize)
         {
             float aspect = GetAspect();
-            orthographicSize = diveCamera.Lens.OrthographicSize;
+            orthographicSize = roomViewSize;
             center = link.position;
 
             // 'along' is the axis along the wall: y (1) for a door on a left/right edge, x (0) for a top/bottom one.
@@ -424,6 +439,24 @@ namespace Depths.World
                 brain = CinemachineCore.FindPotentialTargetBrain(diveCamera);
             }
             return brain != null && brain.IsBlending;
+        }
+
+        /// <summary>
+        /// Zoom to fit: the Orthographic Size a camera needs so its view fits inside this box. Normally the size
+        /// asked for; smaller only if the box is narrower (or shorter) than that view on this screen, e.g. a
+        /// one-screen-wide room on a screen wider than 16:9. The Sub's aim camera uses it too.
+        ///
+        /// Example:  lens.OrthographicSize = CameraDirector.FitViewToBox(9f, room.GetBounds(), camera.aspect);
+        /// </summary>
+        /// <param name="orthographicSize">The size the camera normally has (half the view's height, in units).</param>
+        /// <param name="box">The box to stay inside, in world units (a room's bounds).</param>
+        /// <param name="aspect">The screen's width / height.</param>
+        /// <returns>orthographicSize, or smaller so the whole view fits inside the box.</returns>
+        public static float FitViewToBox(float orthographicSize, Rect box, float aspect)
+        {
+            float fitWidth = box.width / (2f * aspect);
+            float fitHeight = box.height / 2f;
+            return Mathf.Min(orthographicSize, fitWidth, fitHeight);
         }
 
         /// <summary>
