@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Progression.UpgradeTree
   upgrades:
   - id: rapid_fire
-    displayName: Rapid fire
-    description: The gun fires faster.
+    displayName: Rapid Fire
+    description: Increases fire rate.
     column: 0
     cost: 15
     depthNeeded: 0
@@ -27,7 +27,7 @@ MonoBehaviour:
       value: 0.15
   - id: torpedo
     displayName: Torpedo
-    description: Unlocks the torpedo, slow but with a big stun and push.
+    description: 'Unlocks the Torpedo: slow-firing, but inflicts large amounts of stun.'
     column: 0
     cost: 45
     depthNeeded: 190
@@ -36,8 +36,8 @@ MonoBehaviour:
     changes: []
     priority: 1
   - id: heavy_shot
-    displayName: Heavy shot
-    description: The torpedo stuns more.
+    displayName: Heavy Shot
+    description: The torpedo inflicts more stun.
     column: 0
     cost: 80
     depthNeeded: 270
@@ -49,7 +49,7 @@ MonoBehaviour:
       value: 45
   - id: hook
     displayName: Hook
-    description: Unlocks the hook, the only claw that can extract crabs and worms.
+    description: 'Unlocks the Hook: the only tool that can extract crabs and worms.'
     column: 1
     cost: 20
     depthNeeded: 0
@@ -58,8 +58,8 @@ MonoBehaviour:
     changes: []
     priority: 1
   - id: long_line
-    displayName: Long line
-    description: The harpoon and the hook reach further.
+    displayName: Longer Line
+    description: Extends the range of your extraction tools.
     column: 1
     cost: 40
     depthNeeded: 190
@@ -73,8 +73,8 @@ MonoBehaviour:
       weapon: {fileID: 11400000, guid: 93cf6131718bcd24e957ec1767cbcb05, type: 2}
       value: 11
   - id: winch
-    displayName: Winch
-    description: The hook's rope pulls tight again faster after a creature yanks it.
+    displayName: Tow Motor
+    description: Your sub picks up speed faster while pulling with the Hook.
     column: 1
     cost: 80
     depthNeeded: 270
@@ -86,7 +86,7 @@ MonoBehaviour:
       value: 4.5
   - id: dash
     displayName: Dash
-    description: Unlocks the dash, a quick burst of speed. Use it to get out of trouble anywhere, and to answer a creature's surge in a duel.
+    description: 'Unlocks the Dash: a quick burst of speed. Use it to get around faster, dodge lunges and stop escapes.'
     column: 2
     cost: 10
     depthNeeded: 0
@@ -99,7 +99,7 @@ MonoBehaviour:
     priority: 1
   - id: thrusters
     displayName: Thrusters
-    description: Dash again sooner.
+    description: Lowers the cooldown of the dash.
     column: 2
     cost: 40
     depthNeeded: 190
@@ -111,7 +111,7 @@ MonoBehaviour:
       value: 0.95
   - id: reflex
     displayName: Reflex
-    description: More time to dash out of a creature's move in a duel.
+    description: More time to dash when a creature tries to escape.
     column: 2
     cost: 80
     depthNeeded: 270
@@ -122,8 +122,8 @@ MonoBehaviour:
       weapon: {fileID: 0}
       value: 0.1
   - id: hull_1
-    displayName: Hull level 1
-    description: A tougher hull.
+    displayName: Hull Health Upgrade
+    description: Take more damage before your hull breaks.
     column: 3
     cost: 20
     depthNeeded: 0
@@ -134,8 +134,8 @@ MonoBehaviour:
       weapon: {fileID: 0}
       value: 125
   - id: hull_2
-    displayName: Hull level 2
-    description: A tougher hull.
+    displayName: Hull Health Upgrade 2
+    description: Take more damage before your hull breaks.
     column: 3
     cost: 45
     depthNeeded: 0
@@ -146,8 +146,8 @@ MonoBehaviour:
       weapon: {fileID: 0}
       value: 150
   - id: hull_3
-    displayName: Hull level 3
-    description: A tougher hull.
+    displayName: Hull Health Upgrade 3
+    description: Take more damage before your hull breaks.
     column: 3
     cost: 80
     depthNeeded: 0
@@ -158,8 +158,8 @@ MonoBehaviour:
       weapon: {fileID: 0}
       value: 175
   - id: oxygen_1
-    displayName: Oxygen level 1
-    description: More air for each dive.
+    displayName: Oxygen Tank Upgrade
+    description: Grants more time for each dive.
     column: 4
     cost: 15
     depthNeeded: 150
@@ -170,8 +170,8 @@ MonoBehaviour:
       weapon: {fileID: 0}
       value: 150
   - id: oxygen_2
-    displayName: Oxygen level 2
-    description: More air for each dive.
+    displayName: Oxygen Tank Upgrade 2
+    description: Grants more time for each dive.
     column: 4
     cost: 40
     depthNeeded: 210
@@ -182,8 +182,8 @@ MonoBehaviour:
       weapon: {fileID: 0}
       value: 250
   - id: oxygen_3
-    displayName: Oxygen level 3
-    description: More air for each dive.
+    displayName: Oxygen Tank Upgrade 3
+    description: Grants more time for each dive.
     column: 4
     cost: 80
     depthNeeded: 270

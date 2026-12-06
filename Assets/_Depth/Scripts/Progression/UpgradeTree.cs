@@ -169,7 +169,7 @@ namespace Depths.Progression
                 case UpgradeStat.WeaponFireCooldown:  return weaponName + "fire cooldown";
                 case UpgradeStat.WeaponStun:          return weaponName + "stun";
                 case UpgradeStat.WeaponClawRange:     return weaponName + "range";
-                case UpgradeStat.WeaponRecoveryBoost: return weaponName + "rope recovery";
+                case UpgradeStat.WeaponRecoveryBoost: return weaponName + "acceleration when recovering";
                 default:                              return weaponName + change.stat;
             }
         }
@@ -193,6 +193,8 @@ namespace Depths.Progression
                     return value + " s";
                 case UpgradeStat.DashWindowBonus:
                     return "+" + value + " s";
+                case UpgradeStat.WeaponRecoveryBoost:
+                    return "x" + value;   // a multiplier on the sub's acceleration, e.g. "x4.5"
                 default:
                     return value.ToString();
             }
@@ -353,7 +355,7 @@ namespace Depths.Progression
         /// <param name="upgrade">The upgrade to buy.</param>
         /// <param name="profile">The saved progress: owned upgrades, deepest depth, banked salvage.</param>
         /// <returns>"" if it can be bought; otherwise a short reason, e.g. "Owned", "Needs Torpedo",
-        /// "Reach 100 m", "Not enough salvage".</returns>
+        /// "Needs level 1" (hull/oxygen), "Reach 100 m", "Not enough salvage".</returns>
         public string GetBlockReason(Upgrade upgrade, Profile profile)
         {
             if (upgrade == null)
@@ -367,6 +369,12 @@ namespace Depths.Progression
             if (!string.IsNullOrEmpty(upgrade.requires) && !profile.HasUpgrade(upgrade.requires))
             {
                 Upgrade required = FindUpgrade(upgrade.requires);
+                if (required != null && IsLevelColumn(upgrade.column) && required.column == upgrade.column)
+                {
+                    // A hull/oxygen level needing the one before: "Needs level 1", since the full name
+                    // ("Needs Oxygen Tank Upgrade 2") doesn't fit on the card or the BUY stamp.
+                    return "Needs level " + GetLevelNumber(required);
+                }
                 string requiredName = required != null ? required.displayName : upgrade.requires;
                 return "Needs " + requiredName;
             }
@@ -379,6 +387,42 @@ namespace Depths.Progression
                 return "Not enough salvage";
             }
             return "";
+        }
+
+        /// <summary>
+        /// Whether a column holds levels of one stat (Hull, Oxygen) rather than skill tree nodes.
+        ///
+        /// Example:  if (UpgradeTree.IsLevelColumn(upgrade.column)) { /* say "level 2" */ }
+        /// </summary>
+        /// <param name="column">The column to check.</param>
+        /// <returns>true for Hull and Oxygen.</returns>
+        public static bool IsLevelColumn(UpgradeColumn column)
+        {
+            return column == UpgradeColumn.Hull || column == UpgradeColumn.Oxygen;
+        }
+
+        /// <summary>
+        /// Which level an upgrade is in its column: 1 for the first one in the list, 2 for the next, and so on.
+        ///
+        /// Example:  string text = "Needs level " + upgradeTree.GetLevelNumber(required);
+        /// </summary>
+        /// <param name="upgrade">An upgrade in this tree.</param>
+        /// <returns>Its level, counted from 1.</returns>
+        public int GetLevelNumber(Upgrade upgrade)
+        {
+            int level = 0;
+            foreach (Upgrade other in upgrades)
+            {
+                if (other.column == upgrade.column)
+                {
+                    level++;
+                }
+                if (other == upgrade)
+                {
+                    break;
+                }
+            }
+            return level;
         }
 
         /// <summary>
