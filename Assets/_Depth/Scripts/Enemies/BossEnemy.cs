@@ -2,7 +2,9 @@
 using System.Collections;
 using Depths.Core;
 using Depths.Player;
+using Unity.VisualScripting;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Depths.Enemies
 {
@@ -36,13 +38,20 @@ namespace Depths.Enemies
         [SerializeField] private float shotgunSpreadAngle = 50f;
         [SerializeField] private float shotgunProjectileDamage = 5f;
         [SerializeField] private float shotgunWarningAngleOffset = 0f;
-
         private float nextBossAttackTime;
         private bool useShotgunNext = true;
 
         private float nextLaserAttackTime;
 
         private Coroutine attackCoroutine;
+
+        [Header("Daggers/Spikes")]
+        [SerializeField] private float numDaggers = 4;
+        [SerializeField] private GameObject daggerPrefab;
+        [SerializeField] private Transform daggerPivot;
+        private float daggerRotationSpeed = 30f;
+
+        
 
         // The boss remains stationary.
         protected override void IdleMovement()
@@ -337,6 +346,15 @@ namespace Depths.Enemies
 
             nextBossAttackTime = Time.time + shotgunCooldown;
             attackCoroutine = null;
+        }
+
+        private void spawnDaggers()
+        {
+            
+        }
+
+        private void spinDaggers() {
+            
         }
     }
 }
