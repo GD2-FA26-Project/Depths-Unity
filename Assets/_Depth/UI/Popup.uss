@@ -285,11 +285,17 @@
     width: 960px;
 }
 
-/* NEXT / GOT IT under a tutorial card (only while cards are showing; PauseMenu.cs hides it otherwise). */
-.tutorial-card-button {
-    width: 260px;
-    align-self: flex-end;
+/* BACK / GOT IT / NEXT under a tutorial card (only while cards are showing; PauseMenu.cs hides the row otherwise).
+   Three fixed slots: left, middle, right. */
+.tutorial-card-buttons {
+    flex-direction: row;
+    justify-content: space-between;
     margin: 18px 0 0 0;
+}
+
+.tutorial-card-button {
+    width: 220px;
+    margin: 0;
 }
 
 /* The animation: PauseMenu.cs puts the stage camera's picture in as the background.

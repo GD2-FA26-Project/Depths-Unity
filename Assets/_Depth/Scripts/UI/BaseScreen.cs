@@ -11,9 +11,11 @@ namespace Depths.UI
 {
     /// <summary>
     /// THE BASE SCREEN: the menus at the surface and the base's two camera views.
-    ///   - Shore view:   the banked salvage, UPGRADES, CREATURE LOG (disabled for now) and GO DIVING.
+    ///   - Shore view:   the banked salvage, UPGRADES, CREATURE LOG (disabled for now), GO DIVING, and BACK
+    ///                   (top left), which asks GameFlow.ReturnToMainMenu().
     ///   - Upgrades page (UPGRADES): two tabs, the skill tree and the hull and oxygen levels, one card per upgrade
-    ///                   of the UpgradeTree asset. Clicking a card shows it in the details bar; BUY asks
+    ///                   of the UpgradeTree asset. Upgrades ticked Priority in the asset have their name
+    ///                   in stamp colour until owned (Base.uss). Clicking a card shows it in the details bar; BUY asks
     ///                   GameFlow.BuyUpgrade(), then every card shows its new state. Which upgrade can be bought,
     ///                   and why not, comes from the UpgradeTree (GetBlockReason), never from this screen.
     ///   - Loadout view: the camera glides to the sub. Two blocks show the weapons of both slots (stun and
@@ -23,12 +25,12 @@ namespace Depths.UI
     ///
     /// Owns: the base menus, the weapon picker, the ShoreView / LoadoutView cameras, and the weapon picks (put on the sub).
     ///       When the base opens, it puts the saved loadout back on the sub (the weapons of the last dive).
-    /// Never does: decide phases or control the sub (that is GameFlow). It only ASKS GameFlow.StartDive() and
-    ///       GameFlow.BuyUpgrade(); it never takes salvage or marks an upgrade owned itself.
+    /// Never does: decide phases or control the sub (that is GameFlow). It only ASKS GameFlow.StartDive(),
+    ///       GameFlow.BuyUpgrade() and GameFlow.ReturnToMainMenu(); it never takes salvage or marks an upgrade owned itself.
     ///       It only reads the Profile (GameFlow loads and saves it, and saves the loadout when the dive starts).
     ///
     /// Visibility rule: shown only while GameFlow's phase is AtBase (hidden during the MainMenu and Intro before it,
-    /// with the shore camera already on). When the phase moves past the base (the launch),
+    /// with the shore camera already on, and during the MainMenu again after BACK on the shore view). When the phase moves past the base (the launch),
     /// it closes itself: the menu hides and both base cameras switch off, so Cinemachine blends to the
     /// DiveCamera (the zoom-out that follows the sub). It never reopens in the same scene: every return
     /// to the base reloads the scene.
@@ -74,7 +76,8 @@ namespace Depths.UI
         private const string CreatureLogButtonName = "creature-log-button";
         private const string GoDivingButtonName = "go-diving-button";
         private const string StartDivingButtonName = "start-diving-button";
-        private const string BackButtonName = "back-button";
+        private const string BackButtonName = "back-button";              // loadout view: back to the shore view
+        private const string MainMenuButtonName = "main-menu-button";     // shore view: back to the main menu
         private const string StunSlotName = "stun-";               // + index + suffix: "stun-0-slot"
         private const string ExtractionSlotName = "extraction-";   // + index + suffix: "extraction-0-slot"
         private const string SlotSuffix = "-slot";                 // one of each per Submarine.WeaponsPerSlot
@@ -118,6 +121,7 @@ namespace Depths.UI
         private const string CardLockedClass = "upgrade-card--locked";
         private const string CardTooExpensiveClass = "upgrade-card--too-expensive";
         private const string CardSelectedClass = "upgrade-card--selected";
+        private const string CardPriorityClass = "upgrade-card--priority";   // ticked Priority in the UpgradeTree
         private const string CardStatusRowClass = "upgrade-card-status-row";
         private const string IconClass = "upgrade-icon";              // a small icon; one of the two below says which
         private const string CoinIconClass = "upgrade-icon--coin";    // salvage (a price)
@@ -216,6 +220,7 @@ namespace Depths.UI
             // "clicked" list; the button calls it on a click.
             root.Q<Button>(GoDivingButtonName).clicked += OpenLoadout;
             root.Q<Button>(BackButtonName).clicked += OpenMenu;
+            root.Q<Button>(MainMenuButtonName).clicked += ReturnToMainMenu;
             root.Q<Button>(StartDivingButtonName).clicked += StartDiving;
             root.Q<Button>(PickerCloseButtonName).clicked += ClosePicker;
 
@@ -271,6 +276,14 @@ namespace Depths.UI
             loadoutPanel.style.display = DisplayStyle.Flex;
             shoreView.Priority = HiddenPriority;
             loadoutView.Priority = ShownPriority;
+        }
+
+        // BACK on the shore view: only a request. GameFlow changes the phase to MainMenu, Update then hides the base
+        // menus and the main menu sinks back in. CONTINUE there brings the phase back to AtBase, and Update shows the
+        // shore view again (the shore camera stays on all along).
+        private void ReturnToMainMenu()
+        {
+            GameFlow.Current.ReturnToMainMenu();
         }
 
         // GO DIVING on the loadout view: only a request. GameFlow starts the dive and changes the phase,
@@ -648,6 +661,8 @@ namespace Depths.UI
 
         // A card: the upgrade's name, and a status line under it, an icon and a text (coin + price, lock +
         // "Reach 100 m", or an "Owned" stamp) set by ShowUpgradeStates.
+        // A Priority upgrade (ticked in the UpgradeTree) also gets the priority class: Base.uss writes its name in
+        // stamp colour, a quiet hint to buy it early.
         private Button MakeUpgradeCard(Upgrade upgrade)
         {
             UpgradeCard card = new UpgradeCard();
@@ -659,6 +674,8 @@ namespace Depths.UI
             Label nameLabel = new Label(upgrade.displayName);
             nameLabel.AddToClassList(UpgradeCardNameClass);
             card.button.Add(nameLabel);
+
+            card.button.EnableInClassList(CardPriorityClass, upgrade.priority);
 
             VisualElement statusRow = new VisualElement();
             statusRow.AddToClassList(CardStatusRowClass);

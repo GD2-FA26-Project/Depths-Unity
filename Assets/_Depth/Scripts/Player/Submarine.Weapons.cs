@@ -167,6 +167,19 @@ namespace Depths.Player
             return activeClaw != null && activeClaw.IsTugging();
         }
 
+        /// <summary>
+        /// Is this kind of claw latched on, with the tug of war running? The Hook only latches onto crabs and
+        /// worms, so the TutorialGuide uses IsClawTugging(ClawKind.Hook) to show the Lunge and Surge cards.
+        ///
+        /// Example:  if (Submarine.Current.IsClawTugging(ClawKind.Hook)) { /* a crab or worm duel */ }
+        /// </summary>
+        /// <param name="kind">Harpoon or Hook.</param>
+        /// <returns>True while a duel runs with that kind of claw; false otherwise.</returns>
+        public bool IsClawTugging(ClawKind kind)
+        {
+            return IsClawTugging() && activeClaw.GetKind() == kind;
+        }
+
         // ---------------------------------------------------------------- Aiming
 
         private void UpdateAiming()

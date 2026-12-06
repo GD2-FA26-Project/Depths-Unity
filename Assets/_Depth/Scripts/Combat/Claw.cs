@@ -211,6 +211,17 @@ namespace Depths.Combat
             return duel != null;
         }
 
+        /// <summary>
+        /// Which kind of claw this is (from the weapon that fired it).
+        ///
+        /// Example:  if (claw.GetKind() == ClawKind.Hook) { /* a crab or a worm */ }
+        /// </summary>
+        /// <returns>Harpoon or Hook.</returns>
+        public ClawKind GetKind()
+        {
+            return weapon.clawKind;
+        }
+
         /// <summary>How hard the rope pulls the sub right now, for showing the strain.</summary>
         /// <returns>0 when the rope isn't stretched or there is no duel, 1 at full load.</returns>
         public float GetRopeLoad()

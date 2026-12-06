@@ -41,8 +41,8 @@ namespace Depths.Core
         Menu,      // the pause menu (PauseMenu): RESUME, TUTORIAL, MAP, END DIVE. Escape opens it.
         Tutorial,  // the list of small animated tutorials (PauseMenu). TUTORIAL in the pause menu opens it.
         Map,       // the map, revealed where the sub has been (MapScreen). M opens it.
-        TutorialCard, // one or more tutorial cards with GOT IT (PauseMenu). The TutorialGuide asks for it during
-                      // the tutorial dive (ShowTutorialCards).
+        TutorialCard, // one or more tutorial cards with GOT IT (PauseMenu). The TutorialGuide asks for it
+                      // (ShowTutorialCards). The one page that can also show at the base (after buying an upgrade).
     }
 
     /// <summary>
@@ -83,8 +83,8 @@ namespace Depths.Core
     ///     M opens the map; closing a page (Escape, M on the map, a CLOSE button) goes back to the page the pause
     ///     started on, and closing that one resumes the dive.
     ///   - WHEN progress is saved: the Profile is loaded every time a scene starts (Awake), the loadout is saved
-    ///     when a dive starts, the tutorial when it's beaten, and the dive's salvage is banked and saved when the
-    ///     results open
+    ///     when a dive starts, the tutorial when it's beaten, once-ever tutorial cards when they're shown, and the
+    ///     dive's salvage is banked and saved when the results open
     ///   - the screen fade (in when the scene starts, out when returning to the base, out and in again on the
     ///     launch to Zone 1) and the scene reload
     ///   - starting a new journal (deleting the save) and quitting the game
@@ -95,7 +95,8 @@ namespace Depths.Core
     ///   - MainMenu:      shown during MainMenu (then plays its leaving animation). "Continue the dive" asks for
     ///                    ContinueFromMainMenu(), "Tear them out" for StartNewJournal(), Quit for QuitGame().
     ///   - BaseScreen:    shown only while AtBase (hidden behind the main menu and the intro, its shore camera already on).
-    ///                    Its START DIVING button asks for StartDive(), its upgrade page's BUY for BuyUpgrade().
+    ///                    Its START DIVING button asks for StartDive(), its upgrade page's BUY for BuyUpgrade(),
+    ///                    its shore view's BACK for ReturnToMainMenu().
     ///   - Hud:           hidden during MainMenu, Intro and AtBase (shown while paused).
     ///   - ResultsScreen: shown during Results and ReturningToBase. Its RETURN TO BASE button asks for ReturnToBase().
     ///   - PauseMenu:     its pages show while GetPausePage() is Menu, Tutorial or TutorialCard, and its intro page
@@ -189,6 +190,12 @@ namespace Depths.Core
         [Min(0.01f)]
         [SerializeField] private float fadeSeconds = 1f;
 
+        [Header("Tutorial cards")]
+        [Tooltip("Real seconds the world takes to slow to a stop when tutorial cards pop up, so the pause doesn't come " +
+                 "as a jolt (the cards fade in meanwhile). 0 = stops at once.")]
+        [Min(0f)]
+        [SerializeField] private float cardSlowDownSeconds = 0.4f;
+
         // Element name in Fade.uxml. If you rename it there, change it here too.
         private const string FadeName = "fade";
 
@@ -215,6 +222,7 @@ namespace Depths.Core
         private PausePage pausePage = PausePage.None;  // not None only during Diving: the world is frozen and the player has no control
         private PausePage pauseStartPage;              // while paused: the page the pause opened on (closing it resumes the dive)
         private string[] tutorialCards = new string[0]; // the cards last asked for by ShowTutorialCards (titles in the Tutorials asset)
+        private float cardsAskedTime;                   // when they were asked for (a Time.unscaledTime value): the slow-down starts
         private DiveEndReason diveEndReason = DiveEndReason.None;
         private Submarine sub;
         private VisualElement fade;
@@ -344,7 +352,8 @@ namespace Depths.Core
         }
 
         /// <summary>
-        /// Whether the game is paused, whichever page is showing. While paused, the phase stays Diving.
+        /// Whether the game is paused, whichever page is showing. While paused, the phase stays Diving (or AtBase,
+        /// while tutorial cards show over the base after a purchase).
         ///
         /// Example:  if (GameFlow.Current.IsPaused()) { /* don't react to clicks in the world */ }
         /// </summary>
@@ -443,6 +452,23 @@ namespace Depths.Core
         }
 
         /// <summary>
+        /// Asks to go back from the base to the main menu: the journal page sinks back in over the shore view, and
+        /// the base menus hide behind it. CONTINUE then opens the base again (the intro doesn't show twice).
+        /// The BaseScreen calls it for the BACK button on its shore view. Ignored unless the game is at the base and
+        /// not paused (tutorial cards can pause over the base).
+        ///
+        /// Example:  GameFlow.Current.ReturnToMainMenu();
+        /// </summary>
+        public void ReturnToMainMenu()
+        {
+            if (phase != GamePhase.AtBase || IsPaused())
+            {
+                return;
+            }
+            EnterMainMenu();
+        }
+
+        /// <summary>
         /// Asks to close the intro popup and open the base. The PauseMenu calls it when the intro's button
         /// is clicked. Ignored unless the intro is open.
         ///
@@ -514,9 +540,11 @@ namespace Depths.Core
         }
 
         /// <summary>
-        /// Asks to pause on tutorial cards: the world freezes and the PauseMenu shows the cards one after the other,
-        /// each with NEXT, the last with GOT IT, which resumes the dive (so does Escape, skipping the rest).
-        /// The TutorialGuide calls it. Ignored unless the player is diving and the game isn't paused already.
+        /// Asks to pause on tutorial cards: the world slows to a stop (Card Slow Down Seconds) and the PauseMenu shows
+        /// the cards one after the other, the last with GOT IT, which goes back to the dive or the base (so does
+        /// Escape, skipping the rest).
+        /// Works while diving and at the base (over the base's menus; the sub's controls aren't touched there).
+        /// The TutorialGuide calls it. Ignored in any other phase, or if the game is paused already.
         ///
         /// Example:  GameFlow.Current.ShowTutorialCards("Shoot", "Stun");
         /// </summary>
@@ -524,14 +552,61 @@ namespace Depths.Core
         /// <returns>true if the cards are showing now; false if they were ignored (ask again later).</returns>
         public bool ShowTutorialCards(params string[] titles)
         {
-            if (phase != GamePhase.Diving || IsPaused() || titles.Length == 0)
+            bool canShow = phase == GamePhase.Diving || phase == GamePhase.AtBase;
+            if (!canShow || IsPaused() || titles.Length == 0)
             {
                 return false;
             }
 
             tutorialCards = titles;
-            OpenPausePage(PausePage.TutorialCard);
+            cardsAskedTime = Time.unscaledTime;
+            if (phase == GamePhase.Diving)
+            {
+                OpenPausePage(PausePage.TutorialCard);
+            }
+            else
+            {
+                // At the base: the same pause page, but no sub to take control from (OpenPausePage is dive-only).
+                pausePage = PausePage.TutorialCard;
+                pauseStartPage = PausePage.TutorialCard;
+            }
             return true;
+        }
+
+        /// <summary>
+        /// Whether the once-ever tutorial cards with this id (a TutorialGuide step, e.g. "dash") were shown before,
+        /// on any dive or base visit. Saved in the Profile.
+        ///
+        /// Example:  if (!GameFlow.Current.HasSeenTutorialStep("dash")) { /* show the Dash card */ }
+        /// </summary>
+        /// <returns>true if shown before; false if never (or without a Profile).</returns>
+        public bool HasSeenTutorialStep(string stepId)
+        {
+            return profile != null && profile.HasSeenTutorialStep(stepId);
+        }
+
+        /// <summary>
+        /// Remembers and saves at once that the once-ever tutorial cards with this id have been shown, so they never
+        /// show again. The TutorialGuide calls it right after ShowTutorialCards.
+        ///
+        /// Example:  if (GameFlow.Current.ShowTutorialCards("Dash")) GameFlow.Current.MarkTutorialStepSeen("dash");
+        /// </summary>
+        public void MarkTutorialStepSeen(string stepId)
+        {
+            SaveTutorialStepSeen(stepId);
+        }
+
+        /// <summary>
+        /// Whether the player owns this upgrade (bought in the skill tree). The TutorialGuide uses it to show an
+        /// upgrade's cards after it's bought.
+        ///
+        /// Example:  if (GameFlow.Current.OwnsUpgrade("dash")) { /* the Dash card may show */ }
+        /// </summary>
+        /// <param name="upgradeId">An id from the UpgradeTree asset, e.g. "dash".</param>
+        /// <returns>true if owned; false if not (or without a Profile).</returns>
+        public bool OwnsUpgrade(string upgradeId)
+        {
+            return profile != null && profile.HasUpgrade(upgradeId);
         }
 
         /// <summary>
@@ -569,7 +644,8 @@ namespace Depths.Core
         /// <param name="page">Menu, Tutorial or Map. None is ignored (use Resume() to unpause).</param>
         public void OpenPausePage(PausePage page)
         {
-            if (page == PausePage.None)
+            // Only during the dive. (Tutorial cards at the base use their own way in: ShowTutorialCards.)
+            if (page == PausePage.None || phase != GamePhase.Diving)
             {
                 return;
             }
@@ -577,11 +653,6 @@ namespace Depths.Core
             if (IsPaused())
             {
                 pausePage = page;
-                return;
-            }
-
-            if (phase != GamePhase.Diving)
-            {
                 return;
             }
 
@@ -632,7 +703,11 @@ namespace Depths.Core
             }
 
             pausePage = PausePage.None;
-            sub.SetPlayerControl(true);   // Safe: the game can only be paused while diving, when the player has control.
+            // Diving: the player gets the sub back. At the base (tutorial cards after a purchase) there is nothing to give back.
+            if (phase == GamePhase.Diving)
+            {
+                sub.SetPlayerControl(true);
+            }
         }
 
         /// <summary>
@@ -644,7 +719,7 @@ namespace Depths.Core
         /// </summary>
         public void EndDiveEarly()
         {
-            if (!IsPaused())
+            if (!IsPaused() || phase != GamePhase.Diving)
             {
                 return;
             }
@@ -879,7 +954,7 @@ namespace Depths.Core
         // ---------------------------------------------------------------- Phase changes
 
         // MainMenu: the main menu covers the screen; the sub waits, like at the base. ContinueFromMainMenu() goes on
-        // to the intro or the base.
+        // to the intro or the base. Entered at game start, or from the base (ReturnToMainMenu).
         private void EnterMainMenu()
         {
             mainMenuShownSinceGameStart = true;
@@ -993,6 +1068,18 @@ namespace Depths.Core
             profile.Save();
         }
 
+        // Called when once-ever tutorial cards have been shown (MarkTutorialStepSeen): saved at once, so they don't
+        // show again even if the game is quit before the dive ends.
+        private void SaveTutorialStepSeen(string stepId)
+        {
+            if (profile == null)
+            {
+                return;
+            }
+            profile.MarkTutorialStepSeen(stepId);
+            profile.Save();
+        }
+
         // Called when an upgrade is bought (BuyUpgrade, after the rules were checked): saved at once, so quitting
         // the game right after a purchase keeps it, and the salvage can't be spent twice.
         private void SavePurchase(Upgrade upgrade)
@@ -1075,16 +1162,23 @@ namespace Depths.Core
         // sub while the player reads the results).
         // Frozen means: FixedUpdate (all movement and physics) stops, Time.deltaTime is 0 and Time.time stands
         // still, so every timer continues with the same time left. Update still runs (see Pause()).
+        // Tutorial cards are the one soft pause: the world slows from 1 to 0 over Card Slow Down Seconds (real time)
+        // instead of stopping at once. The player has no control from the start, so the sub just drifts to a stop.
         private void FreezeWorldWhenNeeded()
         {
             bool frozen = IsPaused() || phase == GamePhase.Results || phase == GamePhase.ReturningToBase;
-            if (frozen)
+            if (!frozen)
             {
-                Time.timeScale = 0f;
+                Time.timeScale = 1f;
+            }
+            else if (pausePage == PausePage.TutorialCard && cardSlowDownSeconds > 0f)
+            {
+                float slowedDown = Mathf.Clamp01((Time.unscaledTime - cardsAskedTime) / cardSlowDownSeconds);
+                Time.timeScale = 1f - Mathf.SmoothStep(0f, 1f, slowedDown);
             }
             else
             {
-                Time.timeScale = 1f;
+                Time.timeScale = 0f;
             }
         }
 

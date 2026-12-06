@@ -38,6 +38,7 @@ namespace Depths.World
     /// Owns: which view is showing; the two DoorCameras (made at start as copies of the DiveCamera, so their lens
     ///   and screen shake always match it; they take turns, so a blend never starts from a camera that just moved); giving the cameras their room bounds, the Sub's aim camera included.
     /// Never does: build rooms or work out where the doors are (asks the DiveDirector), move the sub.
+    /// Others may ask whether the camera has settled (IsSettledOn, IsBlending): the TutorialGuide does.
     ///
     /// To change...
     ///   - how far from a door its view starts / ends:         Side Door / Up Down Door Enter and Leave Distance
@@ -92,6 +93,7 @@ namespace Depths.World
 
         private DiveDirector diveDirector;
         private CinemachineConfiner2D diveConfiner;
+        private CinemachineBrain brain;  // the brain that blends the cameras; found the first time it's asked for
 
         // Two door cameras that take turns: each new door view uses the one NOT used last. A camera that Cinemachine
         // may still be blending away from is never moved, so going from one door view to a nearby one blends
@@ -394,6 +396,35 @@ namespace Depths.World
         }
 
         // ---------------------------------------------------------------- Helpers
+
+        /// <summary>
+        /// Whether the camera has settled on this room: the room view is showing (not a door view) and no blend is
+        /// playing. The TutorialGuide waits for it, so a card never pops up halfway through a camera move.
+        ///
+        /// Example:  if (cameraDirector.IsSettledOn(room)) { /* the player can see the whole room now */ }
+        /// </summary>
+        /// <param name="room">The room to check (null = the sea).</param>
+        /// <returns>true once the room view of this room shows and the camera has stopped blending.</returns>
+        public bool IsSettledOn(Room room)
+        {
+            return currentDoor == null && currentRoom == room && !IsBlending();
+        }
+
+        /// <summary>
+        /// Whether the camera is blending from one view to another right now (into or out of a door view, or the
+        /// sub's aim camera).
+        ///
+        /// Example:  if (!cameraDirector.IsBlending()) { /* the view is still */ }
+        /// </summary>
+        /// <returns>true while a blend plays; false when the view is still (or there is no camera brain).</returns>
+        public bool IsBlending()
+        {
+            if (brain == null)
+            {
+                brain = CinemachineCore.FindPotentialTargetBrain(diveCamera);
+            }
+            return brain != null && brain.IsBlending;
+        }
 
         /// <summary>
         /// The confiner setting every room camera needs: Oversize Window ON. Without it, a room exactly one screen

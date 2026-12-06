@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: tutorial 1 move
   m_EditorClassIdentifier: Assembly-CSharp::Depths.World.RoomData
   prefab: {fileID: 6549397734002968207, guid: a6e8172ab193b2e4c8f150262232bc24, type: 3}
-  type: 2
+  type: 3
   weight: 1
   maxUsesPerDive: 1
   enemyCombinations: []

@@ -99,6 +99,10 @@ namespace Depths.Progression
 
         [Tooltip("The numbers it sets when a dive starts, if it is owned.")]
         public List<UpgradeChange> changes = new List<UpgradeChange>();
+
+        [Tooltip("A quiet hint to the player to get this one early: the upgrade page writes its name in stamp " +
+                 "colour until it is owned. Only a look: it changes no rule or price.")]
+        public bool priority;
     }
 
     /// <summary>

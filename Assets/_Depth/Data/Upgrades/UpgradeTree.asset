@@ -30,16 +30,17 @@ MonoBehaviour:
     description: Unlocks the torpedo, slow but with a big stun and push.
     column: 0
     cost: 45
-    depthNeeded: 208
+    depthNeeded: 190
     requires: 
     unlocksWeapon: {fileID: 11400000, guid: ef9a377931bc71344a5074d56354faac, type: 2}
     changes: []
+    priority: 1
   - id: heavy_shot
     displayName: Heavy shot
     description: The torpedo stuns more.
     column: 0
     cost: 80
-    depthNeeded: 288
+    depthNeeded: 270
     requires: torpedo
     unlocksWeapon: {fileID: 0}
     changes:
@@ -55,12 +56,13 @@ MonoBehaviour:
     requires: 
     unlocksWeapon: {fileID: 11400000, guid: 93cf6131718bcd24e957ec1767cbcb05, type: 2}
     changes: []
+    priority: 1
   - id: long_line
     displayName: Long line
     description: The harpoon and the hook reach further.
     column: 1
     cost: 40
-    depthNeeded: 208
+    depthNeeded: 190
     requires: 
     unlocksWeapon: {fileID: 0}
     changes:
@@ -75,7 +77,7 @@ MonoBehaviour:
     description: The hook's rope pulls tight again faster after a creature yanks it.
     column: 1
     cost: 80
-    depthNeeded: 288
+    depthNeeded: 270
     requires: hook
     unlocksWeapon: {fileID: 0}
     changes:
@@ -94,12 +96,13 @@ MonoBehaviour:
     - stat: 9
       weapon: {fileID: 0}
       value: 1
+    priority: 1
   - id: thrusters
     displayName: Thrusters
     description: Dash again sooner.
     column: 2
     cost: 40
-    depthNeeded: 208
+    depthNeeded: 190
     requires: dash
     unlocksWeapon: {fileID: 0}
     changes:
@@ -111,7 +114,7 @@ MonoBehaviour:
     description: More time to dash out of a creature's move in a duel.
     column: 2
     cost: 80
-    depthNeeded: 288
+    depthNeeded: 270
     requires: dash
     unlocksWeapon: {fileID: 0}
     changes:
@@ -159,7 +162,7 @@ MonoBehaviour:
     description: More air for each dive.
     column: 4
     cost: 15
-    depthNeeded: 168
+    depthNeeded: 150
     requires: 
     unlocksWeapon: {fileID: 0}
     changes:
@@ -171,7 +174,7 @@ MonoBehaviour:
     description: More air for each dive.
     column: 4
     cost: 40
-    depthNeeded: 228
+    depthNeeded: 210
     requires: oxygen_1
     unlocksWeapon: {fileID: 0}
     changes:
@@ -183,7 +186,7 @@ MonoBehaviour:
     description: More air for each dive.
     column: 4
     cost: 80
-    depthNeeded: 288
+    depthNeeded: 270
     requires: oxygen_2
     unlocksWeapon: {fileID: 0}
     changes:

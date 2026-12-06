@@ -219,7 +219,7 @@
     background-image: url("project://database/Assets/_Depth/Art/UI/paper_card_dim.png");
 }
 
-/* ---------- Loadout view ---------- */
+/* ---------- Loadout view (BACK is also on the shore view) ---------- */
 
 /* BACK, top right (where the salvage is on the shore view): a small paper tag. */
 .back-button {
@@ -240,6 +240,13 @@
 .back-button:hover {
     -unity-background-image-tint-color: rgb(236, 229, 214);
     background-color: rgba(0, 0, 0, 0);
+}
+
+/* The shore view's BACK (to the main menu): top left, as the salvage chip has the top right. Leans the other way. */
+.back-button--left {
+    right: auto;
+    left: 96px;
+    rotate: -2deg;
 }
 
 /* The two blocks (stun, extraction) side by side, as wide as GO DIVING. */
@@ -648,6 +655,20 @@
 /* Open, but the bank is short: the cost in stamp colour, like a red-pen note. */
 .upgrade-card--too-expensive .upgrade-card-status {
     color: rgb(184, 65, 15);
+}
+
+/* Priority (ticked in the UpgradeTree: Torpedo, Hook, Dash): a quiet hint to get it early. The name is written in
+   stamp colour; on a locked card, in faded stamp colour, so it still reads as locked. Back to ink once owned. */
+.upgrade-card--priority .upgrade-card-name {
+    color: rgb(184, 65, 15);
+}
+
+.upgrade-card--priority.upgrade-card--locked .upgrade-card-name {
+    color: rgba(184, 65, 15, 0.55);
+}
+
+.upgrade-card--priority.upgrade-card--owned .upgrade-card-name {
+    color: rgb(58, 42, 34);
 }
 
 /* The card shown in the details note: the card with the stamp-coloured outline. */

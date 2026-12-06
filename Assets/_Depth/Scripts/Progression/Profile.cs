@@ -56,6 +56,7 @@ namespace Depths.Progression
             public List<string> ownedUpgrades = new List<string>();   // the id of every upgrade bought, each once
             public float deepestDepth;                                // the deepest point of any dive, in meters
             public bool tutorialDone;                                 // the sub has reached Zone 1 through the tutorial rooms
+            public List<string> seenTutorialSteps = new List<string>(); // ids of the once-ever tutorial cards shown (TutorialGuide)
         }
 
         private SaveData data = new SaveData();
@@ -198,6 +199,35 @@ namespace Depths.Progression
         public void ClearTutorialDone()
         {
             data.tutorialDone = false;
+        }
+
+        /// <summary>
+        /// Whether the once-ever tutorial cards with this id (a step of the TutorialGuide, e.g. "dash") have been
+        /// shown on any dive or base visit before.
+        ///
+        /// Example:  if (!profile.HasSeenTutorialStep("dash")) { /* show the Dash card */ }
+        /// </summary>
+        /// <param name="stepId">The step's id, as in the TutorialGuide's list.</param>
+        /// <returns>true if they were shown before; false if never.</returns>
+        public bool HasSeenTutorialStep(string stepId)
+        {
+            return data.seenTutorialSteps.Contains(stepId);
+        }
+
+        /// <summary>
+        /// Remembers that the once-ever tutorial cards with this id were shown. Doesn't save by itself: call Save()
+        /// afterwards. GameFlow calls it (MarkTutorialStepSeen) when the TutorialGuide shows them.
+        ///
+        /// Example:  profile.MarkTutorialStepSeen("dash");  profile.Save();
+        /// </summary>
+        /// <param name="stepId">The step's id, as in the TutorialGuide's list.</param>
+        public void MarkTutorialStepSeen(string stepId)
+        {
+            if (string.IsNullOrEmpty(stepId) || data.seenTutorialSteps.Contains(stepId))
+            {
+                return;
+            }
+            data.seenTutorialSteps.Add(stepId);
         }
 
         /// <summary>

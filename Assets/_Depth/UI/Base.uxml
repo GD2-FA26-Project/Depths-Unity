@@ -6,9 +6,10 @@
 
     <ui:VisualElement name="base-screen" class="base-screen" picking-mode="Ignore">
 
-        <!-- Shore view: the banked salvage (top right: the coin and the number, like the upgrades page and the HUD),
-             and the menu stacked above GO DIVING (bottom right) -->
+        <!-- Shore view: BACK to the main menu (top left), the banked salvage (top right: the coin and the number,
+             like the upgrades page and the HUD), and the menu stacked above GO DIVING (bottom right) -->
         <ui:VisualElement name="menu-panel" class="base-panel" picking-mode="Ignore">
+            <ui:Button name="main-menu-button" text="Back" class="back-button back-button--left" />
             <ui:VisualElement class="salvage-chip">
                 <ui:VisualElement class="tape" picking-mode="Ignore" />
                 <ui:VisualElement class="salvage-icon" />
