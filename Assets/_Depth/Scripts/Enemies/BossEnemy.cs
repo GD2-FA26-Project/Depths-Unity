@@ -1,10 +1,13 @@
 
+using System;
+using System.Collections.Generic;
 using System.Collections;
 using Depths.Core;
 using Depths.Player;
 using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Rendering;
+
 
 namespace Depths.Enemies
 {
@@ -46,11 +49,20 @@ namespace Depths.Enemies
         private Coroutine attackCoroutine;
 
         [Header("Daggers/Spikes")]
-        [SerializeField] private float numDaggers = 4;
+        [SerializeField] private int numDaggers = 4;
         [SerializeField] private GameObject daggerPrefab;
         [SerializeField] private Transform daggerPivot;
+        [SerializeField] private float daggerLength = 10f;
+
+        private List<GameObject> activeDaggers = new List<GameObject>();
+
         private float daggerRotationSpeed = 30f;
 
+        protected override void Awake()
+        {
+            base.Awake();
+            spawnDaggers();
+        }
         
 
         // The boss remains stationary.
@@ -61,6 +73,7 @@ namespace Depths.Enemies
 
         protected override void ChaseMovement(Vector2 toSub)
         {
+            spinDaggers();
             MoveToward(Vector2.zero);
         }
 
@@ -350,11 +363,34 @@ namespace Depths.Enemies
 
         private void spawnDaggers()
         {
-            
+            float degreePerDagger = 360/numDaggers;
+
+            for (int i = 0; i < numDaggers; i++)
+            {
+
+                GameObject instance = Instantiate(
+                    daggerPrefab, 
+                    daggerPivot.position, 
+                    daggerPivot.rotation, 
+                    daggerPivot
+                );
+
+                LineRenderer lr = instance.GetComponentInChildren<LineRenderer>();
+
+                lr.useWorldSpace = false;
+
+                lr.positionCount = 2;
+                lr.SetPosition(0, Vector3.zero);
+                lr.SetPosition(1, new Vector3(0f, 10f, 0f));
+
+                instance.transform.localRotation = Quaternion.Euler(0f, 0f, degreePerDagger * i);
+
+                activeDaggers.Add(instance);
+            }
         }
 
         private void spinDaggers() {
-            
+            daggerPivot.Rotate(Vector3.forward * daggerRotationSpeed * Time.deltaTime);
         }
     }
 }
