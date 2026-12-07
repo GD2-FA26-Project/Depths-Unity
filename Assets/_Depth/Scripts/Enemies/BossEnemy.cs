@@ -382,11 +382,13 @@ namespace Depths.Enemies
                 lr.positionCount = 2;
                 lr.SetPosition(0, Vector3.zero);
                 lr.SetPosition(1, new Vector3(0f, 10f, 0f));
-
+                
                 instance.transform.localRotation = Quaternion.Euler(0f, 0f, degreePerDagger * i);
 
                 activeDaggers.Add(instance);
             }
+
+
         }
 
         private void spinDaggers() {
