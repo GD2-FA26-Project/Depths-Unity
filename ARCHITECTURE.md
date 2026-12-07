@@ -721,8 +721,13 @@ back toward the target.
   speed, so pulling can change the rope's length. By default the offset is `steadyOffset`. `letGoSpeed` is taken off
   while the player isn't pulling, so letting go loses within about 3 seconds.
 - **The tug bar follows real movement, but only new ground:** how far the core moved along the rope while the rope is
-  tight. It starts half full. Full = core torn out, empty = the creature breaks free (`distanceToWin` each way). Walls
-  count too. While the player pulls, the core slipping back costs nothing (the duel remembers how far it slipped), and
+  tight. It starts half full. Full = core torn out, empty = the creature breaks free (`distanceToWin` each way).
+  **A wall can't stall it (team decision, after playtest feedback):** the rope is a straight line, so it can drag a
+  creature into a wall between it and the sub, where it stops while the time limit runs out. So toward the sub the
+  bar counts the larger of the real movement and what the duel asked for (the creature's speed along the rope); the
+  creature stays pinned against the wall but loses ground as in open water. Not during a charge (it moves freely) or
+  while the coral still holds on to its rock (`Enemy.IsHoldingOn`). Away from the sub only real movement counts, so a
+  wall behind the creature still costs the player nothing. While the player pulls, the core slipping back costs nothing (the duel remembers how far it slipped), and
   coming back to that old ground gains nothing. So the player is never punished for doing the right thing, and the
   back and forth never earns free progress. Slipping back costs bar only while the player isn't pulling, or during a
   missed surge (from `TugMoment.SurgeHit` until the creature eases off).

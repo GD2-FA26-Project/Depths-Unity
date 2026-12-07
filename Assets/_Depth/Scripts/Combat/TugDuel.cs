@@ -63,8 +63,13 @@ namespace Depths.Combat
     ///     bar = bar + counted movement / (2 * Distance To Win)
     ///   So small tugs never cost bar while the player pulls, and their back and forth never earns any either.
     ///   Distance To Win toward the sub tears the core out, and the same distance away lets it break free.
-    ///   It is measured from the core's real physics position, so walls count: a creature held still by a wall
-    ///   moves the bar neither way. While the rope is slack, the core's movement is thrown away.
+    ///   It is measured from the core's real physics position, with one exception for walls: the rope is a
+    ///   straight line, so it can drag a creature into a wall that stands between it and the sub. Toward the sub,
+    ///   the bar counts the larger of the real movement and what the rope rules asked for (last step's creature
+    ///   speed), so a creature pinned against a wall still loses ground as if the wall weren't there. Not after a
+    ///   free move (a charge) and not while the creature holds on by itself (Enemy.IsHoldingOn: the coral before
+    ///   it comes loose). Away from the sub only real movement counts, so a wall behind it costs the player nothing.
+    ///   While the rope is slack, the core's movement is thrown away.
     ///   The direct changes: a phase can take a share of the bar for a hit that moves nothing (LoseBar), or give
     ///   a share as a reward for a correct answer (GainBar).
     ///
@@ -104,6 +109,7 @@ namespace Depths.Combat
         private readonly float ropeLength;
 
         private float creatureSpeed;             // along the rope, units per second: + toward the sub, - away from it
+        private bool movedFreely;                // the last step's creature movement came from a phase (a charge), not the rope rules
         private float progress = 0.5f;           // 0 = it breaks free, 1 = core torn out
         private float timeLeft;                  // seconds until the creature breaks free; unused without a Time Limit
         private float distanceBehind;            // how far the core slipped back while the player pulled, not made up yet
@@ -358,11 +364,20 @@ namespace Depths.Combat
         // Moves the bar by how far the core really went since the last step, but only by new ground:
         // while the player pulls, slipping back costs nothing, and coming back to where it was gains nothing.
         // A slack rope moves nothing.
+        // Toward the sub, a wall can't take ground away: if the rope rules asked the creature to come in (last step's
+        // creatureSpeed) but it moved less, e.g. because it is pinned against a wall between it and the sub, the
+        // bar counts what was asked for. Not after a free move (a charge), and not while the creature holds on by
+        // itself (the coral, still stuck to the rock): those count only their real movement.
         private void UpdateProgress(Vector2 corePosition, Vector2 awayFromCore, float distance, float pull)
         {
             if (distance >= ropeLength * TightFraction)
             {
                 float moved = Vector2.Dot(corePosition - lastCorePosition, awayFromCore);
+                float askedFor = creatureSpeed * Time.fixedDeltaTime;
+                if (!movedFreely && !enemy.IsHoldingOn() && askedFor > moved && askedFor > 0f)
+                {
+                    moved = askedFor;
+                }
                 bool playerDoesRight = pull > PullingDot && !surgeHitting;
 
                 if (moved < 0f && playerDoesRight)
@@ -440,7 +455,8 @@ namespace Depths.Combat
                 aimPoint = phaseRun.GetAimPoint();
             }
 
-            if (phaseRun != null && phaseRun.IsMovingFreely())
+            movedFreely = phaseRun != null && phaseRun.IsMovingFreely();
+            if (movedFreely)
             {
                 Vector2 velocity = phaseRun.GetFreeVelocity();
                 creatureSpeed = Vector2.Dot(velocity, awayFromCore); // So the rope rules carry on smoothly after it.

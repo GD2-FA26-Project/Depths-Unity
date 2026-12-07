@@ -314,6 +314,19 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
         }
 
         /// <summary>
+        /// Is the enemy holding itself in place on purpose during a tug of war (the coral, still stuck to the rock)?
+        /// The TugDuel then counts only its real movement: it isn't a wall stopping it (see TugDuel, THE TUG BAR).
+        /// Default: false. A creature that holds on by itself overrides it.
+        ///
+        /// Example (in TugDuel):  if (!enemy.IsHoldingOn()) { /* a wall may be in the way */ }
+        /// </summary>
+        /// <returns>True while it holds on by itself.</returns>
+        public virtual bool IsHoldingOn()
+        {
+            return false;
+        }
+
+        /// <summary>
         /// How this enemy fights the claw in a tug of war.
         /// </summary>
         /// <returns>The profile from its EnemyData, or null if none is assigned.</returns>

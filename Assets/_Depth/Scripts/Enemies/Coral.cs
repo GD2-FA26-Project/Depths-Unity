@@ -96,6 +96,15 @@ namespace Depths.Enemies
         }
 
         /// <summary>
+        /// Still stuck to the rock (not loose yet): the duel must not count the pull as if a wall held it.
+        /// </summary>
+        /// <returns>True until it comes loose in this extraction.</returns>
+        public override bool IsHoldingOn()
+        {
+            return !loose;
+        }
+
+        /// <summary>
         /// How the coral moves on the rope. Holds still until the player has dragged for Hold Time,
         /// then takes exactly the velocity the duel wants (the normal rope movement).
         /// </summary>
