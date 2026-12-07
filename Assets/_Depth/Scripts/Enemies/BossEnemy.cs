@@ -7,6 +7,7 @@ using Depths.Player;
 using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.UIElements;
 
 
 namespace Depths.Enemies
@@ -51,8 +52,10 @@ namespace Depths.Enemies
         [Header("Daggers/Spikes")]
         [SerializeField] private int numDaggers = 4;
         [SerializeField] private GameObject daggerPrefab;
+        [SerializeField] private GameObject spikePrefab;
         [SerializeField] private Transform daggerPivot;
         [SerializeField] private float daggerLength = 10f;
+        [SerializeField] private float spikeDistance = 10f;
 
         private List<GameObject> activeDaggers = new List<GameObject>();
 
@@ -382,13 +385,25 @@ namespace Depths.Enemies
                 lr.positionCount = 2;
                 lr.SetPosition(0, Vector3.zero);
                 lr.SetPosition(1, new Vector3(0f, 10f, 0f));
-                
+
                 instance.transform.localRotation = Quaternion.Euler(0f, 0f, degreePerDagger * i);
+
+                spawnSpike();
 
                 activeDaggers.Add(instance);
             }
+        }
 
+        private void spawnSpike() 
+        {
+            GameObject instance = Instantiate(
+                spikePrefab,
+                daggerPivot.position,
+                daggerPivot.rotation,
+                daggerPivot
+            );
 
+            instance.transform.localPosition = new Vector3(0f, spikeDistance, 0f);
         }
 
         private void spinDaggers() {
