@@ -466,7 +466,7 @@ namespace Depths.World
                 {
                     continue;
                 }
-                Instantiate(enemy, spawnSpots[i].position, Quaternion.identity, transform);
+                Instantiate(enemy, spawnSpots[i].position, spawnSpots[i].rotation, transform);
             }
         }
 
