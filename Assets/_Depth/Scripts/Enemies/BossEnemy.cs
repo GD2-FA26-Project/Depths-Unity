@@ -386,27 +386,31 @@ namespace Depths.Enemies
                 lr.SetPosition(0, Vector3.zero);
                 lr.SetPosition(1, new Vector3(0f, 10f, 0f));
 
-                instance.transform.localRotation = Quaternion.Euler(0f, 0f, degreePerDagger * i);
+                spawnSpike(degreePerDagger * i);
 
-                spawnSpike();
+                instance.transform.localRotation = Quaternion.Euler(0f, 0f, degreePerDagger * i);
 
                 activeDaggers.Add(instance);
             }
         }
 
-        private void spawnSpike() 
+        private void spawnSpike(float angle) 
         {
+            Quaternion rot = Quaternion.Euler(0f, 0f, angle);
+            
             GameObject instance = Instantiate(
                 spikePrefab,
                 daggerPivot.position,
                 daggerPivot.rotation,
                 daggerPivot
             );
-
-            instance.transform.localPosition = new Vector3(0f, spikeDistance, 0f);
+            print(instance.transform.localPosition);
+            instance.transform.localPosition = rot * new Vector3(0f, spikeDistance, 0f);
+            instance.transform.localRotation = rot;
         }
 
-        private void spinDaggers() {
+        private void spinDaggers() 
+        {
             daggerPivot.Rotate(Vector3.forward * daggerRotationSpeed * Time.deltaTime);
         }
     }
