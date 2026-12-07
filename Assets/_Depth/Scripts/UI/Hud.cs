@@ -11,8 +11,15 @@ namespace Depths.UI
     /// THE DIVE HUD: hull, salvage, depth, weapon slots, dash, oxygen and the extraction meter. Also the mouse
     /// pointer: the crosshair (Art/UI/cursor.png) replaces the system's arrow for the whole game, menus too.
     ///
-    /// Owns: showing the RunState's values (read every frame), and setting the mouse pointer once at the start.
+    /// Owns: showing the RunState's values (read every frame), setting the mouse pointer once at the start, and the
+    ///       low air warning (the OXYGEN tag turns stamp colour, shows the seconds left, blinks and beeps).
     /// Never does: change the game. It only reads the RunState and GameFlow's phase.
+    ///
+    /// Low air warning: from Low Air Seconds left (20) the OXYGEN tag shows seconds instead of percent, turns stamp
+    /// colour and beeps every Low Air Beep Interval; from Critical Air Seconds left (10) it beeps faster. The tag
+    /// flashes red with each beep. The beep is _Depth/Audio/Resources/Low_Air_Beep.wav, loaded by name (no
+    /// Inspector wiring): replace that file to change the sound. It is silent while the world is frozen (paused,
+    /// tutorial cards) and once the dive has ended.
     ///
     /// Visibility rule: hidden while GameFlow's phase is MainMenu, Intro or AtBase; shown from the launch on, also behind the
     /// results popup (the screen fade is drawn by GameFlow, not here). The crosshair is always shown.
@@ -49,12 +56,36 @@ namespace Depths.UI
         [Min(1f)]
         [SerializeField] private float ringLineWidth = 4f;
 
+        [Header("Low air warning")]
+        [Tooltip("Seconds of air left when the warning starts: the OXYGEN tag shows seconds, turns stamp colour, " +
+                 "blinks and beeps. In seconds, not percent, so it gives the same time to turn back at every " +
+                 "oxygen level.")]
+        [Min(0f)]
+        [SerializeField] private float lowAirSeconds = 20f;
+
+        [Tooltip("Seconds of air left when the beeping gets faster.")]
+        [Min(0f)]
+        [SerializeField] private float criticalAirSeconds = 10f;
+
+        [Tooltip("Seconds between beeps while air is low.")]
+        [Min(0.1f)]
+        [SerializeField] private float lowAirBeepInterval = 2f;
+
+        [Tooltip("Seconds between beeps in the last (critical) seconds.")]
+        [Min(0.1f)]
+        [SerializeField] private float criticalAirBeepInterval = 0.7f;
+
+        [Tooltip("How loud the beep is: 0 = silent, 1 = the file's full loudness.")]
+        [Range(0f, 1f)]
+        [SerializeField] private float beepVolume = 0.5f;
+
         // Element names in Hud.uxml. If you rename an element there, change it here too.
         private const string HudName = "hud";
         private const string HullLabelName = "hull-label";
         private const string HullFillName = "hull-fill";
         private const string CoreLabelName = "core-label";       // the number next to the core art (the salvage)
         private const string DepthLabelName = "depth-label";
+        private const string OxygenPanelName = "oxygen-panel";
         private const string OxygenFillName = "oxygen-fill";
         private const string OxygenLabelName = "oxygen-label";
         private const string ExtractPanelName = "extract-panel";
@@ -91,13 +122,25 @@ namespace Depths.UI
         private const float UrgentTime = 3f;      // seconds left
         private const float BlinksPerSecond = 4f;
 
+        // The classes Hud.uss uses for the low air warning: the stamp colour while air is low, and the red flash
+        // that goes with each beep.
+        private const string OxygenLowClass = "oxygen-panel--low";
+        private const string OxygenFlashClass = "oxygen-panel--flash";
+
+        // The beep's file name in a Resources folder, without .wav.
+        private const string LowAirBeepClipName = "Low_Air_Beep";
+
         private VisualElement hud;
         private Label hullLabel;
         private VisualElement hullFill;
         private Label coreLabel;
         private Label depthLabel;
+        private VisualElement oxygenPanel;
         private VisualElement oxygenFill;
         private Label oxygenLabel;
+        private AudioClip lowAirBeep;
+        private AudioSource beepSource;
+        private float nextBeepIn;          // seconds until the next low air beep; 0 = beep now
         private VisualElement extractPanel;
         private VisualElement extractFill;
         private Label extractTimeLabel;
@@ -137,6 +180,7 @@ namespace Depths.UI
             hullFill = root.Q<VisualElement>(HullFillName);
             coreLabel = root.Q<Label>(CoreLabelName);
             depthLabel = root.Q<Label>(DepthLabelName);
+            oxygenPanel = root.Q<VisualElement>(OxygenPanelName);
             oxygenFill = root.Q<VisualElement>(OxygenFillName);
             oxygenLabel = root.Q<Label>(OxygenLabelName);
             extractPanel = root.Q<VisualElement>(ExtractPanelName);
@@ -180,6 +224,15 @@ namespace Depths.UI
         private void Start()
         {
             ShowCrosshair();
+
+            lowAirBeep = Resources.Load<AudioClip>(LowAirBeepClipName);
+            if (lowAirBeep == null)
+            {
+                Debug.LogError("Hud: no sound named " + LowAirBeepClipName + " in a Resources folder, " +
+                               "the low air warning is silent.");
+            }
+            beepSource = gameObject.AddComponent<AudioSource>();
+            beepSource.playOnAwake = false;
 
             if (GameFlow.Current == null)
             {
@@ -244,11 +297,48 @@ namespace Depths.UI
             depthLabel.text = Mathf.FloorToInt(run.Depth) + " m"; // "Depth:" is fixed text in Hud.uxml
         }
 
+        // Percent normally. When air is low: seconds left, stamp colour, and (only while diving) a beep with a red
+        // flash, faster in the last seconds.
         private void ShowOxygen()
         {
             float percent = Percent(run.Oxygen, run.MaxOxygen);
-            oxygenLabel.text = Mathf.CeilToInt(percent) + "%";
             oxygenFill.style.height = Length.Percent(percent);
+
+            bool low = run.MaxOxygen > 0f && run.Oxygen <= lowAirSeconds;
+            oxygenPanel.EnableInClassList(OxygenLowClass, low);
+            if (low)
+            {
+                oxygenLabel.text = Mathf.CeilToInt(run.Oxygen) + " s";
+            }
+            else
+            {
+                oxygenLabel.text = Mathf.CeilToInt(percent) + "%";
+            }
+
+            if (!low || GameFlow.Current.GetPhase() != GamePhase.Diving)
+            {
+                oxygenPanel.RemoveFromClassList(OxygenFlashClass);
+                nextBeepIn = 0f;   // so the first beep comes the moment air gets low
+                return;
+            }
+
+            float interval = lowAirBeepInterval;
+            if (run.Oxygen <= criticalAirSeconds)
+            {
+                interval = criticalAirBeepInterval;
+            }
+            // Time.deltaTime is 0 while the world is frozen (paused, a tutorial card), so the beeping waits too.
+            nextBeepIn = Mathf.Min(nextBeepIn - Time.deltaTime, interval);
+            if (nextBeepIn <= 0f)
+            {
+                if (lowAirBeep != null)
+                {
+                    beepSource.PlayOneShot(lowAirBeep, beepVolume);
+                }
+                nextBeepIn = interval;
+            }
+            // The tag flashes during the first half of each interval, so the flash and the beep go together.
+            oxygenPanel.EnableInClassList(OxygenFlashClass, nextBeepIn > interval * 0.5f);
         }
 
         private void ShowWeaponSlots()

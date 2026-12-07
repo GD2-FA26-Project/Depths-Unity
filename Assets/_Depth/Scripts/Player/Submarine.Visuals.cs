@@ -12,6 +12,7 @@ namespace Depths.Player
     //   - On the rope, while the player pulls: the hull faces away from the creature, and the hull and weapon art
     //     shake harder the more the rope pulls back.
     //   - The hull can flash a color for a moment, when something big hits the sub.
+    //   - Below Leak Below Hull the hull art changes to the Hurt Hull Sprite (and back when the hull is refilled).
     //   - A dash leaves afterimages: a few tinted copies of the hull, left behind along the dash and fading away.
     //     They are separate objects in the scene (not under the sub), so they stay where the sub was.
     //   - Bubbles and shards (made with Effects): the propeller trails bubbles while the sub is driven
@@ -210,6 +211,36 @@ namespace Depths.Player
             return Vector2.Dot(GetSteering(), awayFromCreature) > 0f;
         }
 
+        // The hurt hull art while the hull is below Leak Below Hull (the same moment the leak starts), the normal art
+        // otherwise. Runs every frame, so the normal art comes back by itself when the hull is refilled.
+        private void UpdateHurtHullArt()
+        {
+            if (hurtHullSprite == null)
+            {
+                return;
+            }
+            if (GetHullLeft() < leakBelowHull)
+            {
+                hullRenderer.sprite = hurtHullSprite;
+            }
+            else
+            {
+                hullRenderer.sprite = normalHullSprite;
+            }
+        }
+
+        // How much hull is left, for the hurt look and the leak: 0 = none, 1 = full. Always 1 before this scene's dive
+        // has started (at the base): the RunState asset survives the scene reload, so until StartRun it still holds
+        // the last dive's hull (0 after the sub was destroyed), and the sub would look hurt at the base.
+        private float GetHullLeft()
+        {
+            if (!runStarted || run.MaxHull <= 0f)
+            {
+                return 1f;
+            }
+            return run.Hull / run.MaxHull;
+        }
+
         // Fades a flash out. Only touches the hull's color, the blink below owns its alpha.
         private void UpdateHullFlash()
         {
@@ -220,13 +251,19 @@ namespace Depths.Player
             hullRenderer.color = color;
         }
 
-        // While invulnerable after a hit, the hull blinks so the player knows they can't be hit.
+        // While invulnerable after a hit, the hull blinks so the player knows they can't be hit, and turns red
+        // (Hit Blink Color), fading back to its normal colour by the end of the blink. Runs after UpdateHullFlash, so
+        // the red goes on top of a flash.
         private void UpdateDamageBlink()
         {
             Color color = hullRenderer.color;
 
             if (Time.time < invulnerableUntil)
             {
+                float redLeft = Mathf.Clamp01((invulnerableUntil - Time.time) / Mathf.Max(invulnerableTime, 0.01f));
+                color = Color.Lerp(color, color * hitBlinkColor, redLeft);   // a tint: multiplies, like the sprite's own colour
+
+
                 bool dimmed = Mathf.FloorToInt(Time.time * 12f) % 2 == 0;  // switches 12 times per second
                 if (dimmed)
                 {
@@ -360,7 +397,7 @@ namespace Depths.Player
             }
 
             // Leak: from one crack on top of the hull, toward the front. Starts as a trickle at Leak Below Hull.
-            float hullLeft = run.MaxHull > 0f ? run.Hull / run.MaxHull : 1f;
+            float hullLeft = GetHullLeft();
             if (hullLeft < leakBelowHull)
             {
                 float howBad = 1f - hullLeft / Mathf.Max(leakBelowHull, 0.01f);

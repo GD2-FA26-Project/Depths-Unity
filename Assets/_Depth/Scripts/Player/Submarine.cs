@@ -192,6 +192,16 @@ namespace Depths.Player
                  "lights) is set up for facing right too, and is mirrored with it.")]
         [SerializeField] private SpriteRenderer hullRenderer;
 
+        [Tooltip("The hull art shown instead while the hull is low (below Leak Below Hull, the same moment the leak " +
+                 "starts). Must be drawn like the normal hull art: same size and pivot, facing right. " +
+                 "Empty = the hull art never changes.")]
+        [SerializeField] private Sprite hurtHullSprite;
+
+        [Tooltip("The hull's tint while it blinks after a hit: strongest right after the hit, back to normal when " +
+                 "the blink ends (Invulnerable Time). The same red as the Air & hull tutorial's hits. " +
+                 "White = no tint, only the blink.")]
+        [SerializeField] private Color hitBlinkColor = new Color(1f, 0.45f, 0.45f, 1f);
+
         [Tooltip("The hull only turns around once it moves sideways faster than this (units per second). " +
                  "Stops the hull flickering left/right while the sub is nearly still.")]
         [SerializeField] private float facingSpeedThreshold = 0.3f;
@@ -212,8 +222,9 @@ namespace Depths.Player
                  "destroyed it bursts with three times as many.")]
         [SerializeField] private int hitShards = 12;
 
-        [Tooltip("Below this much hull (0.35 = 35%) air leaks out of a crack in the hull: a thin stream of bubbles, " +
-                 "faster the lower the hull. 0 = never.")]
+        [Tooltip("Below this much hull (0.35 = 35%) the sub looks badly damaged: air leaks out of a crack in the " +
+                 "hull (a thin stream of bubbles, faster the lower the hull) and the hull art changes to Hurt Hull " +
+                 "Sprite. 0 = never.")]
         [Range(0f, 1f)]
         [SerializeField] private float leakBelowHull = 0.35f;
 
@@ -288,6 +299,7 @@ namespace Depths.Player
         private float aimCameraSize = -1f;           // Weapons; the aim camera's Orthographic Size as set on the prefab; -1 = not read yet
         private float invulnerableUntil;             // Health; Visuals (the blink)
         private Color normalHullColor;               // Visuals; the hull's color without a flash
+        private Sprite normalHullSprite;             // Visuals; the hull art as set on the prefab (not hurt)
         private Color hullFlashColor;                // Visuals
         private float hullFlashAmount;               // Visuals; 0 = no flash, 1 = a flash just started
         private Vector3 hullRestPosition;            // Visuals; where the hull art sits when it isn't shaking
@@ -301,6 +313,7 @@ namespace Depths.Player
         private float thrusterBubblesOwed;           // Visuals; propeller bubbles due but not made yet (a fraction each frame)
         private float leakBubblesOwed;               // Visuals; the same for the leak
         private bool underwaterLastFrame;            // Visuals; was the hull below the sea surface last frame (for the splash)
+        private bool runStarted;                     // this file (StartRun); Visuals: false at the base, where the RunState still holds the last dive's hull
         private bool isDestroyed;                    // Health; checked everywhere
         private bool ranOutOfOxygen;                 // Health; why it was destroyed: true = air, false = hull
         private bool playerControl;                  // this file; starts false: the sub only moves once SetPlayerControl(true) is called
@@ -326,6 +339,7 @@ namespace Depths.Player
             body = GetComponent<Rigidbody2D>();
             mainCamera = Camera.main;
             normalHullColor = hullRenderer.color;
+            normalHullSprite = hullRenderer.sprite;
             hullRestPosition = hullRenderer.transform.localPosition;
             weaponRestPosition = weaponRenderer.transform.localPosition;
             RememberHullAttachments();         // Submarine.Visuals.cs
@@ -393,6 +407,7 @@ namespace Depths.Player
             MirrorHullAttachments();           // Submarine.Visuals.cs; after facing, so the lights turn with the hull
             UpdateTurretArt();                // Submarine.Visuals.cs
             UpdatePullShake();                 // Submarine.Visuals.cs
+            UpdateHurtHullArt();               // Submarine.Visuals.cs
             UpdateHullFlash();                 // Submarine.Visuals.cs
             UpdateDamageBlink();               // Submarine.Visuals.cs
             UpdateBubbles();                   // Submarine.Visuals.cs
@@ -443,6 +458,7 @@ namespace Depths.Player
             run.StartRun(maxHull, maxOxygen, stunWeapons, extractionWeapons);
             run.HasDash = hasDash;
             ResetWeaponSelection();
+            runStarted = true;
         }
 
         /// <summary>

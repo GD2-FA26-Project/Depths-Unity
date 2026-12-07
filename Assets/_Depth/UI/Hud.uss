@@ -10,7 +10,7 @@
      soft ink    rgb(107, 88, 72)    quiet text for players who want more (upgrade descriptions)
      dim         rgb(154, 143, 122)  locked or not available yet, like faded pencil
      stamp       rgb(184, 65, 15)    the main actions (GO DIVING, BUY), "Owned", PULL AWAY
-     urgent      rgb(225, 40, 20)    the extraction time's last seconds
+     urgent      rgb(225, 40, 20)    the extraction time's last seconds, the low air flash
    Fonts: see the Fonts section at the end. */
 
 /* ---------- Layout ---------- */
@@ -375,6 +375,38 @@
     background-repeat: repeat;
     background-size: 12px 12px;
     -unity-background-image-tint-color: rgb(58, 42, 34);
+}
+
+/* Low air (Hud.cs adds it from 20 s left): the tag's text, the bar's outline and its hatching turn stamp colour. */
+.panel.oxygen-panel--low Label {
+    color: rgb(184, 65, 15);
+}
+
+.oxygen-panel--low .oxygen-bar,
+.oxygen-panel--low .oxygen-fill {
+    border-color: rgb(184, 65, 15);
+}
+
+.oxygen-panel--low .oxygen-fill {
+    -unity-background-image-tint-color: rgb(184, 65, 15);
+}
+
+/* The flash that goes with each low air beep (Hud.cs turns it on and off): urgent red, a little bigger. */
+.panel.oxygen-panel--flash Label {
+    color: rgb(225, 40, 20);
+}
+
+.oxygen-panel--flash .oxygen-bar,
+.oxygen-panel--flash .oxygen-fill {
+    border-color: rgb(225, 40, 20);
+}
+
+.oxygen-panel--flash .oxygen-fill {
+    -unity-background-image-tint-color: rgb(225, 40, 20);
+}
+
+.oxygen-panel--flash {
+    scale: 1.08 1.08;
 }
 
 /* ---------- Cooldown ring (around the mouse) ----------

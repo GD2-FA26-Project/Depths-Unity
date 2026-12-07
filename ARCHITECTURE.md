@@ -82,7 +82,7 @@ Scripts/
 │                             being controlled from outside (planned: picking things up).
 │                             ONE class in partial files: Submarine.cs (every field, Unity events, control by
 │                             GameFlow), .Movement.cs, .Weapons.cs (aiming + slots + firing),
-│                             .Health.cs (hull + oxygen), .Visuals.cs (facing, pull shake, damage blink, bubbles and hull shards, HUD-only values),
+│                             .Health.cs (hull + oxygen), .Visuals.cs (facing, pull shake, damage blink, hurt hull art, bubbles and hull shards, HUD-only values),
 │                             .Cheats.cs (testing hooks for DevCheats only)
 │
 ├── Combat/
@@ -186,7 +186,7 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 | **GameFlow** | the phase ((MainMenu →) (Intro →) AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → reload) and every move between phases; who controls the sub; when the run starts; the tutorial (launching into it or fading past it, beating it); what ends a dive and why (`DiveEndReason`); pausing (Escape, only while Diving) and freezing the world (`Time.timeScale`: while paused and behind the results); which pause page shows (`PausePage`: Menu, Tutorial, Map) and going back between them (M opens the map); the popups that open by themselves once per game start (main menu, intro), and going back from the base to the main menu (`ReturnToMainMenu()`); when the Profile is loaded and saved; starting a new journal (deleting the save) and quitting; the screen fade; the scene reload. Inspector: InputReader, RunState, Profile, launch keys/time, pause before the results, fade time, Skip Base, Show Main Menu At Game Start, Show Intro At Game Start | menus and popups, how the sub moves/fights/dies, HUD values |
 | **MainMenu** | the main menu page (contents, the researcher's last entry, the player's notes from the Profile), its motion (sway, bubbles), changing what the page says (settings, the "Tear out every page?" check: the old text washes out, the new soaks in), its leaving animation and sinking back in (after BACK on the base). Shown during MainMenu. Inspector: Profile, sway, bubbles, wash and leave times | deciding phases, deleting the save or quitting (it only *asks* `ContinueFromMainMenu()`, `StartNewJournal()`, `QuitGame()`) |
 | **BaseScreen** | the base menus, the ShoreView / LoadoutView cameras, the weapon picks (put on the sub; when the base opens, the saved loadout first), the upgrade page (cards and details from the `UpgradeTree`; Priority upgrades marked), BACK to the main menu on the shore view. Shown only AtBase (hidden during MainMenu and Intro, shore camera on); closes itself (cameras off) when the phase moves past the base | deciding phases, controlling the sub (it only *asks* `GameFlow.StartDive()`, `GameFlow.BuyUpgrade()` and `GameFlow.ReturnToMainMenu()`), deciding what can be bought (the `UpgradeTree`), saving |
-| **Hud** | showing the RunState's values; the mouse pointer (the crosshair replaces the system's arrow for the whole game, menus too, set once at start). Hidden during MainMenu, Intro and AtBase (the crosshair stays). Inspector: RunState, Crosshair, cooldown ring colours | changing anything |
+| **Hud** | showing the RunState's values; the mouse pointer (the crosshair replaces the system's arrow for the whole game, menus too, set once at start); the low air warning (from 20 s left the OXYGEN tag shows seconds, turns stamp colour, flashes and beeps; faster from 10 s; only while diving). Hidden during MainMenu, Intro and AtBase (the crosshair stays). Inspector: RunState, Crosshair, cooldown ring colours, low air warning times and beep volume | changing anything |
 | **ResultsScreen** | the popup after a dive: why it ended (from GameFlow), salvage and deepest depth (from the RunState). Shown during Results and ReturningToBase | deciding anything (RETURN TO BASE only *asks* `GameFlow.ReturnToBase()`) |
 | **PauseMenu** | the pause menu page (RESUME, TUTORIAL, MAP, END DIVE), the tutorial page (which tutorial is picked, which are locked: their upgrade not owned in the Profile; the camera that films the picked tutorial's stage), the tutorial cards (the same page without the list: which card is showing, BACK / GOT IT / NEXT; the cards come from `GetTutorialCards()`), the intro. Pages shown while `GetPausePage()` is Menu / Tutorial / TutorialCard; the intro while the phase is Intro. Inspector: Tutorials, Profile, UpgradeTree | pausing, resuming, switching pages or ending anything (the keys are GameFlow's; the buttons only *ask* `Resume()`, `OpenPausePage()`, `ClosePausePage()`, `EndDiveEarly()`, `CloseIntro()`), changing the Profile, deciding which cards show when |
 | **TutorialGuide** | the tutorial dive's step list (which cards pop up when: entering a tutorial room, the first stun, the claw latching, reaching Zone 1) and the once-ever upgrade cards (buying Dash or the Hook, the Hook's first crab or worm), which tutorial steps have shown this dive, and waiting for the camera to settle plus a short beat before asking. The tutorial steps run only on a dive that starts with the tutorial not beaten. Inspector: Show Delay | pausing or drawing anything (it *asks* `GameFlow.ShowTutorialCards()`), saving (it *asks* `GameFlow.MarkTutorialStepSeen()`), what a card says (the `Tutorials` asset) |
@@ -520,6 +520,7 @@ for runtime copies, for upgrades: see "How upgrades reach the game". The arrays 
 | a new way for a dive to end | checklist "Add a way for a dive to end" above |
 | where the exit is, its size | the `DiveExit` object in the scene (position, **Size**) |
 | when the sub dies, how air drains | `Submarine` (`Hit`, `UpdateOxygen`, `DestroySub`) |
+| when the low air warning starts, how fast it beeps, the beep sound | the HUD prefab's **Hud** (Low air warning fields); the sound is `Audio/Resources/Low_Air_Beep.wav` (replace the file to change it); its look is `.oxygen-panel--low` / `--flash` in `Hud.uss` |
 | when the game can be paused | `GameFlow.OpenPausePage()` |
 | which tutorial cards pop up when, in the tutorial dive | `TutorialGuide`, the `steps` list |
 | what Escape and M do, where closing a page goes | `GameFlow.UpdatePauseKeys()`, `GameFlow.ClosePausePage()` |
@@ -795,7 +796,12 @@ back toward the target.
 
 ### Hull and destruction
 - `Submarine` implements `IHittable`: `Hit()` subtracts `Damage` from the hull, adds `Push` to the
-  velocity, then the sub is invulnerable for `invulnerableTime` (the hull blinks).
+  velocity, then the sub is invulnerable for `invulnerableTime` (the hull blinks, tinted red by `hitBlinkColor`
+  right after the hit and fading back to normal by the end, like the hits in the Air & hull tutorial).
+- Low hull shows on the sub itself (only looks, `Submarine.Visuals.cs`): below `leakBelowHull` (35%) the hull art
+  changes to **Hurt Hull Sprite** (`Art/Submarine/hurt_submarine_sprite.png`, same size and pivot as the normal
+  art) and air leaks out of a crack. One threshold for both, so the sub looks damaged all at once; a refilled hull
+  shows the normal art again.
 - Contact damage is detected by the **Submarine** (`OnCollisionEnter2D` + `OnCollisionStay2D`), which calls
   `enemy.TryAttack(sub, contactPoint)`. The enemy decides: not while stunned, once per `attackCooldown`,
   pushes the sub away from the contact point, then `RecoilAfterAttack` (crab bounces back, worm doesn't).
@@ -1042,7 +1048,10 @@ says "dash".
   (see "Claw kinds" in the extraction section).
 - The player starts with **Gun + Harpoon** (the Sub prefab's weapons). The Torpedo and the Hook are bought in the
   skill tree. Until then, that slot holds one weapon, and the base's weapon picker shows the locked weapon greyed out
-  ("Unlock it in Upgrades"). When the base opens, a locked weapon on the sub (from an old save file, or put on the
+  ("Unlock it in Upgrades"). **Buying it puts it on the sub** (team decision): each slot has only two weapons, so
+  the empty place can only take that one, and the player shouldn't have to add it by hand. `BaseScreen` fills every
+  empty place with an unlocked weapon of that kind the sub doesn't carry, right after the purchase and whenever the
+  base opens. When the base opens, a locked weapon on the sub (from an old save file, or put on the
   Sub prefab) is taken off and its place left empty.
 
 **Skill tree: three branches, three rows**
@@ -1059,8 +1068,8 @@ says "dash".
 
 | Row   | Stun | Extraction | Dash |
 |-------|------|------------|------|
-| 0 m   | **Rapid fire** (15): Gun `fireCooldown` 0.2 → 0.15 s | **Hook** (20): unlocks the Hook | **Dash** (10): unlocks the dash |
-| 100 m | **Torpedo** (45): unlocks the Torpedo | **Long line** (40): `clawRange` 9 → 11, both weapons | **Thrusters** (40): `dodgeCooldown` 1.2 → 0.95 s |
+| 0 m   | **Rapid fire** (10): Gun `fireCooldown` 0.2 → 0.15 s | **Hook** (12): unlocks the Hook | **Dash** (5): unlocks the dash |
+| 100 m | **Torpedo** (30): unlocks the Torpedo | **Long line** (25): `clawRange` 9 → 11, both weapons | **Thrusters** (25): `dodgeCooldown` 1.2 → 0.95 s |
 | 180 m | **Heavy shot** (80): Torpedo `stun` 35 → 45 | **Winch** (80): Hook `recoveryBoost` 3 → 4.5 | **Reflex** (80): dodge window +0.1 s for every creature |
 
 (cost in salvage in brackets)
@@ -1080,8 +1089,8 @@ says "dash".
 
 |        | Start | Lv 1 | Lv 2 | Lv 3 |
 |--------|-------|------|------|------|
-| Hull   | 100   | 125 (20) | 150 (45) | 175 (80) |
-| Oxygen | 90 s  | 150 s (15, needs 60 m) | 250 s (40, needs 120 m) | 450 s (80, needs 180 m) |
+| Hull   | 100   | 125 (10) | 150 (30) | 175 (80) |
+| Oxygen | 90 s  | 150 s (8, needs 60 m) | 250 s (25, needs 120 m) | 450 s (80, needs 180 m) |
 
 - Levels are bought in order. Hull levels need only salvage.
 - **Oxygen levels also need a depth record.** Each record can be reached with the air of the level before,
@@ -1091,14 +1100,20 @@ says "dash".
 - Lv 3 (175 hull, 450 s) matches the values from the 2026-11-17 playtest.
 
 **Salvage changes that go with this**
-- `EnemyData.salvageAmount`: **Crab 3 → 6, Worm 8 → 12** (Coral stays 3). At 3, a crab pays the same as a coral but
-  its duel takes about twice as long, so the Hook barely raised income.
+- `EnemyData.salvageAmount`: **Crab 3 → 6, Worm 8 → 12, Coral 4**. At 3, a crab paid the same as a coral but its
+  duel takes about twice as long, so the Hook barely raised income.
 
 **Where the numbers come from:** a simulation of Zone 1 built from its real room assets (per room about 1.25
 coral, 0.66 crab, 0.41 worm; Zone 1 has no fish), with a player who buys whatever is affordable after each dive.
 It gives **about 15 dives (14–17) to buy everything**, roughly an hour: Oxygen Lv 1 after dive 1, the Hook by dive
 3, row 3 around dive 8. Fight times and duel win rates are guesses, and hull damage is not simulated, so the
 numbers need a playtest. Cores paying more with depth (planned) would speed this up.
+
+**Cheaper first two rows (team decision, after playtest feedback):** teammates found early upgrades too expensive.
+An early dive (90 s of air, Harpoon only, so coral only) brings in roughly 10–20 salvage, and row 2 cost 40–45 while
+income was still about that low. Rows 1 and 2 and hull/oxygen levels 1 and 2 were lowered (to the prices in the
+tables above); row 3 and level 3 stay at 80, since by then the Hook and longer dives raise income. Buying everything
+now costs 580 salvage instead of 690. The dive count above was simulated with the old prices and was not re-run.
 
 ### How upgrades reach the game: values set when a dive starts (team decision)
 - **No modifier system.** Owned upgrades set plain values once, when a dive starts. Every script that reads a stat

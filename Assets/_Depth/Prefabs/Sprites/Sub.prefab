@@ -1139,6 +1139,7 @@ MonoBehaviour:
   invulnerableTime: 0.8
   maxOxygen: 90
   hullRenderer: {fileID: 7497631323752667718}
+  hurtHullSprite: {fileID: 21300000, guid: 45899d8218f362a4c957a3e7a1c50901, type: 3}
   facingSpeedThreshold: 0.3
   pullShake: 0.06
   thrusterBubbles: 30

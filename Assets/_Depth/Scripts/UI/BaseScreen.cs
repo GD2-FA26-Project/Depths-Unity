@@ -25,6 +25,8 @@ namespace Depths.UI
     ///
     /// Owns: the base menus, the weapon picker, the ShoreView / LoadoutView cameras, and the weapon picks (put on the sub).
     ///       When the base opens, it puts the saved loadout back on the sub (the weapons of the last dive).
+    ///       An unlocked weapon the sub doesn't carry goes into its slot's empty place by itself (when the base
+    ///       opens and right after buying it), since each slot has only two weapons to choose from.
     /// Never does: decide phases or control the sub (that is GameFlow). It only ASKS GameFlow.StartDive(),
     ///       GameFlow.BuyUpgrade() and GameFlow.ReturnToMainMenu(); it never takes salvage or marks an upgrade owned itself.
     ///       It only reads the Profile (GameFlow loads and saves it, and saves the loadout when the dive starts).
@@ -235,6 +237,7 @@ namespace Depths.UI
             CheckWeaponIds();
             PutSavedLoadoutOnSub();
             RemoveLockedWeaponsFromSub();
+            FillEmptyPlaces();
             FindWeaponSlots(root);
             ClosePicker();
             OpenMenu();
@@ -355,6 +358,49 @@ namespace Depths.UI
                     sub.SetWeapon(WeaponKind.Extraction, i, null);
                 }
             }
+        }
+
+        // Every empty place on the sub gets an unlocked weapon of its slot's kind that the sub doesn't carry yet
+        // (the first one in weaponChoices). Each slot has only two weapons, so this is simply "the Torpedo / the
+        // Hook goes on as soon as it's unlocked": the player never has to add it in the loadout by hand. Runs when
+        // the base opens (also fixes a save where the place was left empty) and right after a purchase. A place
+        // can only be empty when no such weapon is left, so it never overrides a pick the player made.
+        private void FillEmptyPlaces()
+        {
+            FillEmptyPlaces(WeaponKind.Stun);
+            FillEmptyPlaces(WeaponKind.Extraction);
+        }
+
+        private void FillEmptyPlaces(WeaponKind kind)
+        {
+            for (int i = 0; i < Submarine.WeaponsPerSlot; i++)
+            {
+                if (sub.GetWeapon(kind, i) != null)
+                {
+                    continue;
+                }
+                foreach (WeaponData weapon in weaponChoices)
+                {
+                    if (weapon != null && weapon.kind == kind && !IsWeaponLocked(weapon) && !SlotCarries(kind, weapon))
+                    {
+                        sub.SetWeapon(kind, i, weapon);
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Whether any place of this slot (Q or E) has this weapon.
+        private bool SlotCarries(WeaponKind kind, WeaponData weapon)
+        {
+            for (int i = 0; i < Submarine.WeaponsPerSlot; i++)
+            {
+                if (sub.GetWeapon(kind, i) == weapon)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         // Whether the UpgradeTree still keeps this weapon locked. Without an UpgradeTree nothing is locked.
@@ -728,14 +774,19 @@ namespace Depths.UI
         }
 
         // BUY: only a request. GameFlow checks the rules again, takes the salvage and saves; then every card shows
-        // its new state (buying one can open another, e.g. Hull level 2 after level 1).
+        // its new state (buying one can open another, e.g. Hull level 2 after level 1). An upgrade that unlocks a
+        // weapon (Torpedo, Hook) also puts it on the sub, in its slot's empty place.
         private void BuySelectedUpgrade()
         {
             if (selectedUpgrade == null)
             {
                 return;
             }
-            GameFlow.Current.BuyUpgrade(selectedUpgrade);
+            if (GameFlow.Current.BuyUpgrade(selectedUpgrade) && selectedUpgrade.unlocksWeapon != null)
+            {
+                FillEmptyPlaces();
+                ShowAllWeaponSlots();
+            }
             ShowUpgradeStates();
         }
 

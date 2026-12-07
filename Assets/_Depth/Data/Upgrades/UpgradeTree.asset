@@ -17,7 +17,7 @@ MonoBehaviour:
     displayName: Rapid Fire
     description: Increases fire rate.
     column: 0
-    cost: 15
+    cost: 10
     depthNeeded: 0
     requires: 
     unlocksWeapon: {fileID: 0}
@@ -29,7 +29,7 @@ MonoBehaviour:
     displayName: Torpedo
     description: 'Unlocks the Torpedo: slow-firing, but inflicts large amounts of stun.'
     column: 0
-    cost: 45
+    cost: 30
     depthNeeded: 190
     requires: 
     unlocksWeapon: {fileID: 11400000, guid: ef9a377931bc71344a5074d56354faac, type: 2}
@@ -51,7 +51,7 @@ MonoBehaviour:
     displayName: Hook
     description: 'Unlocks the Hook: the only tool that can extract crabs and worms.'
     column: 1
-    cost: 20
+    cost: 12
     depthNeeded: 0
     requires: 
     unlocksWeapon: {fileID: 11400000, guid: 93cf6131718bcd24e957ec1767cbcb05, type: 2}
@@ -61,7 +61,7 @@ MonoBehaviour:
     displayName: Longer Line
     description: Extends the range of your extraction tools.
     column: 1
-    cost: 40
+    cost: 25
     depthNeeded: 190
     requires: 
     unlocksWeapon: {fileID: 0}
@@ -88,7 +88,7 @@ MonoBehaviour:
     displayName: Dash
     description: 'Unlocks the Dash: a quick burst of speed. Use it to get around faster, dodge lunges and stop escapes.'
     column: 2
-    cost: 10
+    cost: 5
     depthNeeded: 0
     requires: 
     unlocksWeapon: {fileID: 0}
@@ -101,7 +101,7 @@ MonoBehaviour:
     displayName: Thrusters
     description: Lowers the cooldown of the dash.
     column: 2
-    cost: 40
+    cost: 25
     depthNeeded: 190
     requires: dash
     unlocksWeapon: {fileID: 0}
@@ -125,7 +125,7 @@ MonoBehaviour:
     displayName: Hull Health Upgrade
     description: Take more damage before your hull breaks.
     column: 3
-    cost: 20
+    cost: 10
     depthNeeded: 0
     requires: 
     unlocksWeapon: {fileID: 0}
@@ -137,7 +137,7 @@ MonoBehaviour:
     displayName: Hull Health Upgrade 2
     description: Take more damage before your hull breaks.
     column: 3
-    cost: 45
+    cost: 30
     depthNeeded: 0
     requires: hull_1
     unlocksWeapon: {fileID: 0}
@@ -161,7 +161,7 @@ MonoBehaviour:
     displayName: Oxygen Tank Upgrade
     description: Grants more time for each dive.
     column: 4
-    cost: 15
+    cost: 8
     depthNeeded: 150
     requires: 
     unlocksWeapon: {fileID: 0}
@@ -173,7 +173,7 @@ MonoBehaviour:
     displayName: Oxygen Tank Upgrade 2
     description: Grants more time for each dive.
     column: 4
-    cost: 40
+    cost: 25
     depthNeeded: 210
     requires: oxygen_1
     unlocksWeapon: {fileID: 0}
