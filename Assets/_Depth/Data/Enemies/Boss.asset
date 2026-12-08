@@ -23,7 +23,7 @@ MonoBehaviour:
   stunThreshold: 400
   stunDuration: 60
   stunDecayPerSecond: 0
-  extractedBy: 0
+  extractedBy: 1
   salvageAmount: 300
   sinkSpeed: 0.6
   fadeTime: 3

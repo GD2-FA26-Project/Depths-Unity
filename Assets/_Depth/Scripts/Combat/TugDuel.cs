@@ -460,7 +460,7 @@ namespace Depths.Combat
             {
                 Vector2 velocity = phaseRun.GetFreeVelocity();
                 creatureSpeed = Vector2.Dot(velocity, awayFromCore); // So the rope rules carry on smoothly after it.
-                enemy.MoveInTug(velocity, aiming, aimPoint);
+                enemy.MoveInTug(velocity, aiming, aimPoint, true);
                 return;
             }
 
@@ -485,7 +485,7 @@ namespace Depths.Combat
                 surgeHitting = false; // The creature eases off, so a missed surge is over.
             }
             creatureSpeed = newSpeed;
-            enemy.MoveInTug(awayFromCore * creatureSpeed, aiming, aimPoint);
+            enemy.MoveInTug(awayFromCore * creatureSpeed, aiming, aimPoint, false);
         }
 
         // How directly the player is steering away from the creature: 1 = straight away, 0 = sideways or no keys.

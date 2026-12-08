@@ -20,8 +20,8 @@ MonoBehaviour:
   - name: two crabs
     weight: 1
     enemies:
-    - {fileID: 9180693140582611130, guid: 4aac596e3c7914964877104d3da0caba, type: 3}
-    - {fileID: 9180693140582611130, guid: 4aac596e3c7914964877104d3da0caba, type: 3}
+    - {fileID: 3922691886896302479, guid: 5a9990f74a53b2b45976b00aded10a88, type: 3}
+    - {fileID: 3922691886896302479, guid: 5a9990f74a53b2b45976b00aded10a88, type: 3}
   - name: worm and fish
     weight: 1
     enemies:

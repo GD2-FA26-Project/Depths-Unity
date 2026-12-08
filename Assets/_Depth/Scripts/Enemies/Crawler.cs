@@ -1,4 +1,7 @@
+using System.Collections.Generic;
+using Depths.Combat;
 using Depths.Player;
+using Depths.World;
 using UnityEngine;
 
 namespace Depths.Enemies
@@ -34,6 +37,17 @@ namespace Depths.Enemies
     ///               it. Instead it checks every physics step whether it overlaps the sub, and if so attacks like
     ///               any enemy (Enemy.TryAttack: damage, push away from its centre, attack cooldown, never while
     ///               stunned). A hit doesn't stop a leap. Weapon shots still hit it.
+    ///   - Extraction (the Hook, both ways; team design):
+    ///               stunned in the air, it is a free pull, like the fish and coral: the duel uses Air Tug Profile.
+    ///               Stunned on the wall, it fights with the Tug Profile in its data, and walks its rail: away from
+    ///               the sub when it wins ground (a surge = a dash along the wall), dragged back when the player
+    ///               does (see WalkOnRope). It keeps facing the way it did when caught, so the hooked core never
+    ///               swings to its other side. Its charge is its leap: through the charge's wind-up (the duel's
+    ///               purple glow and effects) it crouches; when the charge starts it leaps along the
+    ///               charge's line and flies on until it lands on the next wall, whatever the duel says meanwhile.
+    ///               A leap past the rope's length yanks the sub along (team decision). A hit is a ram as usual
+    ///               (it overlaps the sub: Enemy.IsTouching), but it flies on.
+    ///               Extracted, it sinks like any creature: walls stop it, so it falls off the wall it was on.
     ///   - Animation: idle frames loop all the time (Enemy). The attack frames follow the leap, not the clock:
     ///               the first Wind Up Frames (crouching) spread over the wind-up and hold during the aim lock, the
     ///               last frame (landed) shows during Land Pause, and the ones in between spread over the flight.
@@ -47,7 +61,8 @@ namespace Depths.Enemies
     ///
     /// Prefab setup:
     ///   Crawler         Layer Enemy. Crawler component (Data assigned). Rigidbody2D (the code makes it Kinematic,
-    ///   │               no gravity, free to rotate). A CircleCollider2D (not a trigger).
+    ///   │               no gravity, free to rotate). A CircleCollider2D (not a trigger). An AudioSource (Play On
+    ///   │               Awake off) for the Jump Sound, Audio/Crawler_Jump_Sound.
     ///   ├── Visuals     SpriteRenderer. The art standing upright, feet down, facing right (or untick Art Faces Right).
     ///   │               In the Crawler's Art Parts: this renderer, Idle Frames crawler_sprite_*, Attack Frames
     ///   │               crawler_attack_0000-0007 in order, Stunned Sprite crawler_stunned.
@@ -126,6 +141,27 @@ namespace Depths.Enemies
         [Tooltip("The color once its aim is locked, and while it flies.")]
         [SerializeField] private Color aimedColor = new Color(1f, 0.15f, 0.15f, 1f);
 
+        [Header("Crawler jump sound and bubbles (every jump: attack, charge on the rope, back to a wall)")]
+        [Tooltip("Plays the jump sound. Empty = the AudioSource on this object, if it has one.")]
+        [SerializeField] private AudioSource audioSource;
+
+        [Tooltip("The sound when it jumps (Audio/Crawler_Jump_Sound). Empty = silent.")]
+        [SerializeField] private AudioClip jumpSound;
+
+        [Tooltip("How loud the jump sound is. 1 = the clip's own loudness.")]
+        [Range(0f, 1f)]
+        [SerializeField] private float jumpVolume = 0.6f;
+
+        [Tooltip("How many bubbles it leaves behind per unit it flies. 0 = no wake. A puff of bubbles at the take-off " +
+                 "always plays.")]
+        [Min(0f)]
+        [SerializeField] private float flightBubbles = 2f;
+
+        [Header("Crawler extraction")]
+        [Tooltip("How it fights the claw when it was stunned in the air (floating, off the wall): a free pull, " +
+                 "e.g. CoralTug. Stunned on the wall it uses the Tug Profile in its data. Empty = always the data's.")]
+        [SerializeField] private TugProfile airTugProfile;
+
         [Header("Crawler leap animation")]
         [Tooltip("How many of the first attack frames are the wind-up (crouching on the wall). The last attack " +
                  "frame is the landing; the ones in between are the flight.")]
@@ -145,8 +181,15 @@ namespace Depths.Enemies
         // The name of the child that holds the art (the same name Enemy looks for).
         private const string VisualsName = "Visuals";
 
+        // The layer of the weak points (cores): they are mirrored with the art.
+        private const string CoreLayerName = "Core";
+
         // How many directions it looks in for the nearest wall (at the start, and when flying back to a wall).
         private const int GrabRays = 24;
+
+        // On the rope, on the wall: where the wall runs nearly across the rope, it still gets away at least as if
+        // the wall ran this much along it (0.35 = up to about 3 times faster along the wall than the duel's speed).
+        private const float MinRopeAlignment = 0.35f;
 
         // Awake in open water, it looks this far for a wall to fly back to, in units (a whole room).
         private const float ReturnRange = 40f;
@@ -190,6 +233,10 @@ namespace Depths.Enemies
         private int walkDirection = 1;   // +1 = toward higher points, -1 = back
         private bool onRail;             // false = off the wall: floating limp, or flying back to a wall
         private bool warnedNoWall;       // the "no wall in reach" warning was shown (only once)
+        private int ropeAwayDirection = 1;   // on the rope: the way along the rail that leads away from the sub
+        private bool wasTugMovingFreely;     // on the rope: the duel moved it freely last step (so a charge starts once)
+        private bool tugAiming;              // on the rope: a charge's wind-up, before the charge (crouching)
+        private float tugAimStart;           // on the rope: when that wind-up began (a Time.time value)
 
         private float patrolTimer;       // seconds left in this walk or stop
         private bool patrolPaused;       // stopping right now
@@ -213,10 +260,13 @@ namespace Depths.Enemies
         private float flightLength;      // flying: the whole flight, in units
         private float flightDone;        // flying: how far it has flown, in units
         private float landedUntil;       // the landing frame shows until this time (a Time.time value)
+        private float trailOwed;         // flying: the part of a wake bubble left over between steps (Effects.Trail)
         private bool artFacingRight = true;   // which way it looks, as the player sees it (relative to its body)
 
         private int wallMask;
         private SpriteRenderer[] artRenderers;
+        private Transform[] artFollowers;      // the cores and the effects on the art: mirrored with it (FlipArt)
+        private Vector3[] artFollowerHomes;    // where each sits in the prefab
         private Collider2D[] bodyColliders;   // every collider of the crawler (body and cores), for the touch check
         private Submarine touchedSub;         // the sub whose collider is remembered below
         private Collider2D touchedSubCollider;
@@ -250,6 +300,12 @@ namespace Depths.Enemies
             else
             {
                 artRenderers = new SpriteRenderer[0];
+            }
+            FindArtFollowers(visuals);
+
+            if (audioSource == null)
+            {
+                audioSource = GetComponent<AudioSource>();   // the prefab's own, if the field was left empty
             }
         }
 
@@ -305,6 +361,8 @@ namespace Depths.Enemies
         protected override void StunnedMovement()
         {
             stalking = false;
+            wasTugMovingFreely = false;   // a duel always starts from a stun: start it fresh
+            tugAiming = false;
             if (leap == Leap.Flying)
             {
                 GoLimp();
@@ -323,6 +381,104 @@ namespace Depths.Enemies
         // It holds on to the wall: no bounce after hitting the sub.
         protected override void RecoilAfterAttack(Vector2 pushDirection)
         {
+        }
+
+        // On the rope. On the wall it walks its rail (WalkOnRope). Floating (caught in the air): it moves as the duel
+        // says, and walls stop it (Enemy's way).
+        // The charge is its leap: while the phase aims (purple, from the TugProfile's looks) it crouches; the moment the charge itself starts, it leaps along the charge's line until it hits rock, and
+        // flies on to that wall whatever the duel says meanwhile (a ram, the charge ending), like its normal leap.
+        protected override void TugMovement(Vector2 velocity, bool aiming, Vector2 aimPoint)
+        {
+            bool free = IsTugMovingFreely();
+            bool chargeStarted = free && !wasTugMovingFreely;
+            wasTugMovingFreely = free;
+
+            if (leap == Leap.Flying)
+            {
+                Fly();
+                return;
+            }
+
+            if (onRail)
+            {
+                if (chargeStarted && LeapAlong(velocity))
+                {
+                    return;
+                }
+
+                bool crouching = aiming && !free;
+                if (crouching && !tugAiming)
+                {
+                    tugAimStart = Time.time;   // the wind-up just began
+                }
+                tugAiming = crouching;
+
+                WalkOnRope(velocity);
+                PlaceOnRail();
+                return;
+            }
+            SetLimp(true);
+            base.TugMovement(velocity, aiming, aimPoint);
+        }
+
+        // While its own leap carries it on the rope, the duel isn't moving it: count only where it really goes
+        // (TugDuel's wall rule must not count the player's pull as ground won while it flies off).
+        public override bool IsHoldingOn()
+        {
+            return IsTugged() && leap == Leap.Flying;
+        }
+
+        // Extracted: it lets go of the wall (or stops its leap) and sinks like any creature. Limp (Dynamic), so walls
+        // stop it.
+        protected override void SinkMovement()
+        {
+            if (leap != Leap.None)
+            {
+                leap = Leap.None;
+                ShowAttackWarning(0f, aimedColor);
+            }
+            onRail = false;
+            SetLimp(true);
+            base.SinkMovement();
+        }
+
+        // On the rope, the charge starts: leaps along its line (velocity's direction) to the first rock it meets.
+        // Returns false (it doesn't leap) when that line meets no rock it can land on within ReturnRange.
+        private bool LeapAlong(Vector2 velocity)
+        {
+            if (velocity.sqrMagnitude < 0.0001f)
+            {
+                return false;
+            }
+            RaycastHit2D hit = Physics2D.Raycast(body.position, velocity.normalized, ReturnRange, wallMask);
+            if (hit.collider == null || hit.distance < footHeight)
+            {
+                return false;   // no rock, or only its own wall right in front of it
+            }
+            if (!(hit.collider is PolygonCollider2D) && !(hit.collider is BoxCollider2D))
+            {
+                return false;
+            }
+            if (Physics2D.OverlapPoint(hit.point + hit.normal * BuriedProbe, wallMask) != null)
+            {
+                return false;
+            }
+            tugAiming = false;
+            landingRock = hit.collider;
+            landingPoint = hit.point;
+            landingNormal = hit.normal;
+            TakeOff();
+            return true;
+        }
+
+        // Caught in the air (floating), it is a free pull; on the wall it fights (see Extraction in the summary).
+        public override TugProfile GetTugProfile()
+        {
+            if (!onRail && airTugProfile != null)
+            {
+                return airTugProfile;
+            }
+            return base.GetTugProfile();
         }
 
         // ---------------------------------------------------------------- Patrol
@@ -571,12 +727,32 @@ namespace Depths.Enemies
             flightStartAngle = body.rotation;
             flightEndAngle = Mathf.Atan2(landingNormal.y, landingNormal.x) * Mathf.Rad2Deg - 90f;
             leap = Leap.Flying;
+
+            // Every jump (an attack, the charge on the rope, flying back to a wall): the splat and a puff of
+            // bubbles kicked back against the jump.
+            Effects.Play(EffectType.Bubbles, flightStart, flightEnd - flightStart, 1f);
+            if (audioSource != null && jumpSound != null)
+            {
+                audioSource.PlayOneShot(jumpSound, jumpVolume);
+            }
+            trailOwed = 0f;
             Fly();
+        }
+
+        // Where the body is along the flight now (flightDone units from the start), in world space.
+        private Vector2 GetFlightPoint()
+        {
+            if (flightLength <= 0.001f)
+            {
+                return flightEnd;
+            }
+            return Vector2.Lerp(flightStart, flightEnd, Mathf.Clamp01(flightDone / flightLength));
         }
 
         // One physics step of the flight: straight on toward the landing, turning its feet toward the rock on the way.
         private void Fly()
         {
+            Vector2 wasAt = GetFlightPoint();
             flightDone += leapSpeed * Time.fixedDeltaTime;
             float progress = 1f;
             if (flightLength > 0.001f)
@@ -586,10 +762,12 @@ namespace Depths.Enemies
 
             // It turns in the first half of the flight, so its feet face the rock well before it lands.
             float turn = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(progress * 2f));
+            Vector2 nowAt = Vector2.Lerp(flightStart, flightEnd, progress);
             body.linearVelocity = Vector2.zero;   // hits don't push it off its line
             body.angularVelocity = 0f;
-            body.MovePosition(Vector2.Lerp(flightStart, flightEnd, progress));
+            body.MovePosition(nowAt);
             body.MoveRotation(Mathf.LerpAngle(flightStartAngle, flightEndAngle, turn));
+            Effects.Trail(wasAt, nowAt, flightBubbles, ref trailOwed);   // a wake of bubbles behind it
 
             if (progress >= 1f)
             {
@@ -699,6 +877,55 @@ namespace Depths.Enemies
             }
         }
 
+        // ---------------------------------------------------------------- On the rope, on the wall
+
+        // The duel wants the creature to move along the rope (toward the sub or away from it). On the wall it can
+        // only walk its rail, so it walks the way that does the same to its distance from the sub:
+        //   - getting away (the creature wins ground, a surge): fast enough that its distance grows as quickly as
+        //     the duel wants, even where the wall runs across the rope (up to 1 / MinRopeAlignment times faster);
+        //   - dragged in (the player wins ground): only the part of the pull that runs along the wall, so it
+        //     slides toward the spot closest to the sub and stops there instead of rocking back and forth. Where
+        //     it can't come closer, the duel still counts the player's pull, as for a creature pinned against a
+        //     wall (see TugDuel, THE TUG BAR).
+        // It keeps facing the way it did when caught (see PlaceOnRail), so the hooked core never swings sides.
+        // Buried rock ahead stops it, like the end of the wall.
+        // velocity: what the duel wants, in world space, in units per second.
+        private void WalkOnRope(Vector2 velocity)
+        {
+            Transform core = GetTugCore();
+            Vector2 from = core != null ? (Vector2)core.position : body.position;
+            Vector2 toSub = Vector2.right;
+            if (Submarine.Current != null)
+            {
+                toSub = ((Vector2)Submarine.Current.transform.position - from).normalized;
+            }
+
+            float wanted = Vector2.Dot(velocity, toSub);   // + = toward the sub, - = away
+            Vector2 tangent = GetRailTangent(railPosition);
+            float alignment = Vector2.Dot(tangent, toSub); // how much walking "forward" on the rail closes in
+
+            // Along the rail, the way that leads away from the sub. Where the wall runs straight across the rope
+            // either way does, so it keeps the way it had, instead of flipping every step.
+            if (Mathf.Abs(alignment) > MinRopeAlignment * 0.5f)
+            {
+                ropeAwayDirection = alignment > 0f ? -1 : 1;
+            }
+
+            float railSpeed;   // along the rail, + = away from the sub
+            if (wanted < 0f)
+            {
+                railSpeed = -wanted / Mathf.Max(Mathf.Abs(alignment), MinRopeAlignment);
+            }
+            else
+            {
+                railSpeed = -wanted * Mathf.Abs(alignment);
+            }
+
+            walkDirection = railSpeed >= 0f ? ropeAwayDirection : -ropeAwayDirection;
+            StepAlongRail(Mathf.Abs(railSpeed) * Time.fixedDeltaTime);
+            // Doesn't place the body: call PlaceOnRail.
+        }
+
         // ---------------------------------------------------------------- Off the wall (shot out of the air)
 
         // Stunned in mid-air: the flight stops and it floats, carried on a little by its speed.
@@ -767,6 +994,13 @@ namespace Depths.Enemies
             int lastWindUp = Mathf.Min(windUpFrames, count) - 1;
             int landing = count - 1;
 
+            // On the rope, a charge's wind-up: it crouches over Wind Up Time, then holds the crouch.
+            if (leap == Leap.None && IsTugged() && tugAiming)
+            {
+                float crouched = (Time.time - tugAimStart) / Mathf.Max(windUpTime, 0.01f);
+                return Mathf.Clamp(Mathf.FloorToInt(crouched * (lastWindUp + 1)), 0, lastWindUp);
+            }
+
             if (leap == Leap.WindUp)
             {
                 float done = 1f - leapTimer / Mathf.Max(windUpTime, 0.01f);   // 0 = just started, 1 = over
@@ -810,6 +1044,45 @@ namespace Depths.Enemies
                 artRenderers[i].flipX = mirror != turnOver;
                 artRenderers[i].flipY = turnOver;
             }
+
+            // The cores and the effects placed on the art (Stun Effect, Surge Shine) go to the other side with it.
+            // Only for facing: the upside-down jump frames last a moment in the air, and moving a core then would
+            // jolt the rope during a duel.
+            for (int i = 0; i < artFollowers.Length; i++)
+            {
+                Vector3 home = artFollowerHomes[i];
+                artFollowers[i].localPosition = new Vector3(mirror ? -home.x : home.x, home.y, home.z);
+            }
+        }
+
+        // Finds what must stay on the art when it is mirrored: the cores (children of this object on the Core
+        // layer) and everything placed under Visuals (Stun Effect, Surge Shine), and remembers where each sits in
+        // the prefab (where the art faces Art Faces Right).
+        private void FindArtFollowers(Transform visuals)
+        {
+            List<Transform> found = new List<Transform>();
+            int coreLayer = LayerMask.NameToLayer(CoreLayerName);
+            foreach (Transform child in transform)
+            {
+                if (child.gameObject.layer == coreLayer)
+                {
+                    found.Add(child);
+                }
+            }
+            if (visuals != null)
+            {
+                foreach (Transform child in visuals)
+                {
+                    found.Add(child);
+                }
+            }
+
+            artFollowers = found.ToArray();
+            artFollowerHomes = new Vector3[artFollowers.Length];
+            for (int i = 0; i < artFollowers.Length; i++)
+            {
+                artFollowerHomes[i] = artFollowers[i].localPosition;
+            }
         }
 
         // Turns the art to face a point (it doesn't move).
@@ -849,8 +1122,13 @@ namespace Depths.Enemies
             body.MoveRotation(angle);
 
             // The body's own right, after turning: walking that way = facing right (drawn in FlipArt).
-            Vector2 right = new Vector2(up.y, -up.x);
-            artFacingRight = Vector2.Dot(tangent * walkDirection, right) > 0f;
+            // Not on the rope: turning round would swing the hooked core (and the rope's end) to its other side,
+            // which the duel would count as the core moving. It keeps the way it faced when caught.
+            if (!IsTugged())
+            {
+                Vector2 right = new Vector2(up.y, -up.x);
+                artFacingRight = Vector2.Dot(tangent * walkDirection, right) > 0f;
+            }
         }
 
         // Looks in every direction for the nearest wall it can walk on (cave or greybox), not buried.

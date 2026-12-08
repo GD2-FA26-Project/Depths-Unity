@@ -70,7 +70,7 @@ namespace Depths.Core
     ///   - the popups that open by themselves, once per game start (each has a tick box, to switch it off while
     ///     developing): the main menu and the intro before the base
     ///   - who controls the sub: GameFlow at the base, during the launch, while paused and after the dive;
-    ///     the player during the dive
+    ///     the player during the dive, except while something holds the sub (HoldSub / ReleaseSub, e.g. a boss intro)
     ///   - when the run starts (full hull and air)
     ///   - the tutorial (see ARCHITECTURE.md, "The tutorial level"): whether a dive launches into the tutorial rooms
     ///     or (once beaten) fades straight to Zone 1's entrance, and beating it: reaching Zone 1's entrance room
@@ -106,7 +106,9 @@ namespace Depths.Core
     ///   - TutorialGuide: watches the tutorial dive and asks for cards with ShowTutorialCards(). Reads
     ///                    GetPhase(), IsPaused() and IsTutorialDone().
     ///   - MapScreen:     shown while GetPausePage() is Map. Its CLOSE button asks for ClosePausePage().
-    ///   - Submarine:     doesn't know GameFlow exists. GameFlow controls it with SetPlayerControl /
+    ///   - BossCamera:    the boss room's entrance trigger. Asks for HoldSub() during the boss intro and
+    ///                    ReleaseSub() when the fight begins.
+    ///   - Submarine:    doesn't know GameFlow exists. GameFlow controls it with SetPlayerControl /
     ///                    SetAutoSteering / SetAutoPath / PlaceAt / StartRun / RefillHullAndAir and checks
     ///                    IsDestroyed() every frame.
     ///   - DiveExit:      doesn't know GameFlow exists. GameFlow asks it whether the sub is at an exit.
@@ -231,6 +233,7 @@ namespace Depths.Core
         private bool launchFadingOut;     // Launching to Zone 1: the screen is going black (since fadeOutStartTime)
         private Vector2 launchPathEnd;    // Launching: the last point of the launch path
         private bool subHasLeftExit;      // Diving: the sub has been outside every exit since the dive began
+        private bool subHeld;             // Diving: something in the world holds the sub for a moment (HoldSub), e.g. a boss intro
         private float resultsTime;        // DiveEnding: when the results popup opens (a Time.time value)
         private float fadeInStartTime;    // when this scene started (a Time.unscaledTime value): the screen fades in from black
         private float fadeOutStartTime;   // ReturningToBase, or the launch to Zone 1: when the screen starts going black (a Time.unscaledTime value)
@@ -703,8 +706,49 @@ namespace Depths.Core
             }
 
             pausePage = PausePage.None;
-            // Diving: the player gets the sub back. At the base (tutorial cards after a purchase) there is nothing to give back.
-            if (phase == GamePhase.Diving)
+            // Diving: the player gets the sub back, unless it is held (HoldSub; ReleaseSub gives it back then).
+            // At the base (tutorial cards after a purchase) there is nothing to give back.
+            if (phase == GamePhase.Diving && !subHeld)
+            {
+                sub.SetPlayerControl(true);
+            }
+        }
+
+        /// <summary>
+        /// Asks to hold the sub for a moment during the dive, e.g. while a boss plays its intro. The player can't
+        /// steer, aim or fire, no air is used, and the sub coasts to a stop. The dive goes on (still Diving):
+        /// the game can be paused, and resuming keeps the sub held. ReleaseSub() gives it back.
+        /// The boss room's trigger (BossCamera) calls it. Ignored unless diving.
+        ///
+        /// Example:  GameFlow.Current.HoldSub();
+        /// </summary>
+        public void HoldSub()
+        {
+            if (phase != GamePhase.Diving)
+            {
+                return;
+            }
+
+            subHeld = true;
+            sub.SetPlayerControl(false);
+            sub.SetAutoSteering(Vector2.zero);   // No keys held: the sub coasts to a stop.
+        }
+
+        /// <summary>
+        /// Gives the sub back to the player after HoldSub(). If the game is paused right now, the player gets it
+        /// when the dive resumes. Ignored if the sub isn't held, or the dive has ended meanwhile.
+        ///
+        /// Example:  GameFlow.Current.ReleaseSub();
+        /// </summary>
+        public void ReleaseSub()
+        {
+            if (!subHeld)
+            {
+                return;
+            }
+
+            subHeld = false;
+            if (phase == GamePhase.Diving && !IsPaused())
             {
                 sub.SetPlayerControl(true);
             }

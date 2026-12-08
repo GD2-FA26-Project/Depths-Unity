@@ -11530,7 +11530,7 @@ GameObject:
   - component: {fileID: 4198523871569234961}
   - component: {fileID: 1852580401360141731}
   - component: {fileID: 8766605676214811491}
-  m_Layer: 14
+  m_Layer: 15
   m_Name: boss_camera_trigger
   m_TagString: Untagged
   m_Icon: {fileID: 0}

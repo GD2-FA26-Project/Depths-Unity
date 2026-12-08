@@ -17,6 +17,7 @@ namespace Depths.World
         EnemyHit,    // a shot hits a creature: bright sparks and a puff of bubbles
         Stunned,     // a creature's stun meter fills: a ring of sparks and bubbles bursting out around it
         Splash,      // something crosses the sea surface (the sub at launch): droplets thrown up, foam, bubbles below
+        Bubbles,     // a puff of bubbles, thrown back against the direction (a crawler kicking off the rock)
     }
 
     /// <summary>
@@ -155,6 +156,10 @@ namespace Depths.World
                          Random.Range(0.3f, 0.6f), StunSparkColor, 0f, 0f);
                 }
                 EmitBubbles(position, Vector2.zero, true, 10, 1f);
+            }
+            else if (type == EffectType.Bubbles)
+            {
+                EmitBubbles(position, back, allAround, Count(10, size), size);
             }
             else if (type == EffectType.Splash)
             {

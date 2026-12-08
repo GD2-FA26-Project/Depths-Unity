@@ -23,5 +23,11 @@ MonoBehaviour:
   stunThreshold: 100000
   stunDuration: 0
   stunDecayPerSecond: 100000
+  extractedBy: 0
   salvageAmount: 0
-  fleeDuration: 0
+  sinkSpeed: 0.6
+  fadeTime: 3
+  tugProfile: {fileID: 0}
+  coralFireRate: 3
+  coralAimErrorDegrees: 15
+  coralProjectileDamage: 10

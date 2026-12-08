@@ -122,7 +122,7 @@ Scripts/
 │   ├── Effects.cs            [static, no object] every particle: the pictures (dot, bubble, shard, drawn in code), one
 │   │                         shared lit material per picture, particle systems scripts Emit into (MakeSystem,
 │   │                         MakeBubbleSystem, MakeShardSystem), and the one-off effects anything plays in one line:
-│   │                         Effects.Play(WallHit / EnemyHit / Stunned / Splash, point, direction, size), Effects.Trail
+│   │                         Effects.Play(WallHit / EnemyHit / Stunned / Splash / Bubbles, point, direction, size), Effects.Trail
 │   │                         (a wake); the steady ones called every frame: Effects.Seep (rock bubbles), Effects.Spores, Effects.Ash.
 │   │                         No bubble above the sea surface (Effects.SurfaceY = 0). Used by Projectile, the enemy
 │   │                         bullets, Enemy (stunned), Coral (spores), Room (seeps), Submarine (its bubbles, the launch
@@ -888,8 +888,29 @@ back toward the target.
     turns Dynamic: it drifts a little, walls stop it, hits push it). Awake again in open water it flies straight to
     the nearest wall (the leap's flight, no wind-up, not an attack).
   - **Animation:** the leap picks the attack frame (`Enemy.ShowAttackFrame`), see "Creature animation" in section 8.
-  - Extraction (planned): `TugDuel` judges charge hits by real collider contact (`Enemy.IsTouching`), which the
-    crawler doesn't have with the sub; to decide when its duel is designed.
+    The art faces where it walks by flipping the picture, and **what sits on the art goes with it**: the cores
+    (children on the Core layer) and everything under Visuals (Stun Effect, Surge Shine) have their x mirrored, so
+    the claw latches where the gem is drawn. Not for the upside-down jump frames: they last a moment in the air,
+    and moving a core then would jolt the rope in a duel.
+  - **Extraction (team design), the Hook either way:**
+    - Stunned in the air (floating): a free pull, like the fish and coral. `Enemy.GetTugProfile` is virtual and
+      the crawler returns its **Air Tug Profile** (e.g. `CoralTug`) while it isn't on a wall.
+    - Stunned on the wall: its data's Tug Profile, and it walks its rail during the duel. The duel's speed along
+      the rope becomes a walk along the wall that changes its distance to the sub the same way: getting away it
+      walks fast enough to match (up to about 3× along a wall that runs across the rope); dragged in it only
+      takes the part along the wall, so it settles at the spot closest to the sub, where the duel's wall rule
+      still counts the player's pull. It keeps facing the way it did when caught: turning round would swing the
+      hooked core to its other side (see the next point), which the duel would count as the core moving.
+    - **Its charge is its leap:** through the charge's wind-up (the duel's purple glow and effects) it crouches;
+      when the charge starts (`Enemy.IsTugMovingFreely`, passed in by `MoveInTug`) it leaps along
+      the charge's line to the first rock and flies on to that wall whatever the duel says meanwhile. While it
+      flies it counts as holding on (`IsHoldingOn`), so the bar only counts where it really goes. A leap past the
+      rope's length yanks the sub along (team decision: the rope's normal max-stretch rule). A ram is judged by
+      `Enemy.IsTouching`, which also counts an overlap, since the crawler never makes contact with the sub.
+    - Extracted, it lets go (Dynamic) and sinks, walls stopping it.
+  - **Every jump** (attack, the charge on the rope, flying back to a wall) plays the same take-off: the splat
+    (`Audio/Crawler_Jump_Sound`, from an AudioSource on the prefab), a puff of bubbles kicked back against the jump
+    (`Effects.Play(Bubbles)`) and a wake of bubbles along the flight (`Effects.Trail`). One place: `TakeOff`.
 
 ### Hull and destruction
 - `Submarine` implements `IHittable`: `Hit()` subtracts `Damage` from the hull, adds `Push` to the

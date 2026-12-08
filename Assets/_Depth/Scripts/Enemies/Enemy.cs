@@ -174,6 +174,7 @@ namespace Depths.Enemies
         private float attackWarning;  // off the rope: 0 = no attack coming, 1 = fully in the warning color
         private Color attackWarningColor;
         private int chosenAttackFrame = -1;   // the attack frame the species picked (ShowAttackFrame); -1 = none
+        private bool tugMovingFreely;  // on the rope: a phase moves it on its own right now (see MoveInTug)
         private bool tugLooksShown;   // the art has been moved and must be put back after the duel
         private float shakeSeed;      // so two creatures don't shake in step
         private GameObject surgeShine;   // the Surge Shine child, or null if the prefab has none
@@ -269,7 +270,7 @@ namespace Depths.Enemies
         /// The push is always applied. The stun is added to the stun meter, unless already stunned.
         /// Being hit makes an idle enemy start chasing. A sinking (extracted) enemy ignores hits.
         /// </summary>
-        public void Hit(HitInfo hit)
+        public virtual void Hit(HitInfo hit)
         {
             if (state == State.Sinking)
             {
@@ -358,7 +359,9 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
         }
 
         /// <summary>
-        /// Is any part of this enemy touching that collider? As of the last physics step.
+        /// Is any part of this enemy touching that collider? Touching = in contact as of the last physics step, or
+        /// overlapping it right now (for a creature that passes through the sub, like the Crawler, which never
+        /// makes contact).
         ///
         /// Example (in TugDuel):  enemy.IsTouching(subCollider)
         /// </summary>
@@ -369,6 +372,10 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
             for (int i = 0; i < colliders.Length; i++)
             {
                 if (colliders[i].IsTouching(other))
+                {
+                    return true;
+                }
+                if (colliders[i].enabled && other.enabled && colliders[i].Distance(other).isOverlapped)
                 {
                     return true;
                 }
@@ -401,10 +408,14 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
         }
 
         /// <summary>
-        /// How this enemy fights the claw in a tug of war.
+        /// How this enemy fights the claw in a tug of war. The Claw asks when it latches, and the duel keeps that
+        /// profile to the end. Default: the one in its EnemyData. A species that fights differently depending on
+        /// where it was caught overrides it (the Crawler: an easy pull when stunned in the air).
+        ///
+        /// Example (in Claw.Latch):  if (enemy.GetTugProfile() == null) { /* can't be extracted */ }
         /// </summary>
-        /// <returns>The profile from its EnemyData, or null if none is assigned.</returns>
-        public TugProfile GetTugProfile()
+        /// <returns>The profile, or null if none is assigned.</returns>
+        public virtual TugProfile GetTugProfile()
         {
             return data.tugProfile;
         }
@@ -427,15 +438,30 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
         /// <summary>
         /// Moves this enemy during a tug of war. Called by the TugDuel from FixedUpdate, every physics step.
         ///
-        /// Example (in TugDuel):  enemy.MoveInTug(awayFromCore * creatureSpeed, aiming, aimPoint);
+        /// Example (in TugDuel):  enemy.MoveInTug(awayFromCore * creatureSpeed, aiming, aimPoint, false);
         /// </summary>
         /// <param name="velocity">The velocity the duel wants, in units per second.</param>
         /// <param name="aiming">Does the playing phase want the creature to aim at a point (e.g. a charge)?
         /// False = no wish: the species faces its own way.</param>
         /// <param name="aimPoint">Where it aims, in world space. Only used while aiming is true.</param>
-        public void MoveInTug(Vector2 velocity, bool aiming, Vector2 aimPoint)
+        /// <param name="movingFreely">Is a phase moving it on its own, ignoring the rope (the charge itself)?
+        /// The species can ask with IsTugMovingFreely (e.g. the Crawler leaps then).</param>
+        public void MoveInTug(Vector2 velocity, bool aiming, Vector2 aimPoint, bool movingFreely)
         {
+            tugMovingFreely = movingFreely;
             TugMovement(velocity, aiming, aimPoint);
+        }
+
+        /// <summary>
+        /// Is a phase moving this creature on its own right now, ignoring the rope (the charge itself, after its
+        /// wind-up)? For species whose own move replaces it (e.g. the Crawler leaps). Call it in TugMovement.
+        ///
+        /// Example (in Crawler.TugMovement):  if (IsTugMovingFreely()) { /* leap */ }
+        /// </summary>
+        /// <returns>True during the free move, as the duel said on its last MoveInTug.</returns>
+        protected bool IsTugMovingFreely()
+        {
+            return tugMovingFreely;
         }
 
         /// <summary>
@@ -678,7 +704,7 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
         /// <param name="kick">The last big moment, fading: 1 = the biggest kick just happened, 0 = none.</param>
         protected virtual void PoseTugArt(bool tugged, float warning, float strain, float tiredness, float kick)
         {
-            TugProfile looks = data.tugProfile;
+            TugProfile looks = GetTugProfile();
             float shake = kick * looks.kickShake;
             float size = 1f;
             if (tugged)

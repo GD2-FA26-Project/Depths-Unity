@@ -28,14 +28,14 @@ namespace Depths.Enemies
         private float turnTimer;
 
         private int wallLayer;
-        private StunMeterBar stunMeterBar; // kept the right way round when the fish mirrors
+        private StunMeterBar stunBar; // kept the right way round when the fish mirrors
 
         protected override void Awake()
         {
             base.Awake();
 
             wallLayer = LayerMask.NameToLayer("Walls");
-            stunMeterBar = GetComponentInChildren<StunMeterBar>(true);
+            stunBar = GetComponentInChildren<StunMeterBar>(true);
 
             swimDirection = startSwimmingRight ? 1 : -1;
             turnTimer = turnInterval;
@@ -128,11 +128,11 @@ namespace Depths.Enemies
             scale.x = Mathf.Abs(scale.x) * swimDirection;
             transform.localScale = scale;
 
-            if (stunMeterBar != null)
+            if (stunBar != null)
             {
-                Vector3 barScale = stunMeterBar.transform.localScale;
+                Vector3 barScale = stunBar.transform.localScale;
                 barScale.x = Mathf.Abs(barScale.x) * swimDirection;
-                stunMeterBar.transform.localScale = barScale;
+                stunBar.transform.localScale = barScale;
             }
         }
     }

@@ -119,6 +119,10 @@ namespace Depths.World
         // The connected doors of the layout being planned.
         private readonly List<PlannedLink> plannedLinks = new List<PlannedLink>();
 
+        // Where the end room is in layout (and so in rooms): the last room of the main path, before the tutorial
+        // rooms are added. -1 until a plan works.
+        private int endRoomIndex = -1;
+
         // The route of the layout being planned (PlanRoute): for each room of the main path, the entrance first,
         // which side the path leaves it through (Bottom, Left or Right, never Top). The last move goes into the end room.
         private readonly List<DoorSide> route = new List<DoorSide>();
@@ -171,6 +175,7 @@ namespace Depths.World
                 int trySeed = firstSeed + attempt;
                 if (PlanLayout(trySeed))
                 {
+                    endRoomIndex = layout.Count - 1;   // the route's last room; the tutorial rooms come after it
                     AddTutorialRooms();
                     PickEnemies();
                     SpawnLayout();
@@ -272,6 +277,18 @@ namespace Depths.World
         public Room GetEntranceRoom()
         {
             return rooms.Count > 0 ? rooms[0] : null;
+        }
+
+        /// <summary>
+        /// The zone's end room in the built level (the last room of the main path, e.g. the boss room).
+        /// Not simply the last room of GetRooms(): the tutorial rooms are listed after it.
+        ///
+        /// Example:  Room boss = DiveDirector.Current.GetEndRoom();
+        /// </summary>
+        /// <returns>The spawned end room, or null before the level is built.</returns>
+        public Room GetEndRoom()
+        {
+            return endRoomIndex >= 0 && endRoomIndex < rooms.Count ? rooms[endRoomIndex] : null;
         }
 
         /// <summary>

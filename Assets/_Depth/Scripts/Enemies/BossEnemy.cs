@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections;
+using Depths.Combat;
 using Depths.Core;
 using Depths.Player;
 using Unity.VisualScripting;
@@ -12,8 +13,45 @@ using UnityEngine.UIElements;
 
 namespace Depths.Enemies
 {
+    /// <summary>
+    /// The Zone 1 boss: a stationary creature with spinning lightning daggers, each ending in a breakable spike.
+    /// It fires a laser (and, once every spike is broken, a laser and a shotgun in turn).
+    ///
+    /// The encounter has stages (only BossEnemy changes them):
+    ///   - Waiting:  before the sub enters the boss room. The spikes sit against the boss's body (part of it), the
+    ///               lightning is hidden. The boss does nothing: no attacks, no spinning, hits are ignored, and the
+    ///               spikes can't be hit, even if the sub is close by in the next room.
+    ///   - Intro:    after StartEncounter() (PlayIntro): a short pause, the spikes launch out to their places, then
+    ///               the lightning grows from the boss to each spike. Still no attacks, no spinning.
+    ///   - Fighting: the daggers spin, the spikes can be hit, and the boss attacks.
+    /// The boss room's trigger (BossCamera) calls StartEncounter() once the camera shows the room and the sub is
+    /// held, and gives the sub back when IsFighting() turns true. In a test scene without a boss room, tick
+    /// Fight At Once instead (the intro still plays).
+    /// The intro's timings: the "Intro" header in the Inspector.
+    /// </summary>
     public class BossEnemy : Enemy
     {
+        // Where the boss is in its encounter. See the class comment.
+        private enum Stage { Waiting, Intro, Fighting }
+
+        [Header("Encounter")]
+        [Tooltip("Start the encounter (intro, then the fight) as soon as the scene starts, without waiting for the " +
+                 "sub to enter the boss room. For test scenes where the boss is placed by hand, with no boss room trigger.")]
+        [SerializeField] private bool fightAtOnce = false;
+
+        [Header("Intro")]
+        [Tooltip("How far from the boss's center the spikes sit before the fight, so they look like part of its body. " +
+                 "Same units as Spike Distance.")]
+        [SerializeField] private float spikeRestDistance = 2f;
+        [Tooltip("Seconds between the camera settling and the spikes launching.")]
+        [SerializeField] private float launchDelay = 0.5f;
+        [Tooltip("Seconds the spikes take to fly out to Spike Distance (fast at first, slowing as they arrive).")]
+        [SerializeField] private float launchSeconds = 0.6f;
+        [Tooltip("Seconds the lightning takes to grow from the boss out to each spike. The fight begins when it's done.")]
+        [SerializeField] private float lightningSeconds = 0.5f;
+
+        private Stage stage = Stage.Waiting;
+
         [Header("Laser Attack")]
         [SerializeField] private GameObject warningPrefab;
         [SerializeField] private GameObject beamPrefab;
@@ -86,8 +124,106 @@ namespace Depths.Enemies
         {
             base.Awake();
             spawnDaggers();
+
+            if (fightAtOnce)
+            {
+                StartEncounter();
+            }
         }
-        
+
+        /// <summary>
+        /// Starts the encounter: the boss plays its intro (spikes launch, lightning grows), then the fight begins.
+        /// Called once by the boss room's trigger (BossCamera) once the camera shows the room and the sub is held.
+        /// Calling it again does nothing. Watch IsFighting() to know when the intro is over.
+        ///
+        /// Example:  room.GetComponentInChildren&lt;BossEnemy&gt;().StartEncounter();
+        /// </summary>
+        public void StartEncounter()
+        {
+            if (stage != Stage.Waiting)
+            {
+                return;
+            }
+
+            stage = Stage.Intro;
+            StartCoroutine(PlayIntro());
+        }
+
+        /// <summary>
+        /// Has the fight started? False while the boss waits for the sub, and during its intro.
+        ///
+        /// Example:  while (!boss.IsFighting()) { yield return null; }
+        /// </summary>
+        /// <returns>True once the intro is over.</returns>
+        public bool IsFighting()
+        {
+            return stage == Stage.Fighting;
+        }
+
+        // The intro (see the class comment). Uses game time, so pausing freezes it.
+        private IEnumerator PlayIntro()
+        {
+            yield return new WaitForSeconds(launchDelay);
+
+            // The spikes fly out: fast at first, slowing as they arrive (ease-out).
+            for (float t = 0f; t < launchSeconds; t += Time.deltaTime)
+            {
+                float eased = 1f - Mathf.Pow(1f - t / launchSeconds, 3f);
+                SetSpikeDistances(Mathf.Lerp(spikeRestDistance, spikeDistance, eased));
+                yield return null;
+            }
+            SetSpikeDistances(spikeDistance);
+
+            // The lightning grows from the boss out to each spike.
+            for (float t = 0f; t < lightningSeconds; t += Time.deltaTime)
+            {
+                SetDaggerLengths(daggerLength * (t / lightningSeconds));
+                yield return null;
+            }
+            SetDaggerLengths(daggerLength);
+
+            // The fight begins.
+            foreach (BossSpike spike in spikes)
+            {
+                spike.SetHittable(true);
+            }
+            stage = Stage.Fighting;
+            nextBossAttackTime = Time.time + GetCurrentCooldown(); // a moment before the first attack
+        }
+
+        // Moves every spike to this distance from the boss's center, along its dagger.
+        // Each spike is turned to point at the boss (spawnSpike), so "outwards" is its local -Y.
+        private void SetSpikeDistances(float distance)
+        {
+            foreach (BossSpike spike in spikes)
+            {
+                spike.transform.localPosition = spike.transform.localRotation * Vector3.down * distance;
+            }
+        }
+
+        // Sets every dagger's lightning to this length (0 = hidden and harmless).
+        private void SetDaggerLengths(float length)
+        {
+            foreach (BossDagger dagger in activeDaggers)
+            {
+                dagger.SetLength(length);
+            }
+        }
+
+        /// <summary>
+        /// Called when a torpedo hits the boss's body. Ignored before the fight. While any dagger/spike is
+        /// still up the boss is shielded and the hit does nothing (no stun, no push, no hurt tint).
+        /// Once every spike is destroyed, hits work like on any other enemy (Enemy.Hit).
+        /// </summary>
+        public override void Hit(HitInfo hit)
+        {
+            if (stage != Stage.Fighting || activeDaggers.Count > 0)
+            {
+                return;
+            }
+
+            base.Hit(hit);
+        }
 
         // The boss remains stationary.
         protected override void IdleMovement()
@@ -97,7 +233,10 @@ namespace Depths.Enemies
 
         protected override void ChaseMovement(Vector2 toSub)
         {
-            spinDaggers();
+            if (stage == Stage.Fighting)
+            {
+                spinDaggers();
+            }
             MoveToward(Vector2.zero);
         }
 
@@ -108,7 +247,8 @@ namespace Depths.Enemies
 
             UpdateSpriteAnimation();
 
-            if (!HasNoticedSub() || IsStunned() || IsTugged() || IsSinking())
+            // Before the fight, or while helpless: no attacks.
+            if (stage != Stage.Fighting || !HasNoticedSub() || IsStunned() || IsTugged() || IsSinking())
             {
                 CancelAttack();
                 return;
@@ -126,8 +266,6 @@ namespace Depths.Enemies
             {
                 return;
             }
-
-            increaseDifficulty();
 
             if (attackCoroutine == null && Time.time >= nextBossAttackTime)
             {
@@ -249,7 +387,7 @@ namespace Depths.Enemies
             if (beam != null)
                 Destroy(beam);
 
-            nextBossAttackTime = Time.time + cooldown;
+            nextBossAttackTime = Time.time + GetCurrentCooldown();
             attackCoroutine = null;
         }
 
@@ -388,7 +526,7 @@ namespace Depths.Enemies
                 }
             }
 
-            nextBossAttackTime = Time.time + cooldown;
+            nextBossAttackTime = Time.time + GetCurrentCooldown();
             attackCoroutine = null;
         }
 
@@ -411,18 +549,8 @@ namespace Depths.Enemies
                     daggerPivot
                 );
 
-                BoxCollider2D boxCollider2D = instance.GetComponent<BoxCollider2D>();
-
-                boxCollider2D.offset = new Vector2(0f, daggerLength / 2);
-                boxCollider2D.size = new Vector2(1f, daggerLength);
-
-                LineRenderer lr = instance.GetComponentInChildren<LineRenderer>();
-
-                lr.useWorldSpace = false;
-
-                lr.positionCount = 2;
-                lr.SetPosition(0, Vector3.zero);
-                lr.SetPosition(1, new Vector3(0f, daggerLength, 0f));
+                // No lightning yet: it grows out during the intro (PlayIntro).
+                instance.SetLength(0f);
 
                 spawnSpike(degreePerDagger * i + 45, instance);
 
@@ -446,9 +574,15 @@ namespace Depths.Enemies
 
             instance.initialize(dagger);
             instance.OnDestroyed += handleSpikeDestuction;
+            spikes.Add(instance);
 
-            instance.transform.localPosition = rot * new Vector3(0f, spikeDistance, 0f);
-            instance.transform.localRotation = rot;
+            // Turned 180 degrees so the spike art (drawn tip-up) points back at the boss, and placed
+            // against the boss's body. The intro launches it out to spikeDistance (PlayIntro).
+            instance.transform.localRotation = rot * Quaternion.Euler(0f, 0f, 180f);
+            instance.transform.localPosition = rot * new Vector3(0f, spikeRestDistance, 0f);
+
+            // Part of the boss's body until the fight: torpedoes pass by, no stun meter.
+            instance.SetHittable(false);
         }
 
         private void spinDaggers()
@@ -470,18 +604,25 @@ namespace Depths.Enemies
             daggerPivot.Rotate(Vector3.forward * currentSpeed * Time.deltaTime);
         }
 
-        private void increaseDifficulty()
+        /// <summary>
+        /// Returns the wait between attacks for the current number of daggers left.
+        /// Each destroyed spike/dagger makes the boss fire faster. The base value is
+        /// the Inspector "cooldown" field, which is never changed at runtime.
+        /// Called when an attack finishes to schedule the next one.
+        /// </summary>
+        private float GetCurrentCooldown()
         {
-            float cooldownMultuplier = activeDaggers.Count switch
+            float cooldownMultiplier = activeDaggers.Count switch
             {
+                4 => 1f,
                 3 => 0.9f,
-                2 => 0.85f, // 1.25^2 if stepping up per lost dagger, or set any fixed multiplier you want
-                1 => 0.8f, // 1.25^3, or e.g. 1.75f
-                _ => 0.8f
+                2 => 0.85f,
+                1 => 0.8f,
+                0 => 0.75f,
+                _ => 1f
             };
 
-            float currCooldown = cooldown * cooldownMultuplier;
-            cooldown = currCooldown;
+            return cooldown * cooldownMultiplier;
         }
 
         private void handleSpikeDestuction(BossSpike spike, BossDagger dagger)

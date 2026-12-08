@@ -390,28 +390,47 @@ namespace Depths.Core
                 return;
             }
 
+            // GetRooms lists the entrance, the main path up to the end room, then the tutorial rooms (top to bottom,
+            // above the entrance). So "next" goes: sea -> entrance (skips the tutorial), tutorial room -> the one
+            // below it -> entrance, then along the main path to the end room.
             List<Room> rooms = director.GetRooms();
+            int end = rooms.IndexOf(director.GetEndRoom());
             int here = rooms.IndexOf(director.FindRoomAt(Submarine.Current.transform.position));  // -1 = in the sea
-            if (here + 1 >= rooms.Count)
+            if (here == end)
             {
-                Say("Already in the last room");
+                Say("Already in the end room");
                 return;
             }
-            TeleportIntoRoom(rooms[here + 1], here + 2, rooms.Count);
+
+            int next;
+            if (here == -1)
+            {
+                next = 0;                                      // from the sea: the entrance
+            }
+            else if (here > end)
+            {
+                next = here + 1 < rooms.Count ? here + 1 : 0;  // in the tutorial: the one below, then the entrance
+            }
+            else
+            {
+                next = here + 1;                               // on the main path
+            }
+            TeleportIntoRoom(rooms[next], next + 1, rooms.Count);
         }
 
-        // The end room is the last one the main path added (GetRooms lists them in that order).
+        // The end room is the last room of the main path (not the last of GetRooms: the tutorial rooms come after it).
         private void TeleportToEndRoom()
         {
             DiveDirector director = DiveDirector.Current;
-            if (director == null || director.GetRooms().Count == 0)
+            Room endRoom = director != null ? director.GetEndRoom() : null;
+            if (endRoom == null)
             {
                 Say("This scene has no built level");
                 return;
             }
 
             List<Room> rooms = director.GetRooms();
-            TeleportIntoRoom(rooms[rooms.Count - 1], rooms.Count, rooms.Count);
+            TeleportIntoRoom(endRoom, rooms.IndexOf(endRoom) + 1, rooms.Count);
         }
 
         // Puts the sub just inside the door the main path enters the room through (doors are always open water).

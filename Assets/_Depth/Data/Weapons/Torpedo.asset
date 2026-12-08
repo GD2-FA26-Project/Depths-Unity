@@ -26,7 +26,7 @@ MonoBehaviour:
   clawPrefab: {fileID: 0}
   fireCooldown: 2.5
   muzzleDistance: 1.1
-  projectileSpeed: 12
+  projectileSpeed: 8
   projectileLifetime: 2.5
   stun: 35
   push: 5

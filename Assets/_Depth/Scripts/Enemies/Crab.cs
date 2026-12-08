@@ -26,7 +26,7 @@ namespace Depths.Enemies
         private const float LeapReacquireRange = 8f;
 
         private enum State { Crawling, Windup, Leap }
-        private State state = State.Crawling;
+        private State leapState = State.Crawling;
 
         private ContactFilter2D wallFilter;
         private readonly RaycastHit2D[] hits = new RaycastHit2D[8];
@@ -53,9 +53,9 @@ namespace Depths.Enemies
         {
             body.linearVelocity = Vector2.zero;
 
-            if (state == State.Leap) { Leap(Time.fixedDeltaTime); return; } // finish a leap in progress
+            if (leapState == State.Leap) { Leap(Time.fixedDeltaTime); return; } // finish a leap in progress
 
-            state = State.Crawling; // lost the target: abort any windup
+            leapState = State.Crawling; // lost the target: abort any windup
             Crawl(Time.fixedDeltaTime);
         }
 
@@ -64,13 +64,13 @@ namespace Depths.Enemies
             body.linearVelocity = Vector2.zero;
             float dt = Time.fixedDeltaTime;
 
-            switch (state)
+            switch (leapState)
             {
                 // case State.Crawling:
                 //     Crawl(dt);
                 //     if (hasSurface && Time.time >= nextDashTime)
                 //     {
-                //         state = State.Windup;
+                //         leapState = State.Windup;
                 //         windupEnd = Time.time + dashWindupTime;
                 //     }
                 //     break;
@@ -78,7 +78,7 @@ namespace Depths.Enemies
                     Crawl(dt);
                     if (hasSurface && Time.time >= nextDashTime && HasLineOfSight(toSub))
                     {
-                        state = State.Windup;
+                        leapState = State.Windup;
                         windupEnd = Time.time + dashWindupTime;
                     }
                     break;
@@ -86,7 +86,7 @@ namespace Depths.Enemies
                 case State.Windup:
                     if (!HasLineOfSight(toSub))
                     {
-                        state = State.Crawling;
+                        leapState = State.Crawling;
                         break;
                     }
                     // Planted: keep aiming at the sub, but never into the wall we're standing on.
@@ -101,7 +101,7 @@ namespace Depths.Enemies
 
                     if (Time.time >= windupEnd)
                     {
-                        state = State.Leap;
+                        leapState = State.Leap;
                         leapEnd = Time.time + dashMaxTime;
                     }
                     break;
@@ -138,7 +138,7 @@ namespace Depths.Enemies
         // Back to crawling. Crawl's rotation step turns the crab upright on the new wall.
         private void EndLeap()
         {
-            state = State.Crawling;
+            leapState = State.Crawling;
             nextDashTime = Time.time + dashCooldown;
         }
 

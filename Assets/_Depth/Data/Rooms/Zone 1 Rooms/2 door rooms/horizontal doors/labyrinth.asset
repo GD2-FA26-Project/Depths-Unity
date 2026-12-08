@@ -22,4 +22,4 @@ MonoBehaviour:
     enemies:
     - {fileID: 2716349876349284171, guid: 86c4c32586916664a8e7da3664d08df1, type: 3}
     - {fileID: 2716349876349284171, guid: 86c4c32586916664a8e7da3664d08df1, type: 3}
-    - {fileID: 9180693140582611130, guid: 4aac596e3c7914964877104d3da0caba, type: 3}
+    - {fileID: 3922691886896302479, guid: 5a9990f74a53b2b45976b00aded10a88, type: 3}
