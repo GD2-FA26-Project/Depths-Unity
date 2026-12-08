@@ -51,15 +51,16 @@ namespace Depths.Enemies
 
         [Header("Daggers/Spikes")]
         [SerializeField] private int numDaggers = 4;
-        [SerializeField] private GameObject daggerPrefab;
-        [SerializeField] private GameObject spikePrefab;
+        [SerializeField] private BossDagger daggerPrefab;
+        [SerializeField] private BossSpike spikePrefab;
         [SerializeField] private Transform daggerPivot;
         [SerializeField] private float daggerLength = 10f;
         [SerializeField] private float spikeDistance = 10f;
 
-        private List<GameObject> activeDaggers = new List<GameObject>();
-
-        private float daggerRotationSpeed = 30f;
+        private List<BossDagger> activeDaggers = new List<BossDagger>();
+        private List<BossSpike> spikes = new List<BossSpike>();
+ 
+        [SerializeField] private float daggerRotationSpeed = 20f;
 
         protected override void Awake()
         {
@@ -366,17 +367,27 @@ namespace Depths.Enemies
 
         private void spawnDaggers()
         {
+            if (daggerPivot == null)
+            {
+                Debug.LogError($"[{gameObject.name}] daggerPivot is not assigned!", this);
+            }
+
             float degreePerDagger = 360/numDaggers;
 
             for (int i = 0; i < numDaggers; i++)
             {
 
-                GameObject instance = Instantiate(
+                BossDagger instance = Instantiate(
                     daggerPrefab, 
                     daggerPivot.position, 
                     daggerPivot.rotation, 
                     daggerPivot
                 );
+
+                BoxCollider2D boxCollider2D = instance.GetComponent<BoxCollider2D>();
+
+                boxCollider2D.offset = new Vector2(0f, daggerLength / 2);
+                boxCollider2D.size = new Vector2(1f, daggerLength);
 
                 LineRenderer lr = instance.GetComponentInChildren<LineRenderer>();
 
@@ -384,9 +395,9 @@ namespace Depths.Enemies
 
                 lr.positionCount = 2;
                 lr.SetPosition(0, Vector3.zero);
-                lr.SetPosition(1, new Vector3(0f, 10f, 0f));
+                lr.SetPosition(1, new Vector3(0f, daggerLength, 0f));
 
-                spawnSpike(degreePerDagger * i);
+                spawnSpike(degreePerDagger * i, instance);
 
                 instance.transform.localRotation = Quaternion.Euler(0f, 0f, degreePerDagger * i);
 
@@ -394,24 +405,38 @@ namespace Depths.Enemies
             }
         }
 
-        private void spawnSpike(float angle) 
+        private void spawnSpike(float angle, BossDagger dagger) 
         {
+
             Quaternion rot = Quaternion.Euler(0f, 0f, angle);
-            
-            GameObject instance = Instantiate(
+
+            BossSpike instance = Instantiate(
                 spikePrefab,
                 daggerPivot.position,
                 daggerPivot.rotation,
                 daggerPivot
             );
-            print(instance.transform.localPosition);
+
+            instance.initialize(dagger);
+            instance.OnDestroyed += handleSpikeDestuction;
+
             instance.transform.localPosition = rot * new Vector3(0f, spikeDistance, 0f);
             instance.transform.localRotation = rot;
         }
 
         private void spinDaggers() 
         {
+            daggerRotationSpeed = activeDaggers.Count == 3 ? daggerRotationSpeed * 1.25f: daggerRotationSpeed;
+            daggerRotationSpeed = activeDaggers.Count == 2 ? daggerRotationSpeed * 1.25f: daggerRotationSpeed;
+            daggerRotationSpeed = activeDaggers.Count == 1 ? daggerRotationSpeed * 1.25f: daggerRotationSpeed;
+
             daggerPivot.Rotate(Vector3.forward * daggerRotationSpeed * Time.deltaTime);
+        }
+
+        private void handleSpikeDestuction(BossSpike spike, BossDagger dagger)
+        {
+            Destroy(spike);
+            Destroy(dagger);
         }
     }
 }

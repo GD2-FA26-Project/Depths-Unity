@@ -587,6 +587,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 6697769274737436364, guid: b9d830f0e47c7b947b9543c5493b6a29, type: 3}
+      propertyPath: spikePrefab
+      value: 
+      objectReference: {fileID: 2141900032884295118, guid: 7ab33071ac2174c539e9f34b702dcff0, type: 3}
+    - target: {fileID: 6697769274737436364, guid: b9d830f0e47c7b947b9543c5493b6a29, type: 3}
+      propertyPath: spikeDistance
+      value: 10
+      objectReference: {fileID: 0}
     - target: {fileID: 6724112921018942380, guid: b9d830f0e47c7b947b9543c5493b6a29, type: 3}
       propertyPath: m_Name
       value: Boss
@@ -1433,7 +1441,7 @@ Transform:
   m_GameObject: {fileID: 1210236540}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 5.8, y: -0.5, z: -10}
+  m_LocalPosition: {x: -5.82, y: 8.53, z: -10}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1957,11 +1965,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8991805814111214592, guid: 93723ff751e88954dab3707759ac0b0b, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 5.8
+      value: -5.82
       objectReference: {fileID: 0}
     - target: {fileID: 8991805814111214592, guid: 93723ff751e88954dab3707759ac0b0b, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0.5
+      value: 8.53
       objectReference: {fileID: 0}
     - target: {fileID: 8991805814111214592, guid: 93723ff751e88954dab3707759ac0b0b, type: 3}
       propertyPath: m_LocalPosition.z

@@ -190,8 +190,10 @@ MonoBehaviour:
   shotgunWarningAngleOffset: 0
   numDaggers: 4
   daggerPrefab: {fileID: 5872979476411453310, guid: c96f3c02ef52746ae948db26e0c22f29, type: 3}
+  spikePrefab: {fileID: 0}
   daggerPivot: {fileID: 3774475148552812353}
-  daggerLength: 10
+  daggerLength: 30
+  spikeDistance: 10
 --- !u!61 &5138604724960310281
 BoxCollider2D:
   m_ObjectHideFlags: 0
