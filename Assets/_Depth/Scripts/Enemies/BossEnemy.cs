@@ -43,7 +43,7 @@ namespace Depths.Enemies
         [SerializeField] private float shotgunProjectileDamage = 5f;
         [SerializeField] private float shotgunWarningAngleOffset = 0f;
         private float nextBossAttackTime;
-        private bool useShotgunNext = true;
+        private bool useShotgunNext = false; // default is false during phase 1
 
         private float nextLaserAttackTime;
 
@@ -115,7 +115,7 @@ namespace Depths.Enemies
                     attackCoroutine = StartCoroutine(FireLaser());
                 }
 
-                useShotgunNext = !useShotgunNext;
+                if (activeDaggers.Count == 0) useShotgunNext = !useShotgunNext; 
             }
         }
 
@@ -424,19 +424,39 @@ namespace Depths.Enemies
             instance.transform.localRotation = rot;
         }
 
-        private void spinDaggers() 
+        private void spinDaggers()
         {
-            daggerRotationSpeed = activeDaggers.Count == 3 ? daggerRotationSpeed * 1.25f: daggerRotationSpeed;
-            daggerRotationSpeed = activeDaggers.Count == 2 ? daggerRotationSpeed * 1.25f: daggerRotationSpeed;
-            daggerRotationSpeed = activeDaggers.Count == 1 ? daggerRotationSpeed * 1.25f: daggerRotationSpeed;
+            if (daggerPivot == null)
+            {
+                return;
+            }
 
-            daggerPivot.Rotate(Vector3.forward * daggerRotationSpeed * Time.deltaTime);
+            float speedMultiplier = activeDaggers.Count switch
+            {
+                3 => 1.25f,
+                2 => 1.5625f, // 1.25^2 if stepping up per lost dagger, or set any fixed multiplier you want
+                1 => 1.953125f, // 1.25^3, or e.g. 1.75f
+                _ => 1f
+            };
+
+            float currentSpeed = daggerRotationSpeed * speedMultiplier;
+            daggerPivot.Rotate(Vector3.forward * currentSpeed * Time.deltaTime);
         }
 
         private void handleSpikeDestuction(BossSpike spike, BossDagger dagger)
         {
-            Destroy(spike);
-            Destroy(dagger);
+            if (spike != null)
+            {
+                spike.OnDestroyed -= handleSpikeDestuction;
+                spikes.Remove(spike);
+                Destroy(spike.gameObject);
+            }
+
+            if (dagger != null)
+            {
+                activeDaggers.Remove(dagger);
+                Destroy(dagger.gameObject);
+            }
         }
     }
 }
