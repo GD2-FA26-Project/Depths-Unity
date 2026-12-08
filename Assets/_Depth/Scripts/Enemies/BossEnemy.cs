@@ -78,6 +78,9 @@ namespace Depths.Enemies
         {
             base.Update();
 
+
+            UpdateSpriteAnimation();
+
             if (!HasNoticedSub() || IsStunned() || IsTugged() || IsSinking())
             {
                 CancelAttack();
@@ -203,7 +206,7 @@ namespace Depths.Enemies
 
             if (beamScript != null)
             {
-                PlaySound(LaserSound, 0.2f); //Laser sound effect
+                PlaySound(LaserSound, 0.1f); //Laser sound effect
                 beamScript.Initialize(
                     beamDamage,
                     beamPushForce,
