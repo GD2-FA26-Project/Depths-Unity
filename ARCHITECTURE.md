@@ -893,6 +893,11 @@ back toward the target.
 - The base is the surface of the world (water surface at y = 0): land, shore, the big sub, and the
   player's real Sub prefab sitting at the surface. The dive happens below. Nothing loads between base
   and dive, so the player never leaves the place: the launch is one seamless move.
+- **The sea surface at the base is two copies of the same water art** (team decision): `Water Surface` (Order -5,
+  opaque) is the water behind everything; `Water Surface Front` (Order 30, about 45% see-through) lies over the sub
+  and the rocks, so whatever is below the waterline looks under water and the foam lines cross the sub. Neither
+  alone works: behind, the sub floats in front of the sea; in front and opaque, it hides the sub. Change the art or
+  the tiles' positions in both copies.
 - **Sky and fog at the base** (`BaseAtmosphere`, on the Base object): a gradient sky instead of the camera's flat
   colour, and soft fog bands between the painted layers, so the far ones fade back and the menus and the sub stand
   out (team decision: the layout stays, only the background changes). Each fog band sits between two layers by its
