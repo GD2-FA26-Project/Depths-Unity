@@ -785,8 +785,11 @@ back toward the target.
   is destroyed. It darkens to a burnt colour in the first half and fades out over the whole time, while ash specks
   and a few embers drift up off it (`Effects.Ash`). Walls still stop the sinking body; nothing else touches it
   (every collider's `excludeLayers` = all but Walls), so the sub swims and shoots through it, and hits are ignored.
-  The worm sinks as one piece in its last shape and stops when a part would hit rock (`Worm.SinkMovement`); the
-  coral comes off the rock for good. The claw reels the salvage back
+  The coral comes off the rock for good. **The worm falls apart first** (team decision, `Worm.SinkMovement`): for
+  `limpTime` (0.5 s) it sags as one body (middle droops `limpSag`, ends drawn in, parts turned along the curve),
+  then it cracks: every part drifts apart (`crackSpread`, slowing in the water), tumbles (up to `crackSpin`) and sinks
+  at its own speed (Sink Speed ±30%). Each part stops on rock by itself; `fadeTime` counts from the extraction, limp
+  included. Ash comes off each drawn part, not the box around the whole creature. The claw reels the salvage back
   and calls `Submarine.AddSalvage()` on arrival. On the way back the claw holds the core's art
   (`Claw` → Core Sprite, `Art/Projectiles/core`) at its tip: a child of the claw, only looks, gone with the claw.
 - Salvage is a single number in `RunState` (salvage types per zone come later); the HUD shows it top right as
@@ -817,7 +820,7 @@ back toward the target.
   - clear of walls: the head is Dynamic, so hits push it around but walls stop it, and the body follows the head's
     path, so the parts and the core stay out too.
   Every other movement hook sets the head back to Kinematic (`SetHeadPassesWalls`). After extraction the dead
-  worm stays out of rock too: it sinks as one piece and checks the walls itself (`WouldSinkIntoWall`).
+  worm stays out of rock too: each falling part checks the walls itself (`MovePartUnlessWall`).
 - Worm on the rope is lined up: the trail is not used. The duel moves back and forth along one line, so the trail
   would fold back on itself and the core would move against the duel. Instead the hooked part moves exactly as the
   duel wants, and the other parts line up behind it with the head away from the sub. Its art swims like a snake

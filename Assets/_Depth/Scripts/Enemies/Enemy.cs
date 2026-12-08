@@ -87,7 +87,8 @@ namespace Depths.Enemies
         // Sinking: the colour it darkens to (burnt) in the first half of Fade Time, multiplied with its own colour.
         private static readonly Color BurntTint = new Color(0.25f, 0.2f, 0.18f);
 
-        // Sinking: how many ash specks drift off it each second, per square unit of its art (at least 1, at most 3).
+        // Sinking: how many ash specks drift off each drawn part each second, per square unit of its picture
+        // (counted as at least 0.25 and at most 3 square units).
         private const float AshPerSecond = 20f;
 
         // How quickly a stunned (limp) enemy drifts to a stop, in units per second, per second.
@@ -158,7 +159,7 @@ namespace Depths.Enemies
         private float stunTimer;
         private float nextAttackTime;
         private float sinkTimeLeft;   // sinking: seconds until it is gone
-        private float ashOwed;        // sinking: the part of an ash speck left over between frames
+        private float[] ashOwed;      // sinking: per sprite, the part of an ash speck left over between frames
         private float tugWarning;     // 0 = no move coming, 1 = fully in the warning color
         private Color tugWarningColor;
         private float tugStrain;      // 0 = slack rope, 1 = full load
@@ -844,24 +845,30 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
             return color;
         }
 
-        // Sinking: ash specks drift up off the art while it crumbles away (Effects.Ash).
+        // Sinking: ash specks drift up off every drawn part while it crumbles away (Effects.Ash). Each part on its
+        // own, so a creature that falls apart (the worm) sheds ash from its pieces, not the water between them.
         private void UpdateAsh()
         {
-            if (state != State.Sinking || spriteRenderers.Length == 0)
+            if (state != State.Sinking)
             {
                 return;
             }
-
-            Bounds art = spriteRenderers[0].bounds;
-            for (int i = 1; i < spriteRenderers.Length; i++)
+            if (ashOwed == null)
             {
-                if (spriteRenderers[i].enabled && spriteRenderers[i].gameObject.activeInHierarchy)
-                {
-                    art.Encapsulate(spriteRenderers[i].bounds);
-                }
+                ashOwed = new float[spriteRenderers.Length];
             }
-            float size = Mathf.Clamp(art.size.x * art.size.y, 1f, 3f);
-            Effects.Ash(art, AshPerSecond * size, ref ashOwed);
+
+            for (int i = 0; i < spriteRenderers.Length; i++)
+            {
+                SpriteRenderer part = spriteRenderers[i];
+                if (!part.enabled || !part.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+                Bounds art = part.bounds;
+                float size = Mathf.Clamp(art.size.x * art.size.y, 0.25f, 3f);
+                Effects.Ash(art, AshPerSecond * size, ref ashOwed[i]);
+            }
         }
 
         // The bar fills as hits add up and drains as a stun wears off; the Stun Effect plays while stunned.

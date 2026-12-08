@@ -12,6 +12,8 @@ namespace Depths.Enemies
     ///               It turns instantly. If it gets too far away, it always comes back by cutting off the sub.
     ///               While it hasn't noticed the sub it cruises in a slow circle (it never stops).
     ///               It swims through walls; only a stunned or extracted (sinking) worm stays out of them (see the Walls section).
+    ///               After extraction it goes limp, cracks apart, and every part sinks and crumbles on its own
+    ///               (see the Falling apart section).
     ///   - Segments: every body part follows EXACTLY the path the head took, like train cars on a track.
     ///               This works by recording the head's path (the "trail") and placing each part a fixed
     ///               distance back along it.
@@ -82,6 +84,20 @@ namespace Depths.Enemies
                  "out of the rock, in units per second. It turns toward the sub while it does.")]
         [SerializeField] private float stunnedEscapeSpeed = 3f;
 
+        [Header("Worm falling apart (after extraction, only looks)")]
+        [Tooltip("Seconds the dead worm sags as one body before it cracks apart.")]
+        [Min(0.01f)]
+        [SerializeField] private float limpTime = 0.5f;
+
+        [Tooltip("How far the middle of the body droops while it sags, in units.")]
+        [SerializeField] private float limpSag = 0.4f;
+
+        [Tooltip("How fast the parts drift apart when it cracks, in units per second. They slow down in the water.")]
+        [SerializeField] private float crackSpread = 0.6f;
+
+        [Tooltip("The fastest a part tumbles once cracked, in degrees per second (each part picks its own).")]
+        [SerializeField] private float crackSpin = 60f;
+
         [Header("Worm on the rope (only looks)")]
         [Tooltip("How far the tail swings to the sides under full rope load, in units. The head swings less.")]
         [SerializeField] private float swingSize = 0.5f;
@@ -141,14 +157,31 @@ namespace Depths.Enemies
         // The layer of the rock (see the Walls section).
         private const string WallsLayerName = "Walls";
 
-        // Sinking: how close a part may come to the rock before the worm stops, in units.
+        // Falling apart: how close a part may come to the rock before it stops, in units.
         private const float SinkContactGap = 0.02f;
+
+        // Falling apart: how much the ends are drawn in while it sags, as a share of Limp Sag.
+        private const float LimpDrawIn = 0.25f;
+
+        // Falling apart: how quickly the parts' drift slows down in the water, in units per second, per second.
+        private const float CrackDriftDrag = 0.8f;
+
+        // Falling apart: each part sinks up to this share faster or slower than Sink Speed (0.3 = 70% to 130%).
+        private const float SinkSpeedSpread = 0.3f;
 
         private Rigidbody2D[] segments;          // the parts behind the head, in order (body..., tail)
         private Collider2D[] partColliders;      // every part's own collider, head first (not the cores)
         private int wallMask;                    // the Walls layer, for IsAnyPartInWall
-        private readonly List<RaycastHit2D> wallHits = new List<RaycastHit2D>();   // WouldSinkIntoWall's results
-        private float sinkSpeedNow;              // after extraction: how fast it sinks right now
+        private readonly List<RaycastHit2D> wallHits = new List<RaycastHit2D>();   // MovePartUnlessWall's results
+
+        // Falling apart (after extraction), one entry per part, head first.
+        private float sinkTime;                  // seconds since extraction
+        private bool cracked;                    // past the limp: every part is on its own
+        private Vector2 fallCenter;              // the middle of the worm when it was extracted
+        private Vector2[] partDrift;             // how fast it drifts apart, slowing in the water
+        private float[] partSink;                // how fast it sinks right now
+        private float[] partSinkFactor;          // its own share of Sink Speed (a little faster or slower)
+        private float[] partSpin;                // how fast its art tumbles, in degrees per second
         private SpriteRenderer[] partRenderers;  // the art of every part, head first
         private readonly List<Vector2> trail = new List<Vector2>();  // the head's past positions, newest first
         private float headingAngle;              // the direction the head is swimming, in degrees (0 = right)
@@ -230,8 +263,8 @@ namespace Depths.Enemies
         //   - stunned and clear: the head is Dynamic, so hits push it around but walls stop it, and the body
         //     follows the head's path, so it stays out too.
         // Every other state (swimming, on the rope, sinking after extraction) sets the head back to Kinematic.
-        // Sinking is the exception to swimming through walls: the dead worm sinks as one piece and stops on rock
-        // (SinkMovement).
+        // Falling apart after extraction is the exception to swimming through walls: every part stops on rock
+        // (see Falling apart).
 
         // Sets whether walls stop the head: Kinematic passes through them, Dynamic is stopped.
         private void SetHeadPassesWalls(bool passesWalls)
@@ -505,49 +538,153 @@ namespace Depths.Enemies
             return Mathf.Abs(Mathf.DeltaAngle(angle, DirectionToAngle(direction)));
         }
 
-        // After extraction the dead worm sinks as one piece, keeping its shape (it no longer swims, so the body
-        // doesn't follow the head's trail). Every part is Kinematic and placed exactly, so this checks the walls
-        // itself: it stops as soon as a part that is clear of rock would sink into a wall. A part the rope left inside
-        // rock doesn't hold it up.
+        // ---------------------------------------------------------------- Falling apart (after extraction)
+        //
+        // The dead worm doesn't swim any more, so its body no longer follows the head's trail. Two stages:
+        //   1. Limp (Limp Time): it sags as one body, the middle drooping by Limp Sag and the ends drawn in a little,
+        //      each part turned along the sagging curve so it still looks joined.
+        //   2. Cracked: every part is on its own. It drifts apart (Crack Spread, slowing in the water), tumbles
+        //      (up to Crack Spin), and sinks at its own speed (Sink Speed, a little faster or slower per part).
+        // Enemy fades and ashes every part meanwhile (Fade Time counts from the extraction, limp included).
+        // Every part is Kinematic and placed exactly, so this checks the walls itself: a part that is clear of rock
+        // stops where it would hit a wall. A part the rope left inside rock just carries on.
+
         protected override void SinkMovement()
         {
             SetHeadPassesWalls(true);
             body.linearVelocity = Vector2.zero;
+            float step = Time.fixedDeltaTime;
 
-            sinkSpeedNow = Mathf.MoveTowards(sinkSpeedNow, data.sinkSpeed, data.acceleration * Time.fixedDeltaTime);
-            float distance = sinkSpeedNow * Time.fixedDeltaTime;
-            if (WouldSinkIntoWall(distance))
+            if (sinkTime == 0f)
             {
-                sinkSpeedNow = 0f; // Resting on the rock.
+                StartFallingApart();
+            }
+            sinkTime += step;
+
+            if (sinkTime <= limpTime)
+            {
+                SagWhileLimp(step);
                 return;
+            }
+            if (!cracked)
+            {
+                Crack();
             }
 
             for (int i = 0; i < partColliders.Length; i++)
             {
-                Rigidbody2D part = GetPartBody(i);
-                part.MovePosition(part.position + Vector2.down * distance);
+                partDrift[i] = Vector2.MoveTowards(partDrift[i], Vector2.zero, CrackDriftDrag * step);
+                partSink[i] = Mathf.MoveTowards(partSink[i], data.sinkSpeed * partSinkFactor[i],
+                    data.acceleration * step);
+
+                Vector2 velocity = partDrift[i] + Vector2.down * partSink[i];
+                if (!MovePartUnlessWall(i, velocity * step))
+                {
+                    partDrift[i] = Vector2.zero; // Resting on the rock.
+                    partSink[i] = 0f;
+                }
+                partRenderers[i].transform.Rotate(0f, 0f, partSpin[i] * step); // Tumbles (only the art turns).
             }
         }
 
-        // Would any part that is clear of rock hit a wall if the worm sank this far?
-        private bool WouldSinkIntoWall(float distance)
+        // The moment of extraction: remembers the middle of the worm, for the sag and the crack.
+        private void StartFallingApart()
         {
-            ContactFilter2D onlyWalls = new ContactFilter2D();
-            onlyWalls.SetLayerMask(wallMask);
-            onlyWalls.useTriggers = false;
+            int count = partColliders.Length;
+            partDrift = new Vector2[count];
+            partSink = new float[count];
+            partSinkFactor = new float[count];
+            partSpin = new float[count];
 
-            for (int i = 0; i < partColliders.Length; i++)
+            fallCenter = Vector2.zero;
+            for (int i = 0; i < count; i++)
             {
-                if (IsPartInWall(i))
+                fallCenter += GetPartBody(i).position;
+            }
+            fallCenter /= count;
+            cracked = false;
+        }
+
+        // Limp: the middle parts droop the most, the ends are drawn in toward the middle, and each part turns to
+        // face the part in front of it, so the body bends as one.
+        private void SagWhileLimp(float step)
+        {
+            int count = partColliders.Length;
+            float middle = (count - 1) * 0.5f;
+            Vector2[] next = new Vector2[count];
+
+            for (int i = 0; i < count; i++)
+            {
+                Rigidbody2D part = GetPartBody(i);
+                float fromMiddle = middle > 0f ? Mathf.Abs(i - middle) / middle : 0f;   // 0 = the middle, 1 = an end
+                float droop = 1f - fromMiddle * fromMiddle;
+
+                Vector2 move = Vector2.down * (limpSag * droop / limpTime * step);
+                Vector2 toCenter = fallCenter - part.position;
+                if (toCenter.sqrMagnitude > 0.0001f)
                 {
-                    continue;
+                    move += toCenter.normalized * (limpSag * LimpDrawIn * fromMiddle / limpTime * step);
                 }
-                if (partColliders[i].Cast(Vector2.down, onlyWalls, wallHits, distance + SinkContactGap) > 0)
+
+                next[i] = part.position;
+                if (MovePartUnlessWall(i, move))
                 {
-                    return true;
+                    next[i] += move;
                 }
             }
-            return false;
+
+            for (int i = 1; i < count; i++)
+            {
+                FaceDirection(partRenderers[i], next[i - 1] - next[i]);
+            }
+            if (count > 1)
+            {
+                FaceDirection(partRenderers[0], next[0] - next[1]);
+            }
+        }
+
+        // The end of the limp: every part gets its own drift (away from the middle, plus a little at random), spin
+        // and sinking speed.
+        private void Crack()
+        {
+            cracked = true;
+            for (int i = 0; i < partColliders.Length; i++)
+            {
+                Vector2 away = GetPartBody(i).position - fallCenter;
+                if (away.sqrMagnitude < 0.01f)
+                {
+                    away = Random.insideUnitCircle; // The middle part: any way.
+                }
+                partDrift[i] = (away.normalized + Random.insideUnitCircle * 0.5f) * crackSpread;
+                partSpin[i] = Random.Range(-crackSpin, crackSpin);
+                partSinkFactor[i] = Random.Range(1f - SinkSpeedSpread, 1f + SinkSpeedSpread);
+            }
+        }
+
+        // Moves one part (0 = the head) by "move", unless it is clear of rock and would hit a wall on the way.
+        // Returns true if it moved.
+        private bool MovePartUnlessWall(int part, Vector2 move)
+        {
+            float distance = move.magnitude;
+            if (distance <= 0f)
+            {
+                return true;
+            }
+
+            if (!IsPartInWall(part))
+            {
+                ContactFilter2D onlyWalls = new ContactFilter2D();
+                onlyWalls.SetLayerMask(wallMask);
+                onlyWalls.useTriggers = false;
+                if (partColliders[part].Cast(move / distance, onlyWalls, wallHits, distance + SinkContactGap) > 0)
+                {
+                    return false;
+                }
+            }
+
+            Rigidbody2D partBody = GetPartBody(part);
+            partBody.MovePosition(partBody.position + move);
+            return true;
         }
 
         // ---------------------------------------------------------------- Maneuvers
