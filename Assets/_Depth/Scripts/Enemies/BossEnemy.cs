@@ -37,6 +37,25 @@ namespace Depths.Enemies
         [SerializeField] private float shotgunProjectileDamage = 5f;
         [SerializeField] private float shotgunWarningAngleOffset = 0f;
 
+        [Header("Audio Non-Constant")]
+        [SerializeField] private AudioSource sfxSource;
+        [SerializeField] private AudioClip LaserSound;
+        [Tooltip("Sound when Boss shoots laser.")]
+        [SerializeField] private AudioClip ShotGunSound;
+        [Tooltip("Sound when Boss shoots shotgun.")]
+
+        [Header("Animation")]
+        [SerializeField] private SpriteRenderer spriteRenderer;
+        [SerializeField] private Sprite[] animationSprites;
+        [SerializeField] private float spriteSwapInterval = 0.2f;
+        [SerializeField] private Sprite sprite1;
+        [SerializeField] private Sprite sprite2;
+        [SerializeField] private Sprite sprite3;
+        [SerializeField] private Sprite stunnedSprite;
+
+        private int currentSpriteIndex;
+        private float nextSpriteSwapTime;
+
         private float nextBossAttackTime;
         private bool useShotgunNext = true;
 
@@ -59,7 +78,13 @@ namespace Depths.Enemies
         {
             base.Update();
 
+<<<<<<< Updated upstream
             if (!HasNoticedSub() || IsStunned() || IsTugged() || IsSinking())
+=======
+            UpdateSpriteAnimation();
+
+            if (!HasNoticedSub() || IsStunned() || IsTugged() || IsFleeing())
+>>>>>>> Stashed changes
             {
                 CancelAttack();
                 return;
@@ -184,6 +209,7 @@ namespace Depths.Enemies
 
             if (beamScript != null)
             {
+                PlaySound(LaserSound, 0.2f); //Laser sound effect
                 beamScript.Initialize(
                     beamDamage,
                     beamPushForce,
@@ -226,9 +252,9 @@ namespace Depths.Enemies
             CancelAttack();
             base.OnDisable();
         }
-    
 
-    private IEnumerator FireShotgun()
+
+        private IEnumerator FireShotgun()
         {
             if (Submarine.Current == null ||
                 shotgunWarningPrefab == null ||
@@ -307,6 +333,7 @@ namespace Depths.Enemies
 
             float startAngle = -shotgunSpreadAngle / 2f;
 
+            PlaySound(ShotGunSound, 0.08f); //ShotGun sound effect
             for (int i = 0; i < shotgunProjectileCount; i++)
             {
                 float angle = startAngle + angleStep * i;
@@ -338,5 +365,46 @@ namespace Depths.Enemies
             nextBossAttackTime = Time.time + shotgunCooldown;
             attackCoroutine = null;
         }
+
+
+        //Method to play the given sound effects
+        private void PlaySound(AudioClip clip, float volume)
+        {
+            if (sfxSource != null && clip != null)
+            {
+                sfxSource.PlayOneShot(clip, volume);
+            }
+        }
+
+        private void UpdateSpriteAnimation()
+        {
+            // Freeze on stunned sprite while stunned
+            if (IsStunned())
+            {
+                spriteRenderer.sprite = stunnedSprite;
+                return;
+            }
+
+            if (Time.time < nextSpriteSwapTime)
+                return;
+
+            currentSpriteIndex++;
+
+            switch (currentSpriteIndex % 3)
+            {
+                case 0:
+                    spriteRenderer.sprite = sprite1;
+                    break;
+                case 1:
+                    spriteRenderer.sprite = sprite2;
+                    break;
+                case 2:
+                    spriteRenderer.sprite = sprite3;
+                    break;
+            }
+
+            nextSpriteSwapTime = Time.time + spriteSwapInterval;
+        }
     }
 }
+    

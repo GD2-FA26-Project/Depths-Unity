@@ -15,14 +15,15 @@ MonoBehaviour:
   displayName: Coral
   moveSpeed: 0
   acceleration: 0
-  detectionRange: 16
-  loseInterestRange: 24
+  detectionRange: 160
+  loseInterestRange: 240
   contactDamage: 15
   contactPush: 6
   attackCooldown: 1
   stunThreshold: 400
   stunDuration: 60
   stunDecayPerSecond: 4
+  extractedBy: 0
   salvageAmount: 3
   fleeDuration: 5
   tugProfile: {fileID: 11400000, guid: e418fd2771cc2f342a3432dd69cd0741, type: 2}
