@@ -412,6 +412,10 @@ If you give the DiveCamera a priority, raise those two.
    the DiveCamera when the game starts. Don't build a DoorCamera in the scene.
 3. The switch blend times are the `DiveCamera ↔ DoorCamera`, `DoorCamera → DoorCamera` (door to door) and
    `AimCamera ↔ DoorCamera` entries in `AimBlends`.
+4. During a tug of war the DiveCamera follows a **Duel Camera Focus** (made by the CameraDirector at start), halfway
+   between the sub and the claw, so a creature pulled up or down stays on screen with its Surge Shine (team
+   decision; `DuelFocusShare` in `CameraDirector`). Afterwards it follows the scene's Tracking Target (the Sub)
+   again; the DiveCamera's damping glides both ways. The sub tells it where the creature is (`TryGetTugPoint`).
 
 ### Change what's saved (the Profile)
 1. A field in `Profile.SaveData` (that is exactly what goes into the save file) and a way to read or change it

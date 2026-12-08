@@ -61,6 +61,24 @@ namespace Depths.Player
         }
 
         /// <summary>
+        /// Where the creature on the rope is, so the CameraDirector can keep it on screen during a tug of war.
+        ///
+        /// Example:  if (sub.TryGetTugPoint(out Vector2 creature)) { /* frame the sub and the creature */ }
+        /// </summary>
+        /// <param name="point">The claw's position (it holds the creature's core), in world units. Zero when false.</param>
+        /// <returns>True while a tug of war runs. False while no claw is out, it is flying, or it reels back.</returns>
+        public bool TryGetTugPoint(out Vector2 point)
+        {
+            point = Vector2.zero;
+            if (activeClaw == null || !activeClaw.IsTugging())
+            {
+                return false;
+            }
+            point = activeClaw.transform.position;
+            return true;
+        }
+
+        /// <summary>
         /// Keeps the aim camera (the zoomed view while aiming) inside these bounds, so aiming near a wall doesn't
         /// show past it. The CameraDirector calls this whenever the sub enters another room.
         ///

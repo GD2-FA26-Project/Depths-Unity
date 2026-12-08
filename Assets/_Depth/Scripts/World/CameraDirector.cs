@@ -36,10 +36,14 @@ namespace Depths.World
     ///   past its walls, so the room view zooms in just enough for the room to fill the width (FitViewToBox, every
     ///   frame, so resizing the window works too). The view gets a little shorter and scrolls up and down instead.
     ///   The door view already does the same (FrameDoor), and the Sub's aim camera uses FitViewToBox when it zooms in.
+    ///   Tug of war: while the claw holds a creature, the room view follows the point halfway between the sub and
+    ///   the creature (a Duel Focus object) instead of the sub, so pulling up or down never puts the creature (and its
+    ///   Surge Shine, the cue to dash) off screen. The rope is at most about 10 units long and the view 18 tall, so
+    ///   both always fit. Cinemachine's damping glides the view over and back. Door views stay still as usual.
     ///   Jumps: if the sub moves more than JumpDistance in one frame (put somewhere else: the launch to Zone 1, a
     ///   teleport cheat), the camera cuts straight to the room view on the sub (CutToRoom).
     ///
-    /// Owns: which view is showing; the two DoorCameras (made at start as copies of the DiveCamera, so their lens
+    /// Owns: which view is showing; what the room view follows (the sub, or the Duel Focus during a tug of war); the two DoorCameras (made at start as copies of the DiveCamera, so their lens
     ///   and screen shake always match it; they take turns, so a blend never starts from a camera that just moved); giving the cameras their room bounds, the Sub's aim camera included.
     /// Never does: build rooms or work out where the doors are (asks the DiveDirector), move the sub.
     /// Others may ask whether the camera has settled (IsSettledOn, IsBlending): the TutorialGuide does.
@@ -114,6 +118,12 @@ namespace Depths.World
         private Room aimRoom;            // the room the Sub's aim camera was last kept inside
         private bool aimRoomSet;         // false until the aim camera has been given a room (or the sea) once
 
+        // Tug of war: how far from the sub toward the creature the room view's centre goes. 0.5 = halfway.
+        private const float DuelFocusShare = 0.5f;
+
+        private Transform subTarget;     // what the DiveCamera follows as set in the scene (the Sub)
+        private Transform duelFocus;     // what it follows during a tug of war: the point between sub and creature
+
         // Moving farther than this in one frame is a jump, not swimming (even a dash covers far less): the camera cuts.
         private const float JumpDistance = 10f;
         private Vector2 lastSubPosition; // where the sub was last frame (during Launching and Diving)
@@ -131,6 +141,9 @@ namespace Depths.World
                 return;
             }
             roomViewSize = diveCamera.Lens.OrthographicSize;
+            subTarget = diveCamera.Target.TrackingTarget;
+            duelFocus = new GameObject("Duel Camera Focus").transform;
+            duelFocus.SetParent(transform, false);
 
             // The door cameras: copies of the DiveCamera (same lens, same screen shake) that stand still.
             for (int i = 0; i < doorCameras.Length; i++)
@@ -185,6 +198,7 @@ namespace Depths.World
 
             UpdateView(subPosition, here);
             UpdateAimBounds(sub, here);
+            UpdateDuelFocus(sub);
 
             // Zoom to fit (see the header): the room view never shows past the walls of a narrow room.
             float fitted = roomViewSize;
@@ -337,6 +351,26 @@ namespace Depths.World
             aimRoom = here;
             aimRoomSet = true;
             sub.SetCameraBounds(here != null ? here.GetCameraBounds() : null);
+        }
+
+        // Tug of war (see the header): the room view follows the point between the sub and the creature on the rope,
+        // and the sub again once the tug of war is over.
+        private void UpdateDuelFocus(Submarine sub)
+        {
+            Transform follow = subTarget != null ? subTarget : sub.transform;
+            Vector2 creature;
+            if (sub.TryGetTugPoint(out creature))
+            {
+                Vector3 subPosition = sub.transform.position;
+                Vector2 focus = Vector2.Lerp(subPosition, creature, DuelFocusShare);
+                duelFocus.position = new Vector3(focus.x, focus.y, subPosition.z);
+                follow = duelFocus;
+            }
+
+            if (diveCamera.Target.TrackingTarget != follow)
+            {
+                diveCamera.Target.TrackingTarget = follow;
+            }
         }
 
         // ---------------------------------------------------------------- Door view
