@@ -78,13 +78,7 @@ namespace Depths.Enemies
         {
             base.Update();
 
-<<<<<<< Updated upstream
             if (!HasNoticedSub() || IsStunned() || IsTugged() || IsSinking())
-=======
-            UpdateSpriteAnimation();
-
-            if (!HasNoticedSub() || IsStunned() || IsTugged() || IsFleeing())
->>>>>>> Stashed changes
             {
                 CancelAttack();
                 return;

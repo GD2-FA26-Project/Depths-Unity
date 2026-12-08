@@ -20,15 +20,19 @@ namespace Depths.Enemies
     ///   - Animation:  each drawn part (Art Parts in the Inspector) loops its Idle Frames, plays its Attack Frames
     ///                 once when the species calls PlayAttackAnimation (the coral, when it shoots), shows its Stunned
     ///                 Sprite while stunned and its Extracted Sprite once the core is out (order of importance:
-    ///                 extracted, stunned, attack, idle). An empty field keeps the part's prefab picture.
+    ///                 extracted, stunned, attack, hurt, idle). An empty field keeps the part's prefab picture.
+    ///                 A species whose attack frames follow its own moves (the Crawler's leap) picks the frame
+    ///                 itself with ShowAttackFrame instead.
     ///                 A weapon hit tints every part Hurt Color, fading back over Hurt Time, while the animation
-    ///                 keeps playing.
+    ///                 keeps playing. A part with a Hurt Sprite shows that picture for Hurt Time instead (set Hurt
+    ///                 Color to white if the picture is already drawn hurt, or it gets tinted twice).
     ///   - Visuals:    a Stun Meter bar under the body fills as hits add up; while stunned it drains as the stun
     ///                 wears off, and the Stun Effect plays (looping) on the creature. On the rope the
     ///                 art shakes under strain, swells and takes the move's warning color when a move is coming
     ///                 (red = surge), sags when tired,
     ///                 and rattles and flashes at the big moments. Just before a surge's dodge window it plays
-    ///                 its Surge Shine once: the player's cue to dodge.
+    ///                 its Surge Shine once: the player's cue to dodge. Off the rope, a species can tint it a
+    ///                 warning color before its own attack (ShowAttackWarning).
     /// All numbers come from its EnemyData asset, the looks on the rope from its TugProfile.
     ///
     /// Species that MOVE differently (e.g. Worm) extend this class and override the movement hooks:
@@ -68,6 +72,10 @@ namespace Depths.Enemies
 
             [Tooltip("Shown while stunned. Empty = none.")]
             public Sprite stunnedSprite;
+
+            [Tooltip("Shown for Hurt Time after a weapon hit (an attack animation still wins). Empty = none, only " +
+                     "the Hurt Color tint. If this picture is already drawn hurt, set Hurt Color to white.")]
+            public Sprite hurtSprite;
 
             [Tooltip("Shown for good once the core was extracted (while it sinks), instead of every picture above. " +
                      "For the part that carried the core, e.g. the worm's core segment with an empty socket. " +
@@ -169,6 +177,9 @@ namespace Depths.Enemies
         private float kickAmount;     // the last kick, fading: 1 = the biggest kick just happened, 0 = none
         private float flashAmount;    // 0 = no flash, 1 = a flash just started
         private Color flashColor;
+        private float attackWarning;  // off the rope: 0 = no attack coming, 1 = fully in the warning color
+        private Color attackWarningColor;
+        private int chosenAttackFrame = -1;   // the attack frame the species picked (ShowAttackFrame); -1 = none
         private bool tugLooksShown;   // the art has been moved and must be put back after the duel
         private float shakeSeed;      // so two creatures don't shake in step
         private GameObject surgeShine;   // the Surge Shine child, or null if the prefab has none
@@ -818,7 +829,8 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
                 }
                 else
                 {
-                    color = Color.Lerp(normalColors[i], flashColor, flashAmount);
+                    color = Color.Lerp(normalColors[i], attackWarningColor, attackWarning);
+                    color = Color.Lerp(color, flashColor, flashAmount);
                 }
                 color *= hurtTint;   // a tint multiplies, like the sprite's own colour
                 if (state == State.Sinking)
@@ -899,6 +911,51 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
             }
         }
 
+        /// <summary>
+        /// Tints the whole creature toward a warning color, for species that telegraph an attack (e.g. the Crawler
+        /// winding up a leap). It stays until changed, so call it with 0 when the attack is over. Only looks, and
+        /// only off the rope (on the rope the TugProfile's warning colors are used). Hurt and flash tints still show.
+        ///
+        /// Example (in Crawler, every physics step of a wind-up):  ShowAttackWarning(windUpDone, windUpColor);
+        /// </summary>
+        /// <param name="amount">0 = normal colors, 1 = fully the warning color. Clamped to 0..1.</param>
+        /// <param name="color">The warning color.</param>
+        protected void ShowAttackWarning(float amount, Color color)
+        {
+            attackWarning = Mathf.Clamp01(amount);
+            attackWarningColor = color;
+        }
+
+        /// <summary>
+        /// Shows one attack frame and holds it, instead of playing the attack frames by time. For species whose
+        /// attack frames must follow their own moves (e.g. the Crawler: crouch during the wind-up, the jump along
+        /// the flight). It stays until changed, so call it with -1 when the attack is over. Stunned and extracted
+        /// pictures still win. Call it every frame in Update (before base.Update) or whenever the frame changes.
+        ///
+        /// Example (in Crawler.Update):  ShowAttackFrame(GetLeapFrame());
+        /// </summary>
+        /// <param name="frame">Which attack frame, 0 = the first. -1 = back to normal (idle frames).</param>
+        protected void ShowAttackFrame(int frame)
+        {
+            chosenAttackFrame = frame;
+        }
+
+        /// <summary>
+        /// How many attack frames this creature has: the most any of its art parts has.
+        ///
+        /// Example (in Crawler):  int last = GetAttackFrameCount() - 1;
+        /// </summary>
+        /// <returns>0 if no part has attack frames.</returns>
+        protected int GetAttackFrameCount()
+        {
+            int most = 0;
+            for (int i = 0; i < artParts.Length; i++)
+            {
+                most = Mathf.Max(most, artParts[i].attackFrames.Length);
+            }
+            return most;
+        }
+
         // ---------------------------------------------------------------- Animation
 
         /// <summary>
@@ -933,10 +990,15 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
         private void UpdateAnimation()
         {
             int attackFrame = -1;   // -1 = no attack playing
-            if (attackStartTime >= 0f)
+            if (chosenAttackFrame >= 0)
+            {
+                attackFrame = chosenAttackFrame;
+            }
+            else if (attackStartTime >= 0f)
             {
                 attackFrame = Mathf.FloorToInt((Time.time - attackStartTime) * framesPerSecond);
             }
+            bool hurt = Time.time < hurtUntil;
             int idleFrame = Mathf.FloorToInt((Time.time + animationOffset) * framesPerSecond);
 
             for (int i = 0; i < artParts.Length; i++)
@@ -959,6 +1021,10 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
                 else if (attackFrame >= 0 && attackFrame < part.attackFrames.Length)
                 {
                     picture = part.attackFrames[attackFrame];
+                }
+                else if (hurt && part.hurtSprite != null)
+                {
+                    picture = part.hurtSprite;
                 }
                 else if (part.idleFrames.Length > 0)
                 {
