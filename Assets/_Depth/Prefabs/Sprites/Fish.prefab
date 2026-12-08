@@ -58,6 +58,7 @@ MonoBehaviour:
     - {fileID: 21300000, guid: 0c33adf3629a3e944afa9c2dd67d93fc, type: 3}
     attackFrames: []
     stunnedSprite: {fileID: 21300000, guid: 879201568d0fe394aaaf34312b986915, type: 3}
+    hurtSprite: {fileID: 0}
     extractedSprite: {fileID: 0}
   framesPerSecond: 8
   hurtTime: 0.2

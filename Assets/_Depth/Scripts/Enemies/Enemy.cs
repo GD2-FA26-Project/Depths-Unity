@@ -20,12 +20,11 @@ namespace Depths.Enemies
     ///   - Animation:  each drawn part (Art Parts in the Inspector) loops its Idle Frames, plays its Attack Frames
     ///                 once when the species calls PlayAttackAnimation (the coral, when it shoots), shows its Stunned
     ///                 Sprite while stunned and its Extracted Sprite once the core is out (order of importance:
-    ///                 extracted, stunned, attack, hurt, idle). An empty field keeps the part's prefab picture.
+    ///                 extracted, stunned, attack, idle). An empty field keeps the part's prefab picture.
     ///                 A species whose attack frames follow its own moves (the Crawler's leap) picks the frame
     ///                 itself with ShowAttackFrame instead.
     ///                 A weapon hit tints every part Hurt Color, fading back over Hurt Time, while the animation
-    ///                 keeps playing. A part with a Hurt Sprite shows that picture for Hurt Time instead (set Hurt
-    ///                 Color to white if the picture is already drawn hurt, or it gets tinted twice).
+    ///                 keeps playing.
     ///   - Visuals:    a Stun Meter bar under the body fills as hits add up; while stunned it drains as the stun
     ///                 wears off, and the Stun Effect plays (looping) on the creature. On the rope the
     ///                 art shakes under strain, swells and takes the move's warning color when a move is coming
@@ -72,11 +71,6 @@ namespace Depths.Enemies
 
             [Tooltip("Shown while stunned. Empty = none.")]
             public Sprite stunnedSprite;
-
-            [Tooltip("Shown for Hurt Time after a weapon hit (an attack animation still wins). Empty = none, only " +
-                     "the Hurt Color tint. If this picture is already drawn hurt, set Hurt Color to white.")]
-            public Sprite hurtSprite;
-
             [Tooltip("Shown for good once the core was extracted (while it sinks), instead of every picture above. " +
                      "For the part that carried the core, e.g. the worm's core segment with an empty socket. " +
                      "Empty = the part keeps animating as usual.")]
@@ -997,9 +991,7 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
             else if (attackStartTime >= 0f)
             {
                 attackFrame = Mathf.FloorToInt((Time.time - attackStartTime) * framesPerSecond);
-            }
-            bool hurt = Time.time < hurtUntil;
-            int idleFrame = Mathf.FloorToInt((Time.time + animationOffset) * framesPerSecond);
+            }            int idleFrame = Mathf.FloorToInt((Time.time + animationOffset) * framesPerSecond);
 
             for (int i = 0; i < artParts.Length; i++)
             {
@@ -1021,10 +1013,6 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
                 else if (attackFrame >= 0 && attackFrame < part.attackFrames.Length)
                 {
                     picture = part.attackFrames[attackFrame];
-                }
-                else if (hurt && part.hurtSprite != null)
-                {
-                    picture = part.hurtSprite;
                 }
                 else if (part.idleFrames.Length > 0)
                 {

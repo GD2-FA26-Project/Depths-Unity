@@ -1,3 +1,4 @@
+using Depths.Player;
 using UnityEngine;
 
 namespace Depths.Enemies
@@ -24,7 +25,15 @@ namespace Depths.Enemies
     ///               A clear shot: the sub is closer than Leap Range, no rock between them, and the line hits rock
     ///               within Leap Range (not through a door) at a spot that isn't buried. If the shot is gone when
     ///               the aim locks, it calls the leap off. It doesn't leap within Leap Cooldown of noticing the sub.
-    ///   - Stunned:  (planned.) For now it stays where it is on the wall; stunned in the air, it still lands first.
+    ///   - Stunned:  on the wall it clings where it is, limp (team decision). Shot out of the air, it goes limp right
+    ///               there: the flight stops, it drifts on a little and floats; walls stop it and hits push it.
+    ///               When the stun wears off in open water, it flies straight to the nearest wall (the leap's flight,
+    ///               without a wind-up: it isn't an attack, though touching it still hurts) and carries on.
+    ///   - The sub:  it never bumps the sub, on the wall or in the air (team decision: a solid leaping crawler
+    ///               carried the sub along with it). Its colliders ignore the Player layer, so the sub swims through
+    ///               it. Instead it checks every physics step whether it overlaps the sub, and if so attacks like
+    ///               any enemy (Enemy.TryAttack: damage, push away from its centre, attack cooldown, never while
+    ///               stunned). A hit doesn't stop a leap. Weapon shots still hit it.
     ///   - Animation: idle frames loop all the time (Enemy). The attack frames follow the leap, not the clock:
     ///               the first Wind Up Frames (crouching) spread over the wind-up and hold during the aim lock, the
     ///               last frame (landed) shows during Land Pause, and the ones in between spread over the flight.
@@ -41,7 +50,7 @@ namespace Depths.Enemies
     ///   │               no gravity, free to rotate). A CircleCollider2D (not a trigger).
     ///   ├── Visuals     SpriteRenderer. The art standing upright, feet down, facing right (or untick Art Faces Right).
     ///   │               In the Crawler's Art Parts: this renderer, Idle Frames crawler_sprite_*, Attack Frames
-    ///   │               crawler_attack_0000-0007 in order, Stunned Sprite, Hurt Sprite (with Hurt Color white).
+    ///   │               crawler_attack_0000-0007 in order, Stunned Sprite crawler_stunned.
     ///   ├── Core        Layer Core, small collider, where the core is drawn.
     ///   └── Stun Meter  (dragged in from Prefabs/Sprites, see Enemy)
     /// The root's position is the body's center: Foot Height is how far that center sits above the rock.
@@ -60,8 +69,8 @@ namespace Depths.Enemies
         [Tooltip("How far the body's center sits off the rock, in units. About half the art's height.")]
         [SerializeField] private float footHeight = 0.4f;
 
-        [Tooltip("At the start it grabs the nearest wall within this distance, in units. With no wall in reach it " +
-                 "stays where it is (and says so in the Console).")]
+        [Tooltip("At the start it snaps onto the nearest wall within this distance, in units. With no wall that " +
+                 "close it flies to the nearest one farther away.")]
         [SerializeField] private float grabRange = 10f;
 
         [Tooltip("Which way the art faces in the picture. Ticked = right. The art is flipped to face where it walks.")]
@@ -130,11 +139,23 @@ namespace Depths.Enemies
         // The layer of the rock.
         private const string WallsLayerName = "Walls";
 
+        // The sub's layer: the crawler's colliders ignore it.
+        private const string PlayerLayerName = "Player";
+
         // The name of the child that holds the art (the same name Enemy looks for).
         private const string VisualsName = "Visuals";
 
-        // How many directions it looks in for the nearest wall at the start.
+        // How many directions it looks in for the nearest wall (at the start, and when flying back to a wall).
         private const int GrabRays = 24;
+
+        // Awake in open water, it looks this far for a wall to fly back to, in units (a whole room).
+        private const float ReturnRange = 40f;
+
+        // Shot out of the air, it drifts on at this part of its flying speed (0.3 = 30%)...
+        private const float LimpCarry = 0.3f;
+
+        // ...and slows down this fast, in units per second, per second.
+        private const float LimpDrag = 6f;
 
         // The feet's direction is measured over this distance along the rail, in units, so it turns smoothly
         // around corners instead of snapping at every point of the outline.
@@ -167,7 +188,8 @@ namespace Depths.Enemies
 
         private float railPosition;      // where it is: the distance along the rail from point 0, in units
         private int walkDirection = 1;   // +1 = toward higher points, -1 = back
-        private bool onRail;             // false = no wall was found: it stays put
+        private bool onRail;             // false = off the wall: floating limp, or flying back to a wall
+        private bool warnedNoWall;       // the "no wall in reach" warning was shown (only once)
 
         private float patrolTimer;       // seconds left in this walk or stop
         private bool patrolPaused;       // stopping right now
@@ -195,6 +217,9 @@ namespace Depths.Enemies
 
         private int wallMask;
         private SpriteRenderer[] artRenderers;
+        private Collider2D[] bodyColliders;   // every collider of the crawler (body and cores), for the touch check
+        private Submarine touchedSub;         // the sub whose collider is remembered below
+        private Collider2D touchedSubCollider;
 
         // ---------------------------------------------------------------- Unity events
 
@@ -208,6 +233,14 @@ namespace Depths.Enemies
             body.constraints = RigidbodyConstraints2D.None;
 
             wallMask = LayerMask.GetMask(WallsLayerName);
+
+            // The sub swims through it (see "The sub" in the class summary); TouchSub deals the damage instead.
+            bodyColliders = GetComponentsInChildren<Collider2D>();
+            int subMask = LayerMask.GetMask(PlayerLayerName);
+            for (int i = 0; i < bodyColliders.Length; i++)
+            {
+                bodyColliders[i].excludeLayers |= subMask;
+            }
 
             Transform visuals = transform.Find(VisualsName);
             if (visuals != null)
@@ -223,14 +256,21 @@ namespace Depths.Enemies
         private void Start()
         {
             // In Start, not Awake: by then every object in the scene, walls included, has finished setting up.
-            onRail = GrabNearestWall();
-            if (!onRail)
-            {
-                Debug.LogWarning($"{name}: no wall within Grab Range ({grabRange}), so the crawler stays where it is.", this);
-                return;
-            }
-            PlaceOnRail();
             StartPatrolWalk();
+            RaycastHit2D wall;
+            onRail = FindNearestWall(grabRange, out wall) && BuildRail(wall.collider, wall.point);
+            if (onRail)
+            {
+                PlaceOnRail();
+            }
+            // Otherwise it floats, and ReturnToWall flies it to a wall farther away.
+        }
+
+        // Enemy thinks and moves it (the movement hooks), then it checks whether it touches the sub.
+        protected override void FixedUpdate()
+        {
+            base.FixedUpdate();
+            TouchSub();
         }
 
         // The leap picks the attack frame; then Enemy draws it; then the art is flipped to face the right way.
@@ -261,19 +301,22 @@ namespace Depths.Enemies
             Stalk(body.position + toSub);
         }
 
-        // Planned. Until then it stays where it is on the wall; stunned in the air, it still lands first.
+        // On the wall it clings where it is. Shot out of the air, it goes limp there and floats.
         protected override void StunnedMovement()
         {
             stalking = false;
             if (leap == Leap.Flying)
             {
-                Fly();
-                return;
+                GoLimp();
             }
             CallOffLeap();
             if (onRail)
             {
                 PlaceOnRail();
+            }
+            else
+            {
+                DriftLimp();
             }
         }
 
@@ -289,7 +332,7 @@ namespace Depths.Enemies
         {
             if (!onRail)
             {
-                body.linearVelocity = Vector2.zero;
+                ReturnToWall();
                 return;
             }
 
@@ -334,9 +377,14 @@ namespace Depths.Enemies
         // subPosition: where the sub is, in world space.
         private void Stalk(Vector2 subPosition)
         {
+            if (leap == Leap.Flying)
+            {
+                Fly();   // a leap, or flying back to a wall
+                return;
+            }
             if (!onRail)
             {
-                body.linearVelocity = Vector2.zero;
+                ReturnToWall();
                 return;
             }
 
@@ -512,8 +560,10 @@ namespace Depths.Enemies
             ShowAttackWarning(1f, aimedColor);
         }
 
+        // Starts the flight to landingPoint (a leap, or flying back to a wall).
         private void TakeOff()
         {
+            SetLimp(false);
             flightStart = body.position;
             flightEnd = landingPoint + landingNormal * footHeight;
             flightLength = Vector2.Distance(flightStart, flightEnd);
@@ -610,6 +660,97 @@ namespace Depths.Enemies
             }
             landing = hit;
             return true;
+        }
+
+        // ---------------------------------------------------------------- Touching the sub
+
+        // The sub swims through the crawler, so Unity reports no collision: it checks the overlap itself. If any of
+        // its colliders overlaps the sub's, it attacks (TryAttack decides about the cooldown and being stunned).
+        private void TouchSub()
+        {
+            Submarine sub = Submarine.Current;
+            if (sub == null)
+            {
+                return;
+            }
+            if (sub != touchedSub)
+            {
+                touchedSub = sub;   // a new sub (e.g. a new dive): find its collider once
+                touchedSubCollider = sub.GetComponent<Collider2D>();
+            }
+            if (touchedSubCollider == null || !touchedSubCollider.enabled)
+            {
+                return;
+            }
+
+            for (int i = 0; i < bodyColliders.Length; i++)
+            {
+                if (!bodyColliders[i].enabled)
+                {
+                    continue;
+                }
+                ColliderDistance2D gap = bodyColliders[i].Distance(touchedSubCollider);
+                if (gap.isValid && gap.isOverlapped)
+                {
+                    // Pushed away from the crawler's centre, so a leap knocks the sub aside.
+                    TryAttack(sub, body.position);
+                    return;
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------- Off the wall (shot out of the air)
+
+        // Stunned in mid-air: the flight stops and it floats, carried on a little by its speed.
+        private void GoLimp()
+        {
+            Vector2 flightDirection = (flightEnd - flightStart).normalized;
+            leap = Leap.None;
+            ShowAttackWarning(0f, aimedColor);
+            onRail = false;
+            SetLimp(true);
+            body.linearVelocity = flightDirection * leapSpeed * LimpCarry;
+        }
+
+        // Floating limp: it slows to a stop. Hits still push it (Enemy.Hit), and walls stop it.
+        private void DriftLimp()
+        {
+            SetLimp(true);
+            body.linearVelocity = Vector2.MoveTowards(body.linearVelocity, Vector2.zero, LimpDrag * Time.fixedDeltaTime);
+        }
+
+        // Awake again in open water: flies straight to the nearest wall. With no wall in reach it keeps floating.
+        private void ReturnToWall()
+        {
+            RaycastHit2D wall;
+            if (!FindNearestWall(ReturnRange, out wall))
+            {
+                if (!warnedNoWall)
+                {
+                    warnedNoWall = true;
+                    Debug.LogWarning($"{name}: no wall within {ReturnRange} units, so the crawler floats where it is.", this);
+                }
+                DriftLimp();
+                return;
+            }
+            landingRock = wall.collider;
+            landingPoint = wall.point;
+            landingNormal = wall.normal;
+            TakeOff();
+        }
+
+        // Limp = Dynamic, so walls stop it and hits push it (it doesn't spin). Otherwise Kinematic: the code
+        // places it exactly, on the rail or along a flight.
+        private void SetLimp(bool limp)
+        {
+            RigidbodyType2D wanted = limp ? RigidbodyType2D.Dynamic : RigidbodyType2D.Kinematic;
+            if (body.bodyType == wanted)
+            {
+                return;
+            }
+            body.bodyType = wanted;
+            body.gravityScale = 0f;
+            body.constraints = limp ? RigidbodyConstraints2D.FreezeRotation : RigidbodyConstraints2D.None;
         }
 
         // ---------------------------------------------------------------- Leap animation
@@ -712,26 +853,34 @@ namespace Depths.Enemies
             artFacingRight = Vector2.Dot(tangent * walkDirection, right) > 0f;
         }
 
-        // Looks for the nearest wall in every direction and makes its outline the rail.
-        // Returns false if no wall is within grabRange.
-        private bool GrabNearestWall()
+        // Looks in every direction for the nearest wall it can walk on (cave or greybox), not buried.
+        // range: how far it looks, in units. nearest: where the wall was hit (only set when it returns true).
+        // Returns false if there is no such wall within range.
+        private bool FindNearestWall(float range, out RaycastHit2D nearest)
         {
-            RaycastHit2D nearest = new RaycastHit2D();
+            nearest = new RaycastHit2D();
+            bool found = false;
             for (int i = 0; i < GrabRays; i++)
             {
                 float angle = i * Mathf.PI * 2f / GrabRays;
                 Vector2 direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-                RaycastHit2D hit = Physics2D.Raycast(body.position, direction, grabRange, wallMask);
-                if (hit.collider != null && (nearest.collider == null || hit.distance < nearest.distance))
+                RaycastHit2D hit = Physics2D.Raycast(body.position, direction, range, wallMask);
+                if (hit.collider == null || (found && hit.distance >= nearest.distance))
                 {
-                    nearest = hit;
+                    continue;
                 }
+                if (!(hit.collider is PolygonCollider2D) && !(hit.collider is BoxCollider2D))
+                {
+                    continue;   // a wall it can't walk on
+                }
+                if (Physics2D.OverlapPoint(hit.point + hit.normal * BuriedProbe, wallMask) != null)
+                {
+                    continue;   // the spot is buried under other rock
+                }
+                nearest = hit;
+                found = true;
             }
-            if (nearest.collider == null)
-            {
-                return false;
-            }
-            return BuildRail(nearest.collider, nearest.point);
+            return found;
         }
 
         // Makes the rail from one rock's outline: the outline (path) closest to nearPoint, and places railPosition

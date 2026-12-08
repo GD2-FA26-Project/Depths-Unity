@@ -92,6 +92,16 @@ MonoBehaviour:
   perchDistance: {x: 4, y: 8}
   perchSearch: 12
   stalkPause: {x: 0.2, y: 0.8}
+  windUpTime: 0.6
+  aimLockTime: 0.2
+  leapSpeed: 14
+  leapRange: 16
+  leapCooldown: 2.5
+  landPause: 0.5
+  windUpColor: {r: 1, g: 0.55, b: 0.2, a: 1}
+  aimedColor: {r: 1, g: 0.15, b: 0.15, a: 1}
+  windUpFrames: 3
+  upsideDownFromFrame: 5
 --- !u!70 &5291589699850008442
 CapsuleCollider2D:
   m_ObjectHideFlags: 0

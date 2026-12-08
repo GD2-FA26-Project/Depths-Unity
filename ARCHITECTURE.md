@@ -101,6 +101,8 @@ Scripts/
 │                             speed, stun, push, rope
 │
 ├── Enemies/
+│   ├── Crawler.cs            subclass: walks the outline of the rock, stalks the sub from the wall, leaps across the
+│   │                         room at it and lands on another wall; the sub swims through it (touch check in code)
 │   ├── Enemy.cs              base enemy: AI (Idle/Chase/Stunned/Tugged), stun meter, contact damage, extraction + sinking
 │   ├── EnemyData.cs          [data] one species: speed, senses, stun threshold/duration, salvage, tug profile
 │   ├── StunMeterBar.cs       the bar under a creature (Prefabs/Sprites/Stun Meter): its stun meter, then the stun time left
@@ -693,6 +695,16 @@ back toward the target.
     = one picture, attack = 3 frames. Worm: the head, the core segment (body2) and the tail loop 3 frames. The two
     plain segments (body1 and body3) both use the `worm_body1` pictures (normal, stunned). `worm_body3.png` is
     the core segment after extraction (an empty socket): body2's Extracted Sprite.
+  - **Attack frames that follow a move:** a species whose attack must match its own movement picks the frame itself
+    with `ShowAttackFrame` (stunned and extracted pictures still win). Crawler: idle = `crawler_sprite` 3 frames;
+    attack = `crawler_attack_0000-0007`: the first Wind Up Frames (3) spread over the wind-up and hold during the aim
+    lock, the last (landed) shows during Land Pause, the ones between spread over the flight, however long.
+  - **Motion drawn into frames is cancelled (team decision):** the artist draws a whole move inside the canvas (the
+    crawler's leap rises up the picture and ends upside down on a ceiling). Where the code already moves and turns
+    the body, the drawn motion must go, or the art slides off its collider and lands on its back: each such frame
+    gets a custom **Pivot** in its import settings, on the creature (its drawn area's centre lined up with the idle
+    frame's), and frames drawn upside down are shown turned over in code (flipX + flipY; the crawler's Upside Down
+    From Frame, 5). Check every new creature's attack frames for this before wiring them in.
 - `HitInfo` carries `Damage` (used when enemies hit the sub), `Stun` (used by the sub's weapons)
   and `Push` (knockback). Every hittable object implements `IHittable.Hit(HitInfo)` and decides
   what the hit means for itself.
@@ -806,7 +818,9 @@ back toward the target.
 ### Enemy species extend `Enemy` by overriding movement only
 - `Enemy` holds everything shared: AI states, stun meter, attacking, colors. Species override
   `IdleMovement`, `ChaseMovement`, `StunnedMovement`, `TugMovement`, `SinkMovement`, `RecoilAfterAttack` (and may extend
-  `Awake`/`FixedUpdate`), and `PoseTugArt` for their own looks on the rope. The defaults are what the crab uses.
+  `Awake`/`FixedUpdate`/`Update`), and `PoseTugArt` for their own looks on the rope. The defaults are what the crab uses.
+  For their own attacks they may call `ShowAttackWarning` (tint toward a warning colour, off the rope) and
+  `ShowAttackFrame` (hold one attack frame instead of playing them by time).
 - `Enemy` finds its moving body with `GetComponentInChildren<Rigidbody2D>()` (itself for the crab,
   the first child for the worm) and colors all child SpriteRenderers, so multi-part enemies work.
 - **Worm** (team design): it does not chase. Once it notices the sub it runs random maneuvers with
@@ -848,6 +862,34 @@ back toward the target.
   so it tugs the rope a little. The trail restarts from where the parts are when the duel ends.
 - Worm drawing order is set in code: the head keeps its Order in Layer, each following part is one
   lower. A Sorting Group on the root keeps all parts together relative to other objects.
+- **Crawler** (team design): it always walks on the rock and attacks by leaping across the room.
+  - **The rail:** it walks along the outline of the rock it stands on: the points of the rock's collider (a cave
+    wall's `PolygonCollider2D` path, or a greybox `BoxCollider2D`'s corners). Walls are generated, bumpy polygons, so
+    walking with physics or ray-feeling would snag on bumps and fall off corners; on the outline it can't. Its body is
+    Kinematic and placed every step at Foot Height off the rock, feet toward the rock; the feet's direction is
+    measured over a short stretch of the outline, so it turns smoothly around corners. Which side is water is
+    decided by a vote of test points along the outline. Parts of the outline buried under another rock (where two
+    rooms' walls overlap by a cell) are closed: it turns around there. At the start it snaps onto the nearest wall.
+  - **Idle:** patrols (walk a while, stop, sometimes turn around). **Noticed:** it stalks, like the worm it never
+    goes straight at the sub: it picks a spot on its wall at a random distance from the sub (Perch Distance), walks
+    there, stops facing the sub, picks again; it picks again on the way if the sub moved so much the spot is no good.
+  - **The leap:** standing at its spot, cooldown over, with a clear shot (sub within Leap Range, no rock between,
+    the line beyond the sub hits walkable, unburied rock within Leap Range, so never out through a door): a
+    wind-up (orange, aiming as the sub moves), an aim lock (red: the sub's position now is where it flies), then a
+    straight flight through that point **until the line hits rock: that is the landing, so it always lands on a
+    wall**. Its feet turn toward the landing wall on the way; that wall's outline becomes its new rail. If the shot
+    is gone at the lock, the leap is called off. The telegraph and the locked aim keep it answerable by moving or
+    dodging.
+  - **It never bumps the sub (team decision, after playtest: a solid leaping crawler carried the sub along):** its
+    colliders ignore the Player layer, and every physics step it checks the overlap with the sub's collider itself
+    (`ColliderDistance2D`) and calls the shared `TryAttack` (damage, push away from its centre, cooldown, not while
+    stunned). On the wall and in the air alike; a hit doesn't stop a leap. Weapon shots are triggers and still hit it.
+  - **Stunned (team decision):** on the wall it clings where it is. Shot out of the air it goes limp there (the body
+    turns Dynamic: it drifts a little, walls stop it, hits push it). Awake again in open water it flies straight to
+    the nearest wall (the leap's flight, no wind-up, not an attack).
+  - **Animation:** the leap picks the attack frame (`Enemy.ShowAttackFrame`), see "Creature animation" in section 8.
+  - Extraction (planned): `TugDuel` judges charge hits by real collider contact (`Enemy.IsTouching`), which the
+    crawler doesn't have with the sub; to decide when its duel is designed.
 
 ### Hull and destruction
 - `Submarine` implements `IHittable`: `Hit()` subtracts `Damage` from the hull, adds `Push` to the
