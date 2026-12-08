@@ -104,6 +104,8 @@ namespace Depths.Enemies
                 return;
             }
 
+            increaseDifficulty();
+
             if (attackCoroutine == null && Time.time >= nextBossAttackTime)
             {
                 if (useShotgunNext)
@@ -397,9 +399,9 @@ namespace Depths.Enemies
                 lr.SetPosition(0, Vector3.zero);
                 lr.SetPosition(1, new Vector3(0f, daggerLength, 0f));
 
-                spawnSpike(degreePerDagger * i, instance);
+                spawnSpike(degreePerDagger * i + 45, instance);
 
-                instance.transform.localRotation = Quaternion.Euler(0f, 0f, degreePerDagger * i);
+                instance.transform.localRotation = Quaternion.Euler(0f, 0f, degreePerDagger * i + 45);
 
                 activeDaggers.Add(instance);
             }
@@ -434,13 +436,27 @@ namespace Depths.Enemies
             float speedMultiplier = activeDaggers.Count switch
             {
                 3 => 1.25f,
-                2 => 1.5625f, // 1.25^2 if stepping up per lost dagger, or set any fixed multiplier you want
-                1 => 1.953125f, // 1.25^3, or e.g. 1.75f
+                2 => 1.35f, // 1.25^2 if stepping up per lost dagger, or set any fixed multiplier you want
+                1 => 1.45f, // 1.25^3, or e.g. 1.75f
                 _ => 1f
             };
 
             float currentSpeed = daggerRotationSpeed * speedMultiplier;
             daggerPivot.Rotate(Vector3.forward * currentSpeed * Time.deltaTime);
+        }
+
+        private void increaseDifficulty()
+        {
+            float cooldownMultuplier = activeDaggers.Count switch
+            {
+                3 => 0.9f,
+                2 => 0.85f, // 1.25^2 if stepping up per lost dagger, or set any fixed multiplier you want
+                1 => 0.8f, // 1.25^3, or e.g. 1.75f
+                _ => 1f
+            };
+
+            float currCooldown = cooldown * cooldownMultuplier;
+            cooldown = currCooldown;
         }
 
         private void handleSpikeDestuction(BossSpike spike, BossDagger dagger)
