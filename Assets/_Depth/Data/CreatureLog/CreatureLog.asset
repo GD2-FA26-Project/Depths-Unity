@@ -1,0 +1,120 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6209c429344245f5970763604116fd72, type: 3}
+  m_Name: CreatureLog
+  m_EditorClassIdentifier: Assembly-CSharp::Depths.UI.CreatureLog
+  creatures:
+  - id: fish
+    displayName: Fish
+    description: "A small specimen, which swims idly back and forth. It is biologically distinct from the fish of our lost home, and seems to be further transformed by the presence of its core. While the cores seem so clearly organic, it does not appear to be a part of the fish\u2019s natural physiology."
+    pictureSize: 2.4
+    animations:
+    - name: Idle
+      framesPerSecond: 8
+      parts:
+      - frames:
+        - {fileID: 21300000, guid: ae347dccbcf21c74cac1c72efafd6cc8, type: 3}
+        - {fileID: 21300000, guid: 68f0bcf19571c184ca3f3e5332c4e8ca, type: 3}
+        - {fileID: 21300000, guid: 0c33adf3629a3e944afa9c2dd67d93fc, type: 3}
+        offset: {x: 0, y: 0}
+  - id: coral
+    displayName: Coral
+    description: "A marine invertebrate that is stationary. Despite this, the coral of The Gorge is aggressive and launches projectiles. Upon further inspection, these projectiles are polyps, little pieces of the coral itself. I believe that it uses the power of its core to harden these polyps, which is why they can inflict serious damage."
+    pictureSize: 1.5
+    animations:
+    - name: Idle
+      framesPerSecond: 8
+      parts:
+      - frames:
+        - {fileID: 21300000, guid: 2fd6d226b2d977a438733f2e20bbc21e, type: 3}
+        offset: {x: 0, y: 0.2}
+  - id: worm
+    displayName: Worm
+    description: "A persistent predator of The Gorge. It chases me without mercy, and even attempts to attack while its core is being extracted. It also possesses the unique ability to phase through walls. This is both effective for surprise attacks as well as defensive maneuvers. An aggravating foe."
+    pictureSize: 2.2
+    animations:
+    - name: Idle
+      framesPerSecond: 8
+      parts:
+      - frames:
+        - {fileID: 21300000, guid: e24434baa9c43c040a06c3dd3b584874, type: 3}
+        - {fileID: 21300000, guid: 21af36c4f8309e24dae2b62d566d8f03, type: 3}
+        - {fileID: 21300000, guid: f72fc62c2493c19438abde699a0b3a92, type: 3}
+        offset: {x: -0.2667, y: 0}
+      - frames:
+        - {fileID: 21300000, guid: a6ee485573072134dba65a47b73b54d6, type: 3}
+        offset: {x: -0.1333, y: 0}
+      - frames:
+        - {fileID: 21300000, guid: b1df47995b3032e409d275bca996a9e7, type: 3}
+        - {fileID: 21300000, guid: 054c4f11bf1f32d42adb42a873ce6708, type: 3}
+        - {fileID: 21300000, guid: d3ba2a3de3728784bae2134a02084b7b, type: 3}
+        offset: {x: 0, y: 0}
+      - frames:
+        - {fileID: 21300000, guid: a6ee485573072134dba65a47b73b54d6, type: 3}
+        offset: {x: 0.1333, y: 0}
+      - frames:
+        - {fileID: 21300000, guid: 46d1a897b8e460e49a1e5ca5ed504eba, type: 3}
+        - {fileID: 21300000, guid: 3d2c7243937dac640a6cbfaefe36bca1, type: 3}
+        - {fileID: 21300000, guid: 0badaac6c41506f47bc776848357aaa9, type: 3}
+        offset: {x: 0.2667, y: 0}
+  - id: crab
+    displayName: Crab
+    description: "A massive crustacean that remains stationary until approached, where it will give chase. Like the worm, it becomes an even greater threat during extraction, where it will pull its massive body in every direction. It feels wrong to even call it a \u2018crab\u2019: The presence of the cores has clearly mutated it into something more. Long-term use of cores must be studied."
+    pictureSize: 0.95
+    animations:
+    - name: Idle
+      framesPerSecond: 8
+      parts:
+      - frames:
+        - {fileID: 21300000, guid: 9ae46ef8c313a084b871ac258c4c4223, type: 3}
+        - {fileID: 21300000, guid: 0ec77585dd0e9ca48a144801a78685fa, type: 3}
+        - {fileID: 21300000, guid: 242103e53b06d1e4bbaa3a03e3006222, type: 3}
+        offset: {x: 0, y: 0}
+  - id: seapig
+    displayName: Sea Pig
+    description: "A terrifying creature that launches itself at its enemies. These deep-sea sea cucumbers already seemed alien on our home planet, but the sea pigs of The Gorge combine that unsettling appearance with a vicious temper. Could the core be driving it into such a frenzy? Whatever the case, avoid being trampled during extraction."
+    pictureSize: 1
+    animations:
+    - name: Idle
+      framesPerSecond: 8
+      parts:
+      - frames:
+        - {fileID: 21300000, guid: 8106fb06e0d2c8548a3ef1fcd6b6297b, type: 3}
+        - {fileID: 21300000, guid: 71f2dd83538644b41832824e0f27ce01, type: 3}
+        - {fileID: 21300000, guid: 6e34b8e02170ee64e99d7ebc4f49080a, type: 3}
+        offset: {x: 0, y: 0}
+    - name: Attack
+      framesPerSecond: 8
+      parts:
+      - frames:
+        - {fileID: 21300000, guid: 4cbeddcbb42dc3445974c14d23706a1e, type: 3}
+        - {fileID: 21300000, guid: 1187c80bea002be4f861e34f9b4d54bc, type: 3}
+        - {fileID: 21300000, guid: 261eda0a014b14e408560ab6d49ed54f, type: 3}
+        - {fileID: 21300000, guid: bdd893e5a5e1f0d45bd4a913019c4b58, type: 3}
+        - {fileID: 21300000, guid: 8a541ea98eeef074992884b38d774cee, type: 3}
+        - {fileID: 21300000, guid: 5fc8f3039a6aaa944a7480fe048b0c06, type: 3}
+        - {fileID: 21300000, guid: 3ad5483bf3552334c960ca8924ec4b52, type: 3}
+        - {fileID: 21300000, guid: ac3589236b3609545a32357000cde698, type: 3}
+        offset: {x: 0, y: 0}
+  - id: lionfish
+    displayName: Ancient Lionfish
+    description: "A majestic and wrathful adversary that awaited me at Kurseon\u2019s deepest, darkest depths. Each time I recall my encounter with it, I realize even more just how lucky I am to be alive. The lionfish was able to channel many powerful abilities, including one that resembled lightning. The core extracted from it is unmatched in both size and luster.\n\nDue to the damage my submarine sustained during combat, I was unable to inspect the lionfish\u2019s corpse for long before I had to surface, but I still made some important observations. Chiefly among them was the excellent condition of the tissue and bone which had surrounded its core. Every other creature seemed sickly, somewhat corrupted by their respective cores\u2019 influence, but the lionfish had complete control. I wonder if it was the source of these cores, or one of an unknown amount of lifeforms that has become able to wield such power effectively."
+    pictureSize: 1
+    animations:
+    - name: Idle
+      framesPerSecond: 5
+      parts:
+      - frames:
+        - {fileID: 736491894167557843, guid: c4451cffbffc7564985e601afb0e9a68, type: 3}
+        - {fileID: 7473321844736632140, guid: ce79807eea711b14688476e4a0dbecdd, type: 3}
+        - {fileID: 3756024000870828355, guid: 0d56b607414d036469788bde1f1b1311, type: 3}
+        offset: {x: 0, y: 0}

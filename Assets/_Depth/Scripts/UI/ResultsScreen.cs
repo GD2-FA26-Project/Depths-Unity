@@ -113,6 +113,9 @@ namespace Depths.UI
                 case DiveEndReason.EndedEarly:
                     titleLabel.text = "DIVE ENDED";
                     break;
+                case DiveEndReason.BeatBoss:
+                    titleLabel.text = "CORE EXTRACTED";   // Not shown: the story's ending follows instead.
+                    break;
                 default:
                     titleLabel.text = "DIVE OVER";
                     break;

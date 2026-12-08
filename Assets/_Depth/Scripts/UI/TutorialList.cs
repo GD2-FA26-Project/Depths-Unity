@@ -26,7 +26,8 @@ namespace Depths.UI
         [Tooltip("The plain part, in ink. E.g. \"Fire\".")]
         public string label = "";
 
-        [Tooltip("The part to remember, big and in the stamp colour: a key, or what to watch for. E.g. \"LEFT CLICK\".")]
+        [Tooltip("The part to remember, big and in the stamp colour: a key, or what to watch for. E.g. \"LEFT CLICK\". " +
+                 "End it with [smudge] to finish with ??? under an ink blot, for something kept secret: \"CRAB, WORM, [smudge]\".")]
         public string key = "";
     }
 

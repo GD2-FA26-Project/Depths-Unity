@@ -149,6 +149,34 @@ namespace Depths.Enemies
             StartCoroutine(PlayIntro());
         }
 
+        // Every boss in the scene, so GameFlow can ask whether one was beaten (AnyCoreExtracted).
+        private static readonly List<BossEnemy> allBosses = new List<BossEnemy>();
+
+        /// <summary>
+        /// Has any boss in the scene had its core extracted (it is sinking)? GameFlow asks every frame of the dive:
+        /// the moment it is true, the dive ends and the story's ending follows.
+        ///
+        /// Example:  if (BossEnemy.AnyCoreExtracted()) { /* the game is beaten */ }
+        /// </summary>
+        /// <returns>True from the extraction until the boss is gone (GameFlow has acted on it by then).</returns>
+        public static bool AnyCoreExtracted()
+        {
+            foreach (BossEnemy boss in allBosses)
+            {
+                if (boss.IsSinking())
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            allBosses.Add(this);
+        }
+
         /// <summary>
         /// Has the fight started? False while the boss waits for the sub, and during its intro.
         ///
@@ -414,6 +442,7 @@ namespace Depths.Enemies
         protected override void OnDisable()
         {
             CancelAttack();
+            allBosses.Remove(this);
             base.OnDisable();
         }
 

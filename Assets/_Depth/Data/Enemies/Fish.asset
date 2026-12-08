@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Fish
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Enemies.EnemyData
   displayName: Fish
+  creatureLogId: fish
   moveSpeed: 2.5
   acceleration: 6
   detectionRange: 8
@@ -20,12 +21,13 @@ MonoBehaviour:
   contactDamage: 0
   contactPush: 0
   attackCooldown: 0
-  stunThreshold: 25
+  stunThreshold: 24
   stunDuration: 15
   stunDecayPerSecond: 5
   extractedBy: 0
   salvageAmount: 3
-  fleeDuration: 5
+  sinkSpeed: 0.6
+  fadeTime: 3
   tugProfile: {fileID: 11400000, guid: e418fd2771cc2f342a3432dd69cd0741, type: 2}
   coralFireRate: 3
   coralAimErrorDegrees: 15

@@ -3,6 +3,7 @@ using Depths.Combat;
 using Depths.Enemies;
 using Depths.Player;
 using Depths.Progression;
+using Depths.UI;
 using Depths.World;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -21,11 +22,13 @@ namespace Depths.Core
     ///   6  + salvage (diving: carried; at the base: banked)    =  Own every upgrade + depth record, reload
     ///                                                          Delete  Delete the save file, reload
     ///                                                          T  Tutorial beaten on/off (saves), reload
+    ///                                                          B  Beat the boss (its core extracted: the ending)
+    ///                                                          L  Open every creature log page (saves)
     /// The three switches stay on across dives until Play mode stops.
     ///
     /// Owns: the panel, the cheat keys, and the switches.
     /// Never does: change the sub, a creature or the duel itself: it calls their testing hooks (Submarine.Cheats.cs,
-    ///       Claw.WinTugNow) or their normal public methods (AddSalvage, Enemy.Hit, Profile).
+    ///       Claw.WinTugNow) or their normal public methods (AddSalvage, Enemy.Hit, Enemy.Extract, Profile).
     ///
     /// Two exceptions to the usual rules, allowed because this is a testing tool:
     ///   - Keys: read through Unity's old OnGUI events, not the InputReader, so the game's controls stay untouched.
@@ -36,7 +39,7 @@ namespace Depths.Core
     ///   - a number (salvage per press, stun radius, ...):  the Inspector fields
     ///   - add a cheat:  a line in DrawPanel() and a case in RunCheat(), with the same key
     ///
-    /// Setup: on the GameFlow prefab, next to GameFlow, with the Profile and UpgradeTree assets assigned.
+    /// Setup: on the GameFlow prefab, next to GameFlow, with the Profile, UpgradeTree and CreatureLog assets assigned.
     /// </summary>
     public class DevCheats : MonoBehaviour
     {
@@ -46,6 +49,9 @@ namespace Depths.Core
 
         [Tooltip("The UpgradeTree asset (in _Depth/Data/Upgrades), for \"own every upgrade\".")]
         [SerializeField] private UpgradeTree upgradeTree;
+
+        [Tooltip("The CreatureLog asset (in _Depth/Data/CreatureLog), for \"open every creature log page\".")]
+        [SerializeField] private CreatureLog creatureLog;
 
         [Header("Numbers")]
         [Tooltip("Salvage added to what the sub carries, per press, while diving.")]
@@ -173,6 +179,8 @@ namespace Depths.Core
             DrawLine(KeyCode.Equals, "=", "Own every upgrade + depth record (reloads)");
             DrawLine(KeyCode.Delete, "Del", "Delete the save file (reloads)");
             DrawLine(KeyCode.T, "T", "Tutorial beaten (reloads)", profile != null && profile.TutorialDone);
+            DrawLine(KeyCode.B, "B", "Beat the boss (plays the ending)");
+            DrawLine(KeyCode.L, "L", "Open every creature log page");
 
             if (Time.unscaledTime < messageUntil)
             {
@@ -306,6 +314,15 @@ namespace Depths.Core
                 case KeyCode.T:
                     ToggleTutorialDone();
                     return true;
+                case KeyCode.L:
+                    UnlockEveryCreature();
+                    return true;
+                case KeyCode.B:
+                    if (CanUseSub())
+                    {
+                        BeatTheBoss();
+                    }
+                    return true;
             }
             return false;
         }
@@ -351,6 +368,22 @@ namespace Depths.Core
             {
                 Say("Only while diving or at the base");
             }
+        }
+
+        // Extracts the boss's core wherever the sub is, as if the claw had won the tug of war: the boss sinks, its
+        // salvage goes to the sub, and GameFlow sees it and ends the dive into the story's ending.
+        private void BeatTheBoss()
+        {
+            BossEnemy boss = FindAnyObjectByType<BossEnemy>();
+            if (boss == null)
+            {
+                Say("No boss in this dive");
+                return;
+            }
+            Submarine.Current.RecordExtractedCreature(boss.GetCreatureLogId());
+            int salvage = boss.Extract();
+            Submarine.Current.AddSalvage(salvage);
+            Say("Boss beaten (+" + salvage + " salvage): the ending follows");
         }
 
         // Fills the stun meter of every creature near the sub, through the same Hit any weapon uses.
@@ -494,6 +527,28 @@ namespace Depths.Core
             profile.Save();
             Say("Every upgrade owned");
             ReloadScene();
+        }
+
+        // Unlocks every creature of the CreatureLog asset and saves. No reload: the base's Creature Log page reads the
+        // Profile each time it opens.
+        private void UnlockEveryCreature()
+        {
+            if (!HasProfile())
+            {
+                return;
+            }
+            if (creatureLog == null)
+            {
+                Say("Assign the CreatureLog asset on DevCheats (GameFlow prefab)");
+                return;
+            }
+
+            foreach (Creature creature in creatureLog.creatures)
+            {
+                profile.UnlockCreature(creature.id);
+            }
+            profile.Save();
+            Say("Every creature log page open");
         }
 
         private void DeleteSave()

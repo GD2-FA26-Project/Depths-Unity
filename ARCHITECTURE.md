@@ -69,10 +69,10 @@ Scripts/
 │
 ├── Progression/              WHAT THE PLAYER HAS
 │   ├── Profile.cs            [asset] saved progress in a JSON save file: banked salvage, loadout,
-│   │                         owned upgrade ids, deepest depth record, tutorial done, upgrade tutorial cards seen
-│   │                         (planned: enemy notes)
+│   │                         owned upgrade ids, deepest depth record, tutorial done, upgrade tutorial cards seen,
+│   │                         unlocked creature log pages
 │   ├── RunState.cs           [asset] this dive's numbers: hull, oxygen, salvage, depth, deepest depth, weapons,
-│   │                         extraction progress
+│   │                         extraction progress, the creatures whose core was extracted
 │   └── UpgradeTree.cs        [data] every upgrade in one asset (skill tree + hull/oxygen levels): cost, depth
 │                             needed, prerequisite, the values it sets; and the buying rules (Data/Upgrades)
 │
@@ -104,7 +104,8 @@ Scripts/
 │   ├── Crawler.cs            subclass: walks the outline of the rock, stalks the sub from the wall, leaps across the
 │   │                         room at it and lands on another wall; the sub swims through it (touch check in code)
 │   ├── Enemy.cs              base enemy: AI (Idle/Chase/Stunned/Tugged), stun meter, contact damage, extraction + sinking
-│   ├── EnemyData.cs          [data] one species: speed, senses, stun threshold/duration, salvage, tug profile
+│   ├── EnemyData.cs          [data] one species: speed, senses, stun threshold/duration, salvage, tug profile,
+│   │                         the creature log page it unlocks
 │   ├── StunMeterBar.cs       the bar under a creature (Prefabs/Sprites/Stun Meter): its stun meter, then the stun time left
 │   └── Worm.cs               subclass: random maneuvers, train-like body (segments follow the head's exact path), swings on the rope
 │                             (more subclasses ONLY when a species moves in a truly different way)
@@ -154,8 +155,12 @@ Scripts/
     │                         sea (CONTINUE, NEW JOURNAL, SETTINGS, QUIT) (UI Toolkit: _Depth/UI/MainMenu.uxml + .uss)
     ├── Hud.cs                the dive HUD (UI Toolkit: _Depth/UI/Hud.uxml + Hud.uss); also sets the crosshair
     │                         mouse pointer for the whole game (Art/UI/cursor.png)
-    ├── BaseScreen.cs         the base: menu, camera views, weapon picks, saved loadout, upgrade page
-    │                         (planned: enemy notes) (UI Toolkit: _Depth/UI/Base.uxml + Base.uss)
+    ├── BaseScreen.cs         the base: menu, camera views, weapon picks, saved loadout, upgrade page, creature log
+    │                         page (UI Toolkit: _Depth/UI/Base.uxml + Base.uss). ONE class in two partial files:
+    │                         BaseScreen.cs (every field, everything else), .CreatureLog.cs (the creature log page:
+    │                         the list, the locks, the animations flipped in the UI)
+    ├── CreatureLog.cs        [data] every creature of the creature log page: id, name, notes, picture size, its
+    │                         animations (each a list of drawn parts with their pictures) (Data/CreatureLog)
     ├── ResultsScreen.cs      the popup after a dive: why it ended, salvage, deepest depth, RETURN TO BASE
     │                         (UI Toolkit: _Depth/UI/Results.uxml + Popup.uss)
     ├── PauseMenu.cs          the popup while paused: RESUME, TUTORIAL, MAP, END DIVE; the tutorial page (the list,
@@ -189,7 +194,7 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 |---|---|---|
 | **GameFlow** | the phase ((MainMenu →) (Intro →) AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → reload) and every move between phases; who controls the sub; when the run starts; the tutorial (launching into it or fading past it, beating it); what ends a dive and why (`DiveEndReason`); pausing (Escape, only while Diving) and freezing the world (`Time.timeScale`: while paused and behind the results); which pause page shows (`PausePage`: Menu, Tutorial, Map) and going back between them (M opens the map); the popups that open by themselves once per game start (main menu, intro), and going back from the base to the main menu (`ReturnToMainMenu()`); when the Profile is loaded and saved; starting a new journal (deleting the save) and quitting; the screen fade; the scene reload. Inspector: InputReader, RunState, Profile, launch keys/time, pause before the results, fade time, Skip Base, Show Main Menu At Game Start, Show Intro At Game Start | menus and popups, how the sub moves/fights/dies, HUD values |
 | **MainMenu** | the main menu page (contents, the researcher's last entry, the player's notes from the Profile), its motion (sway, bubbles), changing what the page says (settings, the "Tear out every page?" check: the old text washes out, the new soaks in), its leaving animation and sinking back in (after BACK on the base). Shown during MainMenu. Inspector: Profile, sway, bubbles, wash and leave times | deciding phases, deleting the save or quitting (it only *asks* `ContinueFromMainMenu()`, `StartNewJournal()`, `QuitGame()`) |
-| **BaseScreen** | the base menus, the ShoreView / LoadoutView / SceneryView cameras, the weapon picks (put on the sub; when the base opens, the saved loadout first), the upgrade page (cards and details from the `UpgradeTree`; Priority upgrades marked), BACK to the main menu on the shore view. Shown only AtBase (hidden during MainMenu and Intro, the starting view's camera on); picks the starting view (scenery at game start, shore after a dive); closes itself (cameras off) when the phase moves past the base | deciding phases, controlling the sub (it only *asks* `GameFlow.StartDive()`, `GameFlow.BuyUpgrade()` and `GameFlow.ReturnToMainMenu()`), deciding what can be bought (the `UpgradeTree`), saving |
+| **BaseScreen** | the base menus, the ShoreView / LoadoutView / SceneryView cameras, the weapon picks (put on the sub; when the base opens, the saved loadout first), the upgrade page (cards and details from the `UpgradeTree`; Priority upgrades marked), the creature log page (one card per creature of the `CreatureLog`; locked = ??? and a black shape until the Profile has it; the picked creature's animations, flipped in the UI), BACK to the main menu on the shore view. Shown only AtBase (hidden during MainMenu and Intro, the starting view's camera on); picks the starting view (scenery at game start, shore after a dive); closes itself (cameras off) when the phase moves past the base | deciding phases, controlling the sub (it only *asks* `GameFlow.StartDive()`, `GameFlow.BuyUpgrade()` and `GameFlow.ReturnToMainMenu()`), deciding what can be bought (the `UpgradeTree`), saving, unlocking creature log pages (GameFlow, from the RunState) |
 | **Hud** | showing the RunState's values; the mouse pointer (the crosshair replaces the system's arrow for the whole game, menus too, set once at start); the low air warning (from 20 s left the OXYGEN tag shows seconds, turns stamp colour, flashes and beeps; faster from 10 s; only while diving). Hidden during MainMenu, Intro and AtBase (the crosshair stays). Inspector: RunState, Crosshair, cooldown ring colours, low air warning times and beep volume | changing anything |
 | **ResultsScreen** | the popup after a dive: why it ended (from GameFlow), salvage and deepest depth (from the RunState). Shown during Results and ReturningToBase | deciding anything (RETURN TO BASE only *asks* `GameFlow.ReturnToBase()`) |
 | **PauseMenu** | the pause menu page (RESUME, TUTORIAL, MAP, END DIVE), the tutorial page (which tutorial is picked, which are locked: their upgrade not owned in the Profile; the camera that films the picked tutorial's stage), the tutorial cards (the same page without the list: which card is showing, BACK / GOT IT / NEXT; the cards come from `GetTutorialCards()`), the intro. Pages shown while `GetPausePage()` is Menu / Tutorial / TutorialCard; the intro while the phase is Intro. Inspector: Tutorials, Profile, UpgradeTree | pausing, resuming, switching pages or ending anything (the keys are GameFlow's; the buttons only *ask* `Resume()`, `OpenPausePage()`, `ClosePausePage()`, `EndDiveEarly()`, `CloseIntro()`), changing the Profile, deciding which cards show when |
@@ -198,7 +203,7 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 | **Submarine** | how the sub moves, aims, fires, takes damage, uses air and gets destroyed (and whether the air or the hull gave out); writing the RunState | knowing that GameFlow, the base or phases exist |
 | **DiveExit** | where the level's exit is (a box, no physics) | ending the dive, knowing about the sub (GameFlow asks `IsInsideAny`) |
 | **RunState** | the current dive's numbers | any logic |
-| **Profile** | the saved progress (banked salvage, loadout as weapon ids, owned upgrade ids, deepest depth record, whether the tutorial is beaten) and the save file: reading and writing it | deciding when to load or save (GameFlow), turning ids back into weapons (BaseScreen), what anything costs |
+| **Profile** | the saved progress (banked salvage, loadout as weapon ids, owned upgrade ids, deepest depth record, whether the tutorial is beaten, unlocked creature log ids) and the save file: reading and writing it | deciding when to load or save (GameFlow), turning ids back into weapons (BaseScreen), what anything costs |
 | **Enemy / Worm** | how a species moves, attacks, gets stunned and extracted | — |
 | **StunMeterBar** | how the bar under a creature looks and stays level under its body | deciding when it shows or what it shows (Enemy calls `Show` / `Hide` every frame) |
 | **Claw** | the claw's journey (flying, latched, reeling), whether it has latched (the sub polls `HasLatched()`), starting and ending the duel, how the rope looks, the kicks | the rules of the duel, slowing the sub |
@@ -209,7 +214,7 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 | **Room** | its shape facts (size, doors, enemy spawn spots), read from its children; what's wrong with it (`FindProblems`); the door width (`Room.DoorWidth`); spawning the enemies it was given (`SpawnEnemies`); its camera bounds (`GetCameraBounds`, made from Size while the game runs); its cave walls' outlines (`GetRockOutlines`, read from the rock colliders under its `Walls` child, for the map). Planned: its own fight (spawning them when the sub enters, locking its doors until they're beaten) | choosing its enemies or its neighbours |
 | **RoomData** | a room's tuning: which prefab, type, weight, max uses, which enemy combinations it can get; what's wrong with it (`FindProblems`, including its prefab's problems) | the room's shape (read from the prefab) |
 | **InputReader** | everything the Input System does | game rules |
-| **DevCheats** | the testing panel: F1 opens it, number keys run a cheat (god mode, endless air, no cooldowns, refill, salvage, stun nearby, win the tug, teleport to a room or the exit, own every upgrade, delete the save, tutorial beaten on/off); the cheat switches (static, reset when Play mode starts). Switched off in normal builds. Inspector: Profile, UpgradeTree, the cheats' numbers | changing the sub, creatures or the duel directly (it calls `Submarine.Cheats.cs`, `Claw.WinTugNow`, or normal public methods); game code never calls it or the `Cheat…` hooks |
+| **DevCheats** | the testing panel: F1 opens it, number keys run a cheat (god mode, endless air, no cooldowns, refill, salvage, stun nearby, win the tug, teleport to a room or the exit, own every upgrade, delete the save, tutorial beaten on/off, open every creature log page); the cheat switches (static, reset when Play mode starts). Switched off in normal builds. Inspector: Profile, UpgradeTree, CreatureLog, the cheats' numbers | changing the sub, creatures or the duel directly (it calls `Submarine.Cheats.cs`, `Claw.WinTugNow`, or normal public methods); game code never calls it or the `Cheat…` hooks |
 
 ### Direction of knowledge
 ```
@@ -391,6 +396,19 @@ The tutorial animations are filmed 16:9 and shown in a 16:9 box. Change all thre
 2. `StagePictureWidth` / `StagePictureHeight` in `PauseMenu.cs` (the filmed picture).
 3. `.tutorial-stage` width and height in `Popup.uss` (the box on the page).
 
+### Change the shape of the creature log windows
+The creature log's window and each card's small window are 16:9, and the creature's parts are placed as a share of
+that shape. Change them together, or the pictures stretch:
+1. `CreatureWindowAspect` in `BaseScreen.CreatureLog.cs`.
+2. `.creature-stage` and `.creature-thumb` width and height in `Base.uss`.
+
+### Add a creature to the creature log
+1. An entry in `_Depth/Data/CreatureLog/CreatureLog.asset`: its **Id**, name, notes, picture size, animations.
+2. The same id in the **Creature Log Id** of every `EnemyData` that should unlock it (e.g. Crab, CrabV2, CrabV3
+   all unlock `crab`). Extracting one of them unlocks the page when the dive's results are saved.
+3. The ids are saved in the Profile: **changing an id locks that page again in every save.**
+4. Six cards fill the list exactly: a 7th needs a lower `.creature-item` height in `Base.uss`.
+
 ### Add a scene with a sub (e.g. a test arena)
 1. The GameFlow prefab (tick **Skip Base** if the scene has no base), the Sub, a DiveCamera, the HUD,
    the ResultScreen prefab (or the dive can end but nothing offers RETURN TO BASE), the PauseMenu prefab
@@ -542,6 +560,7 @@ for runtime copies, for upgrades: see "How upgrades reach the game". The arrays 
 | when progress is saved | `GameFlow`, "Saved progress" section (`SaveLoadout` when the dive starts, `SaveDiveResults` when the results open) |
 | the save file's name, where it is, how it's read | `Profile` |
 | the pause menu's buttons and text, the tutorial page's layout, the intro text | `PauseMenu` + `Pause.uxml` |
+| a creature log page: its name, notes, picture size, animations (and their pictures, speed, where each part sits) | `_Depth/Data/CreatureLog/CreatureLog.asset`; the page's layout `Base.uxml` (`creature-log-page`), its look `Base.uss` (Creature log page) |
 | a tutorial: its text, group, lock, animation; add one or change the order | `_Depth/Data/Tutorials/Tutorials.asset`; its animation is a prefab with a `TutorialStage` (how to make one: `TutorialStage.cs` header) |
 | the map's brush (how far it reveals, how soft), its background, water and ink colors | the MapScreen prefab's Inspector (the key's swatches in `Map.uss` copy the colors) |
 | how thick and wobbly the map's ink is | `MapScreen` constants (`InkWidth`, `SketchWidth`, `SketchWobble`, `SketchAlpha`) |
@@ -1157,8 +1176,9 @@ back toward the target.
   `Application.persistentDataPath` fresh every time a scene starts. That also avoids a trap with domain reload
   off: an asset's values survive between Play sessions, so deleting the save file wouldn't take effect otherwise.
 - **GameFlow decides when:** it loads in `Awake` (every `Awake` runs before any `Start`, so screens can read the
-  Profile in their `Start`), saves the loadout when a dive starts, and banks the salvage and records the deepest depth
-  when the results open (both in its "Saved progress" section). Screens only read it (`BaseScreen` shows the banked salvage and
+  Profile in their `Start`), saves the loadout when a dive starts, and banks the salvage, records the deepest depth
+  and unlocks the creature log pages of the creatures extracted this dive (`RunState.ExtractedCreatures`, written by
+  the sub when the claw wins a tug of war) when the results open (both in its "Saved progress" section). Screens only read it (`BaseScreen` shows the banked salvage and
   puts the saved loadout on the sub). The `Submarine` never knows the Profile exists.
 - **The loadout is saved when a dive starts,** not on every weapon pick: starting a dive is when the player
   has settled on it, and saving stays in GameFlow, not in a screen. Changing weapons at the base and then quitting

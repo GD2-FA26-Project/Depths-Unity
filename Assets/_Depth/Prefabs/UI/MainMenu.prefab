@@ -11,6 +11,8 @@ GameObject:
   - component: {fileID: 3518850264419737061}
   - component: {fileID: 7902216618437751854}
   - component: {fileID: 1146939520783315527}
+  - component: {fileID: 5050820673010783643}
+  - component: {fileID: 5067226192871123020}
   m_Layer: 0
   m_Name: MainMenu
   m_TagString: Untagged
@@ -73,10 +75,54 @@ MonoBehaviour:
   swayWidth: 8
   swayDegrees: 1.5
   swaySeconds: 10
-  bubbleCount: 12
-  bubbleSize: {x: 8, y: 26}
-  bubbleSpeed: {x: 30, y: 80}
   washSeconds: 0.8
   inkRunDistance: 10
   leaveSeconds: 1.2
   leaveRise: 900
+--- !u!114 &5050820673010783643
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6281945032177461903}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 58a831b5d2ab4e3d95dc6345ea3e1da4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Depths.UI.StoryScreen
+  scrollDelay: 4
+  scrollSpeed: 14
+  wheelStep: 60
+  readToEndPause: 1
+  swayHeight: 8
+  swayDegrees: 1
+  swaySeconds: 12
+  startY: -12
+  endY: -240
+  endingStartY: -240
+  endingEndY: -12
+  leaveSeconds: 1.2
+  leaveRise: 900
+--- !u!114 &5067226192871123020
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6281945032177461903}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0cff75018434a23a26f8557026541cb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Depths.UI.SeaBackdrop
+  clearance: 20
+  shallowestY: -12
+  cameraSize: 9
+  followSmoothing: 1.5
+  glideSeconds: 1.6
+  bubblesPerSecond: 5
+  bubbleSize: {x: 0.1, y: 0.45}
+  bubbleRise: {x: 0.5, y: 2}
+  bubbleColor: {r: 0.8, g: 0.92, b: 1, a: 0.55}
+  startingBubbles: 40

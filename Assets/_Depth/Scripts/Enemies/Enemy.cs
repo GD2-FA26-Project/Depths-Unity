@@ -408,6 +408,18 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
         }
 
         /// <summary>
+        /// Which page of the creature log extracting this enemy unlocks (its EnemyData's Creature Log Id).
+        /// The Claw passes it to the sub when it extracts the core.
+        ///
+        /// Example (in Claw):  sub.RecordExtractedCreature(latchedEnemy.GetCreatureLogId());
+        /// </summary>
+        /// <returns>The creature's id in the CreatureLog asset, e.g. "crab", or "" for none.</returns>
+        public string GetCreatureLogId()
+        {
+            return data.creatureLogId;
+        }
+
+        /// <summary>
         /// How this enemy fights the claw in a tug of war. The Claw asks when it latches, and the duel keeps that
         /// profile to the end. Default: the one in its EnemyData. A species that fights differently depending on
         /// where it was caught overrides it (the Crawler: an easy pull when stunned in the air).

@@ -13,8 +13,13 @@ namespace Depths.Enemies
     [CreateAssetMenu(fileName = "NewEnemy", menuName = "Depths/Enemy")]
     public class EnemyData : ScriptableObject
     {
-        [Tooltip("Name shown to the player (enemy notes in the base).")]
+        [Tooltip("Name used in the editor and in messages. (The creature log's names are in the CreatureLog asset.)")]
         public string displayName = "New Enemy";
+
+        [Tooltip("Which page of the creature log extracting its core unlocks: a creature's Id in the CreatureLog " +
+                 "asset (_Depth/Data/CreatureLog), e.g. \"crab\". Several species can share one (Crab, CrabV2). " +
+                 "Empty = none.")]
+        public string creatureLogId = "";
 
         [Header("Movement")]
         [Tooltip("Top speed while chasing, in units per second.")]

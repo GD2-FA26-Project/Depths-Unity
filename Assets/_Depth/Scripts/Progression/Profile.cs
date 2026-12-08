@@ -7,7 +7,7 @@ namespace Depths.Progression
     /// <summary>
     /// PROFILE: the player's saved progress. It lives in a save file, so it survives the scene reloading
     /// and the game being closed. It holds the banked salvage, the loadout, the owned upgrades (by id),
-    /// the deepest depth ever reached and whether the tutorial is beaten (later: creature notes).
+    /// the deepest depth ever reached, whether the tutorial is beaten, and which creature log pages are unlocked.
     ///
     /// Upgrades are saved only as ids, the facts "this was bought". What an upgrade costs and does is always
     /// read from the UpgradeTree asset, so retuning an upgrade changes it for old saves too.
@@ -57,6 +57,8 @@ namespace Depths.Progression
             public float deepestDepth;                                // the deepest point of any dive, in meters
             public bool tutorialDone;                                 // the sub has reached Zone 1 through the tutorial rooms
             public List<string> seenTutorialSteps = new List<string>(); // ids of the once-ever tutorial cards shown (TutorialGuide)
+            public bool storyIntroSeen;                               // the story intro was read to the end (a new journal shows it)
+            public List<string> unlockedCreatures = new List<string>(); // creature log ids whose core was extracted, each once
         }
 
         private SaveData data = new SaveData();
@@ -191,6 +193,29 @@ namespace Depths.Progression
         }
 
         /// <summary>
+        /// Whether the story intro (the journal page before the main menu) has been read to the end in this journal.
+        /// A new journal (no save file, or after "Start a new journal") hasn't, so it shows the story first.
+        /// Only correct after Load() (GameFlow does that in Awake, so it is ready in every Start).
+        ///
+        /// Example:  if (!profile.StoryIntroSeen) { /* show the story intro */ }
+        /// </summary>
+        public bool StoryIntroSeen
+        {
+            get { return data.storyIntroSeen; }
+        }
+
+        /// <summary>
+        /// Remembers that the story intro was read. Doesn't save by itself: call Save() afterwards.
+        /// GameFlow calls it when the player turns the story page (FinishStory).
+        ///
+        /// Example:  profile.MarkStoryIntroSeen();  profile.Save();
+        /// </summary>
+        public void MarkStoryIntroSeen()
+        {
+            data.storyIntroSeen = true;
+        }
+
+        /// <summary>
         /// TESTING ONLY: forgets that the tutorial is beaten, so the next dive plays it again. Doesn't save by itself:
         /// call Save() afterwards. Only the DevCheats panel calls it.
         ///
@@ -228,6 +253,36 @@ namespace Depths.Progression
                 return;
             }
             data.seenTutorialSteps.Add(stepId);
+        }
+
+        /// <summary>
+        /// Whether this creature's page in the creature log is unlocked: its core was extracted in some dive.
+        /// Only correct after Load() (GameFlow does that in Awake, so it is ready in every Start).
+        ///
+        /// Example:  if (profile.HasCreature("crab")) { /* show its name, notes and animations */ }
+        /// </summary>
+        /// <param name="creatureId">The creature's id from the CreatureLog asset (the EnemyData's Creature Log Id).</param>
+        /// <returns>true if its core was ever extracted.</returns>
+        public bool HasCreature(string creatureId)
+        {
+            return data.unlockedCreatures.Contains(creatureId);
+        }
+
+        /// <summary>
+        /// Unlocks a creature's page in the creature log. Unlocking one that is already unlocked changes nothing.
+        /// Doesn't save by itself: call Save() afterwards. GameFlow calls it for every creature extracted in a dive,
+        /// when the results of the dive are saved.
+        ///
+        /// Example:  profile.UnlockCreature("crab");  profile.Save();
+        /// </summary>
+        /// <param name="creatureId">The creature's id (the EnemyData's Creature Log Id). Ignored if empty.</param>
+        public void UnlockCreature(string creatureId)
+        {
+            if (string.IsNullOrEmpty(creatureId) || data.unlockedCreatures.Contains(creatureId))
+            {
+                return;
+            }
+            data.unlockedCreatures.Add(creatureId);
         }
 
         /// <summary>

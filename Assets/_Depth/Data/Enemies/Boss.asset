@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Boss
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Enemies.EnemyData
   displayName: Boss
+  creatureLogId: lionfish
   moveSpeed: 0
   acceleration: 0
   detectionRange: 160

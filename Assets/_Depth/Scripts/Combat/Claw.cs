@@ -486,6 +486,7 @@ namespace Depths.Combat
             {
                 AudioSource.PlayClipAtPoint(DuelWinClip, transform.position);
 
+                sub.RecordExtractedCreature(latchedEnemy.GetCreatureLogId());   // its creature log page (saved with the dive)
                 carriedSalvage = latchedEnemy.Extract();
                 PlayMoment(TugMoment.CoreOut);
                 ShowCarriedCore();

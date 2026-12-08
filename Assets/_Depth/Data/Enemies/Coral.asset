@@ -13,11 +13,12 @@ MonoBehaviour:
   m_Name: Coral
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Enemies.EnemyData
   displayName: Coral
+  creatureLogId: coral
   moveSpeed: 0
   acceleration: 0
   detectionRange: 8
   loseInterestRange: 12
-  contactDamage: 15
+  contactDamage: 10
   contactPush: 6
   attackCooldown: 1
   stunThreshold: 40
@@ -25,8 +26,9 @@ MonoBehaviour:
   stunDecayPerSecond: 4
   extractedBy: 0
   salvageAmount: 4
-  fleeDuration: 5
+  sinkSpeed: 0.6
+  fadeTime: 3
   tugProfile: {fileID: 11400000, guid: e418fd2771cc2f342a3432dd69cd0741, type: 2}
   coralFireRate: 3
   coralAimErrorDegrees: 15
-  coralProjectileDamage: 10
+  coralProjectileDamage: 15

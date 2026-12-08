@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Globalization;
 using Depths.Core;
 using Depths.Progression;
@@ -9,28 +8,32 @@ namespace Depths.UI
 {
     /// <summary>
     /// THE MAIN MENU: a page torn from a former researcher's field journal, sinking slowly through the deep sea.
+    /// The sea behind it is the real game sea (SeaBackdrop, with its bubbles) at the deepest depth the player has
+    /// reached, so the menu looks deeper and darker as the journal goes on (just below the surface in a new one).
     /// Its contents are the menu: I. Continue the dive, II. Start a new journal, III. Settings, IV. Quit.
     /// The page also shows the researcher's washed-out last entry (story text, in MainMenu.uxml) and the player's
     /// own notes: the deepest depth and the banked salvage, from the Profile.
     ///
-    /// Owns: the menu's motion (the page sways, bubbles rise), changing what the page says (settings, the
-    ///       "Tear out every page?" check before a new journal) and the leaving animation (the page floats up and
-    ///       the menu fades out).
+    /// Owns: the menu's motion (the page sways), how deep the sea behind it is while it shows (it asks SeaBackdrop),
+    ///       changing what the page says (settings, the "Tear out every page?" check before a new journal) and the
+    ///       leaving animation (the page floats up and the menu fades out while the view moves back to the base).
     /// Never does: decide phases, delete the save or quit by itself. It only ASKS GameFlow.ContinueFromMainMenu(),
     ///       GameFlow.StartNewJournal() and GameFlow.QuitGame(). It only reads the Profile.
     ///
     /// Visibility rule: shown while GameFlow's phase is MainMenu. When the phase moves on (Continue), it plays its
-    /// leaving animation over the base, then hides. If the scene starts without the main menu (a return from a
+    /// leaving animation: dark water covers the screen, the view jumps back to the base behind it, then the water
+    /// clears (BACK from the base does the same the other way). Then it hides. After the story intro, the sea
+    /// glides quickly from the story's depth to the menu's. If the scene starts without the main menu (a return from a
     /// dive, a new journal, Show Main Menu At Game Start unticked), it stays hidden. When the phase comes back to
     /// MainMenu later (BACK on the base's shore view), the page sinks back in from above, showing its front side
     /// and the player's notes as they are now.
     ///
     /// The layout is in _Depth/UI/MainMenu.uxml and its looks in MainMenu.uss. The art is in _Depth/Art/UI
-    /// (menu_sea, menu_page, ink_smudge).
+    /// (menu_page, ink_smudge).
     ///
     /// Setup: the MainMenu prefab (_Depth/Prefabs/UI): a UIDocument (Source Asset = MainMenu.uxml, Panel Settings
     /// assigned, Sort Order 6: above the popups, below GameFlow's fade) and this component with the Profile asset
-    /// assigned. The scene also needs a GameFlow.
+    /// assigned, and a SeaBackdrop (nothing to assign). The scene also needs a GameFlow.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     public class MainMenu : MonoBehaviour
@@ -52,16 +55,6 @@ namespace Depths.UI
         [Min(0.1f)]
         [SerializeField] private float swaySeconds = 10f;
 
-        [Header("Bubbles")]
-        [Tooltip("How many bubbles rise at once.")]
-        [SerializeField] private int bubbleCount = 12;
-
-        [Tooltip("The smallest and largest bubble, in pixels.")]
-        [SerializeField] private Vector2 bubbleSize = new Vector2(8f, 26f);
-
-        [Tooltip("The slowest and fastest bubble, in pixels per second.")]
-        [SerializeField] private Vector2 bubbleSpeed = new Vector2(30f, 80f);
-
         [Header("Changing the page and leaving")]
         [Tooltip("Seconds for the text to wash out and the new text to soak in (to settings, to the new-journal " +
                  "check, and back). Half for each.")]
@@ -79,10 +72,15 @@ namespace Depths.UI
         [Tooltip("How far up the page floats while leaving (and comes down from when it sinks back in), in pixels.")]
         [SerializeField] private float leaveRise = 900f;
 
+        [Tooltip("Seconds the dark water takes to cover the screen before the view jumps between the sea and the " +
+                 "base (Continue, BACK on the base). Then it clears over Leave Seconds.")]
+        [Min(0.05f)]
+        [SerializeField] private float coverSeconds = 0.4f;
+
         // Element names in MainMenu.uxml. If you rename an element there, change it here too.
         private const string ScreenName = "main-menu";
-        private const string BubblesName = "bubbles";
         private const string PageName = "page";
+        private const string WaterCoverName = "water-cover";
         private const string FrontName = "page-front";
         private const string BackName = "page-back";
         private const string ConfirmName = "page-confirm";
@@ -96,34 +94,24 @@ namespace Depths.UI
         private const string ConfirmNewButtonName = "confirm-new-button";
         private const string CancelNewButtonName = "cancel-new-button";
 
-        // The class each bubble gets (its look is in MainMenu.uss).
-        private const string BubbleClass = "bubble";
-
         // The page's tilt in MainMenu.uss (.page rotate). The sway rocks around it.
         private const float PageTilt = -5f;
 
-        // One rising bubble: its element, where it is and how fast it rises.
-        private class Bubble
-        {
-            public VisualElement element;
-            public float x;
-            public float y;
-            public float speed;
-            public float wobbleOffset;   // so the bubbles don't all wobble in step
-        }
-
         private VisualElement screen;
-        private VisualElement bubbleLayer;
         private VisualElement page;
+        private VisualElement waterCover;  // dark water over the whole screen, hiding the jump between sea and base
         private VisualElement front;
         private VisualElement back;
         private VisualElement confirm;
-        private readonly List<Bubble> bubbles = new List<Bubble>();
+        private SeaBackdrop sea;
 
         private bool hasShown;            // the menu was open this scene (so it leaves with an animation)
         private bool leaving;             // playing the leaving animation
         private bool hidden;              // done: hidden until the phase is MainMenu again (BACK on the base)
         private float leaveStartTime;     // a Time.unscaledTime value
+        private bool dipping;             // this leave / arrive goes through the water cover (the view jumps)
+        private bool viewJumped;          // the view has jumped behind the cover (sea → base, or base → sea)
+        private float dipStartTime;       // a Time.unscaledTime value
         private bool arriving;            // sinking back in from above after BACK on the base (Reopen)
         private float arriveStartTime;    // a Time.unscaledTime value
 
@@ -150,8 +138,9 @@ namespace Depths.UI
             VisualElement root = GetComponent<UIDocument>().rootVisualElement;
             UiClickSound.Watch(root);   // every button on this screen clicks (UiClickSound.cs)
             screen = root.Q<VisualElement>(ScreenName);
-            bubbleLayer = root.Q<VisualElement>(BubblesName);
             page = root.Q<VisualElement>(PageName);
+            waterCover = root.Q<VisualElement>(WaterCoverName);
+            waterCover.style.opacity = 0f;
             front = root.Q<VisualElement>(FrontName);
             back = root.Q<VisualElement>(BackName);
             confirm = root.Q<VisualElement>(ConfirmName);
@@ -165,9 +154,14 @@ namespace Depths.UI
             root.Q<Button>(ConfirmNewButtonName).clicked += ConfirmNewJournal;
             root.Q<Button>(CancelNewButtonName).clicked += BackToFront;
 
+            sea = GetComponent<SeaBackdrop>();
+            if (sea == null)
+            {
+                Debug.LogError("MainMenu: no SeaBackdrop next to it on the MainMenu prefab, so no sea shows behind the menu.", this);
+            }
+
             ShowNotes(root);
             ShowSide(front);
-            MakeBubbles();
 
             // Hidden until Update sees the phase (GameFlow decides it in its Start, which may run after this one).
             screen.style.display = DisplayStyle.None;
@@ -181,7 +175,11 @@ namespace Depths.UI
             {
                 if (hidden || leaving)
                 {
-                    Reopen();   // Back from the base (it was shown and left before, or never shown this scene).
+                    Reopen();   // After the story, or back from the base (shown and left before).
+                }
+                else if (!hasShown)
+                {
+                    ShowSea();   // Game start, straight to the menu: the sea is just there.
                 }
                 hasShown = true;
                 screen.style.display = DisplayStyle.Flex;
@@ -200,13 +198,37 @@ namespace Depths.UI
                 leaving = true;
                 arriving = false;
                 leaveStartTime = Time.unscaledTime;
+                // The sea is far from the base: the view jumps there behind the water cover.
+                dipping = sea != null && sea.IsShowing();
+                viewJumped = false;
+                dipStartTime = Time.unscaledTime;
             }
 
             SwayPage();
-            MoveBubbles();
             UpdateWash();
             UpdateArriving();
             UpdateLeaving();
+        }
+
+        // ---------------------------------------------------------------- The sea behind
+
+        // The sea at the deepest depth reached (just below the surface in a new journal). If it is already showing
+        // (the story was on), a quick camera move there; else the view jumps there.
+        private void ShowSea()
+        {
+            if (sea == null)
+            {
+                return;
+            }
+            float y = sea.GetYForDepth(profile.DeepestDepth);
+            if (sea.IsShowing())
+            {
+                sea.GlideTo(y);
+            }
+            else
+            {
+                sea.Show(y);
+            }
         }
 
         // ---------------------------------------------------------------- What the page shows
@@ -320,64 +342,6 @@ namespace Depths.UI
             page.style.rotate = new Rotate(angle);
         }
 
-        // Makes the bubbles, spread over the screen at random heights.
-        private void MakeBubbles()
-        {
-            for (int i = 0; i < bubbleCount; i++)
-            {
-                float size = Random.Range(bubbleSize.x, bubbleSize.y);
-                VisualElement element = new VisualElement();
-                element.AddToClassList(BubbleClass);
-                element.pickingMode = PickingMode.Ignore;
-                element.style.width = size;
-                element.style.height = size;
-                element.style.borderTopLeftRadius = size / 2f;
-                element.style.borderTopRightRadius = size / 2f;
-                element.style.borderBottomLeftRadius = size / 2f;
-                element.style.borderBottomRightRadius = size / 2f;
-                bubbleLayer.Add(element);
-
-                Bubble bubble = new Bubble();
-                bubble.element = element;
-                bubble.x = Random.Range(0f, 1920f);
-                bubble.y = Random.Range(0f, 1080f);
-                bubble.speed = Random.Range(bubbleSpeed.x, bubbleSpeed.y);
-                bubble.wobbleOffset = Random.Range(0f, 10f);
-                bubbles.Add(bubble);
-            }
-        }
-
-        // Each bubble rises and wobbles a little; one that leaves the top starts again below the bottom.
-        private void MoveBubbles()
-        {
-            float width = GetLayerSize(bubbleLayer.layout.width, 1920f);
-            float height = GetLayerSize(bubbleLayer.layout.height, 1080f);
-
-            foreach (Bubble bubble in bubbles)
-            {
-                bubble.y -= bubble.speed * Time.unscaledDeltaTime;
-                if (bubble.y < -40f)
-                {
-                    bubble.y = height + 40f;
-                    bubble.x = Random.Range(0f, width);
-                }
-
-                float wobble = Mathf.Sin(Time.unscaledTime * 1.5f + bubble.wobbleOffset) * 6f;
-                bubble.element.style.left = bubble.x + wobble;
-                bubble.element.style.top = bubble.y;
-            }
-        }
-
-        // The layer's size once UI Toolkit has laid it out; before that (NaN or 0), the 1920x1080 reference size.
-        private static float GetLayerSize(float laidOutSize, float fallback)
-        {
-            if (float.IsNaN(laidOutSize) || laidOutSize <= 0f)
-            {
-                return fallback;
-            }
-            return laidOutSize;
-        }
-
         // ---------------------------------------------------------------- Changing what the page says
 
         // Changes what the page says (to settings, to the new-journal check, and back), like ink in water:
@@ -439,10 +403,31 @@ namespace Depths.UI
         }
 
         // The whole menu fades out while the page floats up (SwayPage); then it hides for good.
+        // Through the water cover (the sea was showing): the water covers the screen, the view jumps to the base
+        // behind it, then the whole menu (the water with it) fades out.
         private void UpdateLeaving()
         {
             if (!leaving)
             {
+                return;
+            }
+
+            if (dipping)
+            {
+                float elapsed = Time.unscaledTime - dipStartTime;
+                waterCover.style.opacity = Mathf.Clamp01(elapsed / coverSeconds);
+                if (elapsed >= coverSeconds && !viewJumped)
+                {
+                    viewJumped = true;
+                    sea.Hide();
+                }
+                float clearing = Mathf.Clamp01((elapsed - coverSeconds) / leaveSeconds);
+                screen.style.opacity = 1f - clearing;
+                if (clearing >= 1f)
+                {
+                    dipping = false;
+                    Hide();
+                }
                 return;
             }
 
@@ -461,20 +446,32 @@ namespace Depths.UI
             screen.style.display = DisplayStyle.None;
         }
 
-        // ---------------------------------------------------------------- Coming back (BACK on the base)
+        // ---------------------------------------------------------------- Coming in (after the story, BACK on the base)
 
-        // The phase is MainMenu again: the page sinks back in from above (UpdateArriving), on its front side,
-        // with the player's notes as they are now (salvage may have been spent on upgrades since).
+        // The phase is MainMenu again (or for the first time, after the story): the page sinks back in from above
+        // (UpdateArriving), on its front side, with the player's notes as they are now (salvage may have been spent
+        // on upgrades since), and the sea moves to the deepest depth reached.
         private void Reopen()
         {
             hidden = false;
             leaving = false;
             washing = false;
             arriving = true;
-            arriveStartTime = Time.unscaledTime;
             screen.style.opacity = 0f;
             ShowNotes(GetComponent<UIDocument>().rootVisualElement);
             ShowSide(front);
+
+            // After the story the sea is already showing: a quick camera move to the menu's depth. From the base the
+            // view has to jump: through the water cover, and the page only starts sinking in once the sea shows.
+            dipping = sea != null && !sea.IsShowing();
+            viewJumped = false;
+            dipStartTime = Time.unscaledTime;
+            arriveStartTime = Time.unscaledTime + (dipping ? coverSeconds : 0f);
+            waterCover.style.opacity = dipping ? 1f : 0f;
+            if (!dipping)
+            {
+                ShowSea();
+            }
         }
 
         // 0 when the page starts sinking back in, 1 when it's in place.
@@ -484,10 +481,31 @@ namespace Depths.UI
         }
 
         // The whole menu fades in while the page comes down into place (SwayPage).
+        // Through the water cover (from the base): the water darkens over the base, the view jumps to the sea behind
+        // it, then the water clears while the page comes down.
         private void UpdateArriving()
         {
             if (!arriving)
             {
+                return;
+            }
+
+            if (dipping)
+            {
+                float elapsed = Time.unscaledTime - dipStartTime;
+                screen.style.opacity = Mathf.Clamp01(elapsed / coverSeconds);
+                if (elapsed >= coverSeconds && !viewJumped)
+                {
+                    viewJumped = true;
+                    ShowSea();
+                }
+                float clearing = Mathf.Clamp01((elapsed - coverSeconds) / leaveSeconds);
+                waterCover.style.opacity = 1f - clearing;
+                if (clearing >= 1f)
+                {
+                    dipping = false;
+                    arriving = false;
+                }
                 return;
             }
 

@@ -13,7 +13,8 @@ MonoBehaviour:
   m_Name: Worm
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Enemies.EnemyData
   displayName: Worm
-  moveSpeed: 5
+  creatureLogId: worm
+  moveSpeed: 6
   acceleration: 20
   detectionRange: 10
   loseInterestRange: 30
@@ -25,7 +26,8 @@ MonoBehaviour:
   stunDecayPerSecond: 6
   extractedBy: 1
   salvageAmount: 12
-  fleeDuration: 5
+  sinkSpeed: 0.6
+  fadeTime: 3
   tugProfile: {fileID: 11400000, guid: fce62baac8ab4e8e9014b337424440db, type: 2}
   coralFireRate: 3
   coralAimErrorDegrees: 15

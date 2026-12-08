@@ -1,8 +1,9 @@
 /* How the main menu looks: a researcher's journal page sinking through the deep sea.
    Sizes are for the Panel Settings' 1920x1080 reference resolution.
-   The sway, the bubbles and the ink wash between the page's sides are animated in MainMenu.cs (it sets translate,
+   No background picture: the real game sea and its bubbles show behind the page (SeaBackdrop.cs).
+   The sway and the ink wash between the page's sides are animated in MainMenu.cs (it sets translate,
    rotate and opacity), so don't add transitions on .page or .page-side here: they would fight the script.
-   Art (Art/UI): menu_sea.png (the background), menu_page.png (the torn, stained page with its ruled lines),
+   Art (Art/UI): menu_page.png (the torn, stained page with its ruled lines),
    ink_smudge.png (white, tinted here).
    Colours: the Base.uss palette, plus a darker "fresh pencil" for the player's own notes:
      ink         rgb(58, 42, 34)     the contents
@@ -11,7 +12,7 @@
      pencil      rgb(47, 59, 58)     the player's notes (deepest, banked)
      stamp       rgb(184, 65, 15)    Continue, hover, Tear them out */
 
-/* ---------- Background ---------- */
+/* ---------- The screen (see-through: the sea shows behind) ---------- */
 
 .main-menu {
     position: absolute;
@@ -19,23 +20,16 @@
     top: 0;
     right: 0;
     bottom: 0;
-    background-image: url("project://database/Assets/_Depth/Art/UI/menu_sea.png");
-    -unity-background-scale-mode: scale-and-crop;
 }
 
-/* MainMenu.cs fills this with .bubble elements and moves them up. */
-.bubbles {
+/* Deep water over the whole screen (MainMenu.cs fades it: opacity). */
+.water-cover {
     position: absolute;
     left: 0;
     top: 0;
     right: 0;
     bottom: 0;
-}
-
-.bubble {
-    position: absolute;
-    border-width: 2px;
-    border-color: rgba(181, 212, 244, 0.55);
+    background-color: rgb(6, 20, 32);
 }
 
 /* ---------- The page ---------- */
@@ -286,4 +280,56 @@
 .main-menu .hand {
     -unity-font: url("project://database/Assets/_Depth/Art/Fonts/SpecialElite-Regular.ttf");
     -unity-font-definition: initial;
+}
+
+/* ---------- The story page (StoryScreen.cs) ----------
+   The same page and sea as the menu. StoryScreen.cs swaps the paragraphs (.story-paragraph, in the UXML) for single
+   lines (.story-line), moves .story-text up inside .story-viewport (translate) and fades each line near the window's
+   edges (opacity); it also sways the page (translate, rotate). So no transitions on those here. It also sets the
+   top and bottom padding of .story-text (the fading band). */
+
+.story-date {
+    margin: 10px 0 0 0;
+    padding: 0;
+    font-size: 40px;
+    color: rgb(58, 42, 34);
+}
+
+/* The window the text scrolls through: takes the page's free height, hides what is above and below it. */
+.story-viewport {
+    flex-grow: 1;
+    overflow: hidden;
+}
+
+/* The whole text, as tall as it needs to be. Its top starts at the viewport's top. */
+.story-text {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+}
+
+/* One line of the story. The font size here decides where StoryScreen.cs breaks the lines. */
+.story-line {
+    margin: 0;
+    padding: 0;
+    font-size: 27px;
+    color: rgb(58, 42, 34);
+    white-space: nowrap;
+}
+
+/* The gap after each paragraph. */
+.story-line--paragraph-end {
+    margin-bottom: 22px;
+}
+
+/* The paragraphs as written in the UXML: only the source text, replaced by lines when the story opens. */
+.story-paragraph {
+    font-size: 27px;
+    white-space: normal;
+}
+
+/* The button stays under the text the whole time; StoryScreen.cs adds .menu-button--stamp once the end is read. */
+.story-button {
+    margin-top: 18px;
 }

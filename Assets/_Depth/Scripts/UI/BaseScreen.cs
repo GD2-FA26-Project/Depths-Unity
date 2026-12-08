@@ -11,11 +11,11 @@ namespace Depths.UI
 {
     /// <summary>
     /// THE BASE SCREEN: the menus at the surface and the base's two camera views.
-    ///   - Scenery view: the FIRST view when the game starts (behind the main menu and the intro too): the shore to
+    ///   - Scenery view: the FIRST view when the game starts (behind the main menu too): the shore to
     ///                   the left of the sub (the SceneryView camera), with no menus, only a paper arrow (middle of
     ///                   the right edge, "To the Sub") to the shore view. After a dive the base opens on the shore
     ///                   view instead (the sub has just come back there).
-    ///   - Shore view:   the banked salvage, UPGRADES, CREATURE LOG (disabled for now), GO DIVING, BACK
+    ///   - Shore view:   the banked salvage, UPGRADES, CREATURE LOG, GO DIVING, BACK
     ///                   (top left), which asks GameFlow.ReturnToMainMenu(), and a paper arrow (middle of the left
     ///                   edge, "Back to Shore") to the scenery view.
     ///                   Without a SceneryView camera assigned, there is no scenery view: the game starts on the
@@ -25,12 +25,19 @@ namespace Depths.UI
     ///                   in stamp colour until owned (Base.uss). Clicking a card shows it in the details bar; BUY asks
     ///                   GameFlow.BuyUpgrade(), then every card shows its new state. Which upgrade can be bought,
     ///                   and why not, comes from the UpgradeTree (GetBlockReason), never from this screen.
+    ///   - Creature log page (CREATURE LOG): one big card per creature of the CreatureLog asset on the left, the
+    ///                   picked one on the right: its animation in a small window (its pictures flipped in the UI, no
+    ///                   camera), a paper arrow beside it to its next animation (e.g. the Sea Pig's attack), and its
+    ///                   journal notes. A creature whose core was never extracted (not unlocked in the Profile) is
+    ///                   listed as ??? with a black shape, and its page shows only that shape under a lock.
+    ///                   Its code is in BaseScreen.CreatureLog.cs (the same class, in a second file).
     ///   - Loadout view: the camera glides to the sub. Two blocks show the weapons of both slots (stun and
     ///                   extraction), each weapon as its picture and name. Clicking one opens the weapon picker,
     ///                   which lists only the weapons that fit that slot (the Torpedo and the Hook greyed out
     ///                   until their upgrade is bought); the sub shows a pick on its turret right away. GO DIVING (start-diving-button) asks GameFlow to start the dive; BACK returns.
     ///
-    /// Owns: the base menus, the weapon picker, the ShoreView / LoadoutView / SceneryView cameras, and the weapon picks (put on the sub).
+    /// Owns: the base menus, the weapon picker, the creature log page and its animations, the ShoreView / LoadoutView /
+    ///       SceneryView cameras, and the weapon picks (put on the sub).
     ///       When the base opens, it puts the saved loadout back on the sub (the weapons of the last dive).
     ///       An unlocked weapon the sub doesn't carry goes into its slot's empty place by itself (when the base
     ///       opens and right after buying it), since each slot has only two weapons to choose from.
@@ -39,11 +46,13 @@ namespace Depths.UI
     ///       It only reads the Profile (GameFlow loads and saves it, and saves the loadout when the dive starts).
     ///
     /// Starting view: chosen on the first frame (by then GameFlow has picked its first phase). The scene starting in
-    /// the MainMenu or Intro means the game has just started (or a new journal): the scenery view. Starting
+    /// the StoryIntro or the MainMenu means the game has just started: the scenery view. Starting
     /// straight AtBase means the scene was reloaded after a dive: the shore view.
     ///
-    /// Visibility rule: shown only while GameFlow's phase is AtBase (hidden during the MainMenu and Intro before it,
-    /// with the starting view's camera already on, and during the MainMenu again after BACK on the shore view). When the phase moves past the base (the launch),
+    /// Visibility rule: shown only while GameFlow's phase is AtBase (hidden during the StoryIntro and MainMenu before it,
+    /// with the starting view's camera already on, and during the MainMenu again after BACK on the shore view). Going
+    /// to and from the main menu, the menus fade (Fade In Seconds / Fade Out Seconds) behind the main menu's dark water,
+    /// so they never flash over its sea. When the phase moves past the base (the launch),
     /// it closes itself: the menu hides and both base cameras switch off, so Cinemachine blends to the
     /// DiveCamera (the zoom-out that follows the sub). It never reopens in the same scene: every return
     /// to the base reloads the scene.
@@ -53,12 +62,13 @@ namespace Depths.UI
     ///
     /// Setup: a GameObject "BaseScreen" with a UIDocument (Source Asset = Base.uxml, Panel Settings assigned)
     /// and this component. Put the ShoreView, LoadoutView and SceneryView cameras under it as children and assign them,
-    /// fill Weapon Choices with the weapon assets the player may pick (each with its own Id), and assign the Profile
-    /// and UpgradeTree assets (without an UpgradeTree, UPGRADES stays disabled).
+    /// fill Weapon Choices with the weapon assets the player may pick (each with its own Id), and assign the Profile,
+    /// UpgradeTree and CreatureLog assets (without an UpgradeTree, UPGRADES stays disabled; without a CreatureLog,
+    /// CREATURE LOG does).
     /// The scene also needs a GameFlow.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
-    public class BaseScreen : MonoBehaviour
+    public partial class BaseScreen : MonoBehaviour
     {
         [Header("Cameras (children of this object)")]
         [Tooltip("Looks at the shore and the big sub. Shown with the main menu.")]
@@ -83,6 +93,21 @@ namespace Depths.UI
         [Tooltip("The UpgradeTree asset (in _Depth/Data/Upgrades): the upgrade page shows one card per upgrade in it. " +
                  "Empty = the UPGRADES button stays disabled.")]
         [SerializeField] private UpgradeTree upgradeTree;
+
+        [Tooltip("The CreatureLog asset (in _Depth/Data/CreatureLog): one page per creature on the creature log page. " +
+                 "Empty = the CREATURE LOG button stays disabled.")]
+        [SerializeField] private CreatureLog creatureLog;
+
+        [Header("Fading in and out")]
+        [Tooltip("Seconds the menus take to fade in after CONTINUE on the main menu. They stay almost invisible at " +
+                 "first, while the main menu's dark water covers the screen, so they never flash over the sea.")]
+        [Min(0.01f)]
+        [SerializeField] private float fadeInSeconds = 1.2f;
+
+        [Tooltip("Seconds the menus take to fade out after BACK on the shore view, while the main menu's dark water " +
+                 "covers the screen.")]
+        [Min(0.01f)]
+        [SerializeField] private float fadeOutSeconds = 0.4f;
 
         // Element names in Base.uxml. If you rename an element there, change it here too.
         private const string ScreenName = "base-screen";
@@ -121,6 +146,18 @@ namespace Depths.UI
         private const string BuyLabelName = "upgrade-buy-label";
         private const string BuyIconName = "upgrade-buy-icon";
         private const string BuyAmountName = "upgrade-buy-amount";
+        private const string CreatureLogPageName = "creature-log-page";
+        private const string CreatureLogCloseButtonName = "creature-log-close-button";
+        private const string CreatureLogCountName = "creature-log-count";
+        private const string CreatureListName = "creature-list";
+        private const string CreatureStageName = "creature-stage";
+        private const string CreatureStageLockName = "creature-stage-lock";
+        private const string CreatureAnimationNameName = "creature-animation-name";
+        private const string CreatureNextAnimationButtonName = "creature-next-animation-button";
+        private const string CreatureNumberName = "creature-number";
+        private const string CreatureNameName = "creature-name";
+        private const string CreatureDescriptionScrollName = "creature-description-scroll";
+        private const string CreatureDescriptionName = "creature-description";
 
         // Class names in Base.uss, for the parts this script makes or finds by class instead of by name.
         private const string WeaponPictureClass = "weapon-picture";
@@ -152,6 +189,16 @@ namespace Depths.UI
         private const string ChangeArrowClass = "upgrade-change-arrow";
         private const string ChangeNewClass = "upgrade-change-new";     // the value after buying, in stamp colour
         private const string BuyOwnedClass = "upgrade-buy-button--owned";
+        private const string CreatureItemClass = "creature-item";
+        private const string CreatureItemLockedClass = "creature-item--locked";
+        private const string CreatureItemSelectedClass = "creature-item--selected";
+        private const string CreatureThumbClass = "creature-thumb";
+        private const string CreatureItemTextClass = "creature-item-text";
+        private const string CreatureItemNumberClass = "creature-item-number";
+        private const string CreatureItemNameClass = "creature-item-name";
+        private const string CreaturePartClass = "creature-part";
+        private const string CreaturePartHiddenClass = "creature-part--hidden";   // a locked creature's black shape
+        private const string CreatureNameLockedClass = "creature-name--locked";
 
         // The block reason UpgradeTree.GetBlockReason gives when only the salvage is missing. Such a card still
         // shows its price (in red), not this text.
@@ -168,6 +215,7 @@ namespace Depths.UI
         private VisualElement loadoutPanel;
         private VisualElement sceneryPanel;
         private bool startingViewChosen;   // false until the first Update has picked the first view
+        private float shownAmount;         // 0 = the menus are hidden, 1 = fully shown; fades between (UpdateFade)
 
         private VisualElement picker;
         private Label pickerTitle;
@@ -192,6 +240,26 @@ namespace Depths.UI
         private Label buyAmount;                    // "45", "12 more", "Reach 100 m"
         private List<UpgradeCard> upgradeCards = new List<UpgradeCard>();
         private Upgrade selectedUpgrade;            // the upgrade in the details bar; null until a card is clicked
+
+        // The creature log page (BaseScreen.CreatureLog.cs).
+        private VisualElement creatureLogPage;
+        private bool creatureLogOpen;
+        private Label creatureCountLabel;           // "3 / 6"
+        private VisualElement creatureList;
+        private VisualElement creatureStage;        // the window: one element per drawn part is made in it
+        private VisualElement creatureStageLock;
+        private Label creatureAnimationNameLabel;   // "IDLE", under the window
+        private Button creatureNextAnimationButton; // the paper arrow beside the window
+        private Label creatureNumberLabel;
+        private Label creatureNameLabel;
+        private ScrollView creatureDescriptionScroll;
+        private Label creatureDescriptionLabel;
+        private List<Button> creatureButtons = new List<Button>();   // one per creature, same index as creatureLog.creatures
+        private int selectedCreature = -1;          // the creature on show; -1 = none yet (the first unlocked one is picked)
+        private int creatureAnimationIndex;         // its animation on show: an index into its animations
+        private float creatureAnimationStart;       // when that animation started (a Time.unscaledTime value)
+        private int creatureFrameShown;             // the picture number on show, counted from the start (not wrapped)
+        private List<VisualElement> creatureStageParts = new List<VisualElement>();   // same index as the animation's parts
 
         // One slot button of the loadout: which place on the sub it shows, and the parts that show it.
         private class WeaponSlot
@@ -258,10 +326,8 @@ namespace Depths.UI
                 root.Q<Button>(SceneryButtonName).style.display = DisplayStyle.None;
             }
 
-            // The creature log comes later.
-            root.Q<Button>(CreatureLogButtonName).SetEnabled(false);
-
             SetUpUpgradesPage(root);
+            SetUpCreatureLogPage(root);   // BaseScreen.CreatureLog.cs
 
             // The saved weapons go on the sub BEFORE the slots are found: each slot shows whatever the sub has,
             // so they then show the saved picks.
@@ -282,21 +348,33 @@ namespace Depths.UI
                 ChooseStartingView();
             }
 
-            // Visibility rule: the base is only open while the game is at the base. During the main menu and the
-            // intro (before the base) the menus wait hidden, with the starting view's camera already on behind them.
+            // Visibility rule: the base is only open while the game is at the base. During the story intro and the
+            // main menu (before the base) the menus wait hidden, with the starting view's camera already on behind them.
+            // Between the main menu and the base they fade (UpdateFade), behind the main menu's dark water.
             GamePhase phase = GameFlow.Current.GetPhase();
-            if (phase == GamePhase.MainMenu || phase == GamePhase.Intro)
+            if (phase == GamePhase.StoryIntro || phase == GamePhase.MainMenu)
             {
-                screen.style.display = DisplayStyle.None;
+                UpdateFade(false);
             }
             else if (phase == GamePhase.AtBase)
             {
-                screen.style.display = DisplayStyle.Flex;
+                UpdateFade(true);
+                UpdateCreatureAnimation();   // BaseScreen.CreatureLog.cs: only while its page is open
             }
             else
             {
                 Close();
             }
+        }
+
+        // Fades the menus toward shown or hidden. The fade in starts very slowly (opacity = amount³), so the menus
+        // stay almost invisible while the main menu's water is still covering the screen; the fade out is quick.
+        private void UpdateFade(bool show)
+        {
+            float step = Time.unscaledDeltaTime / (show ? fadeInSeconds : fadeOutSeconds);
+            shownAmount = Mathf.MoveTowards(shownAmount, show ? 1f : 0f, step);
+            screen.style.opacity = shownAmount * shownAmount * shownAmount;
+            screen.style.display = shownAmount > 0f ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         // ---------------------------------------------------------------- Views
@@ -308,7 +386,7 @@ namespace Depths.UI
         private void ChooseStartingView()
         {
             GamePhase phase = GameFlow.Current.GetPhase();
-            bool gameJustStarted = phase == GamePhase.MainMenu || phase == GamePhase.Intro;
+            bool gameJustStarted = phase == GamePhase.StoryIntro || phase == GamePhase.MainMenu;
             if (gameJustStarted && sceneryView != null)
             {
                 OpenScenery();
@@ -316,6 +394,12 @@ namespace Depths.UI
             else
             {
                 OpenMenu();
+            }
+
+            // Straight AtBase (the scene reloaded after a dive): the menus are there from the first frame, no fade.
+            if (phase == GamePhase.AtBase)
+            {
+                shownAmount = 1f;
             }
 
             for (int i = 0; i < CinemachineBrain.ActiveBrainCount; i++)

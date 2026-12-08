@@ -13,18 +13,19 @@ MonoBehaviour:
   m_Name: Crawler
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Enemies.EnemyData
   displayName: Crawler
+  creatureLogId: seapig
   moveSpeed: 8
   acceleration: 6
   detectionRange: 10
   loseInterestRange: 20
-  contactDamage: 15
+  contactDamage: 25
   contactPush: 6
   attackCooldown: 1
-  stunThreshold: 50
+  stunThreshold: 65
   stunDuration: 10
   stunDecayPerSecond: 5
   extractedBy: 1
-  salvageAmount: 6
+  salvageAmount: 10
   sinkSpeed: 0.6
   fadeTime: 3
   tugProfile: {fileID: 11400000, guid: bb2a6a330fae4a43b156aea5c858572d, type: 2}

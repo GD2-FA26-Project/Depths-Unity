@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Depths.Combat;
+using Depths.Enemies;
 using Depths.Player;
 using Depths.Progression;
 using Depths.World;
@@ -16,17 +17,21 @@ namespace Depths.Core
     /// </summary>
     public enum GamePhase
     {
+        StoryIntro,       // the story intro (a journal page, StoryScreen) before the main menu; the sub waits at the
+                          // base. Only in a new journal (the Profile hasn't seen it yet): the first game start, or
+                          // after "Start a new journal". FinishStory() goes on to the main menu.
         MainMenu,         // the main menu (the sinking journal page) covers the screen; the sub waits at the base.
-                          // Only once per game start (Show Main Menu At Game Start); a new journal or a dive's
-                          // return to the base doesn't show it again.
-        Intro,           // the intro popup (the game's goal) is open over the shore, before the base; the sub waits.
-                          // Only once per game start (Show Intro At Game Start); otherwise the game starts AtBase.
+                          // Only once per game start (Show Main Menu At Game Start), and again after a new journal;
+                          // a dive's return to the base doesn't show it again.
         AtBase,           // at the surface: the base menus are open, the sub waits (the player can't steer it)
         Launching,        // the sub drives itself from the base into the sea
         Diving,           // the player steers the sub (the only phase that can be paused)
-        DiveEnding,       // the dive just ended (exit reached, or the sub destroyed): a short pause to see what happened
+        DiveEnding,       // the dive just ended (exit reached, or the sub destroyed): a short pause to see what happened.
+                          // After the boss is beaten: a longer pause (Ending Delay), then a fade to black and Ending.
         Results,          // the results popup is open, waiting for its RETURN TO BASE button; the world is frozen
         ReturningToBase,  // the screen fades to black, then the scene reloads (back to the base); the world is frozen
+        Ending,           // the game is beaten (the boss's core extracted): the story's ending (a journal page,
+                          // StoryScreen). FinishStory() fades to black and reloads the scene into the main menu.
     }
 
     /// <summary>
@@ -59,23 +64,26 @@ namespace Depths.Core
         HullDestroyed,  // the hull broke
         OutOfOxygen,    // the air ran out
         EndedEarly,     // the player chose END DIVE in the pause menu
+        BeatBoss,       // the boss's core was extracted: the game is beaten. No results: the story's ending follows.
     }
 
     /// <summary>
     /// GAME FLOW: the one place that decides WHAT HAPPENS WHEN. Start reading here.
     ///
     /// Owns:
-    ///   - the phase ((MainMenu →) (Intro →) AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → scene reload
-    ///     → AtBase) and every move between phases
+    ///   - the phase ((StoryIntro →) (MainMenu →) AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → scene reload
+    ///     → AtBase) and every move between phases. Beating the boss: Diving → DiveEnding → (fade) Ending → (fade)
+    ///     scene reload → MainMenu
     ///   - the popups that open by themselves, once per game start (each has a tick box, to switch it off while
-    ///     developing): the main menu and the intro before the base
+    ///     developing): the main menu before the base, and the story intro before it in a new journal
     ///   - who controls the sub: GameFlow at the base, during the launch, while paused and after the dive;
     ///     the player during the dive, except while something holds the sub (HoldSub / ReleaseSub, e.g. a boss intro)
     ///   - when the run starts (full hull and air)
     ///   - the tutorial (see ARCHITECTURE.md, "The tutorial level"): whether a dive launches into the tutorial rooms
     ///     or (once beaten) fades straight to Zone 1's entrance, and beating it: reaching Zone 1's entrance room
     ///     saves it, refills the hull and air, and starts the exit rule over
-    ///   - what ends a dive and why (back at an exit, hull broken, air gone, END DIVE in the pause menu)
+    ///   - what ends a dive and why (back at an exit, hull broken, air gone, END DIVE in the pause menu, the boss's
+    ///     core extracted)
     ///   - pausing (Escape, only during the dive) and freezing the world (Time.timeScale): the world is frozen
     ///     while paused and behind the results popup. Nothing else sets Time.timeScale.
     ///   - which page the pause shows (PausePage: the menu, the tutorial, the map, tutorial cards) and going back
@@ -84,25 +92,27 @@ namespace Depths.Core
     ///     started on, and closing that one resumes the dive.
     ///   - WHEN progress is saved: the Profile is loaded every time a scene starts (Awake), the loadout is saved
     ///     when a dive starts, the tutorial when it's beaten, once-ever tutorial cards when they're shown, and the
-    ///     dive's salvage is banked and saved when the results open
+    ///     dive's salvage is banked and saved when the results open (or when the screen fades out to the ending)
     ///   - the screen fade (in when the scene starts, out when returning to the base, out and in again on the
-    ///     launch to Zone 1) and the scene reload
+    ///     launch to Zone 1 and into the ending, out when the ending is closed) and the scene reload
     ///   - starting a new journal (deleting the save) and quitting the game
     /// Never does: menus or popups (BaseScreen, ResultsScreen, PauseMenu), how the sub moves, fights or dies
     /// (Submarine), HUD values (Hud), how the save file is read or written (Profile).
     ///
     /// How the others relate to it (knowledge only points one way: screens → GameFlow → Submarine, DiveExit):
+    ///   - StoryScreen:   shown during StoryIntro (then the page floats away) and Ending. Its TURN THE PAGE and
+    ///                    CLOSE THE JOURNAL buttons ask for FinishStory().
     ///   - MainMenu:      shown during MainMenu (then plays its leaving animation). "Continue the dive" asks for
     ///                    ContinueFromMainMenu(), "Tear them out" for StartNewJournal(), Quit for QuitGame().
-    ///   - BaseScreen:    shown only while AtBase (hidden behind the main menu and the intro, its starting view's camera already on: the scenery at game start).
+    ///   - BaseScreen:    shown only while AtBase (hidden behind the main menu, its starting view's camera already on: the scenery at game start).
     ///                    Its START DIVING button asks for StartDive(), its upgrade page's BUY for BuyUpgrade(),
     ///                    its shore view's BACK for ReturnToMainMenu().
-    ///   - Hud:           hidden during MainMenu, Intro and AtBase (shown while paused).
+    ///   - Hud:           hidden during StoryIntro, MainMenu, AtBase and Ending (shown while paused).
     ///   - ResultsScreen: shown during Results and ReturningToBase. Its RETURN TO BASE button asks for ReturnToBase().
-    ///   - PauseMenu:     its pages show while GetPausePage() is Menu, Tutorial or TutorialCard, and its intro page
-    ///                    during Intro. RESUME asks for Resume(), TUTORIAL and MAP for OpenPausePage(), END DIVE for
-    ///                    EndDiveEarly(), the tutorial page's X and the last card's GOT IT for ClosePausePage(), the
-    ///                    intro's button for CloseIntro(). It reads the cards to show with GetTutorialCards().
+    ///   - PauseMenu:     its pages show while GetPausePage() is Menu, Tutorial or TutorialCard. RESUME asks for
+    ///                    Resume(), TUTORIAL and MAP for OpenPausePage(), END DIVE for EndDiveEarly(), the tutorial
+    ///                    page's X and the last card's GOT IT for ClosePausePage(). It reads the cards to show with
+    ///                    GetTutorialCards().
     ///   - TutorialGuide: watches the tutorial dive and asks for cards with ShowTutorialCards(). Reads
     ///                    GetPhase(), IsPaused() and IsTutorialDone().
     ///   - MapScreen:     shown while GetPausePage() is Map. Its CLOSE button asks for ClosePausePage().
@@ -112,6 +122,8 @@ namespace Depths.Core
     ///                    SetAutoSteering / SetAutoPath / PlaceAt / StartRun / RefillHullAndAir and checks
     ///                    IsDestroyed() every frame.
     ///   - DiveExit:      doesn't know GameFlow exists. GameFlow asks it whether the sub is at an exit.
+    ///   - BossEnemy:     doesn't know GameFlow exists. GameFlow asks whether a boss's core was extracted
+    ///                    (BossEnemy.AnyCoreExtracted).
     ///   - DiveDirector:  doesn't know GameFlow exists. GameFlow asks it where the launch goes (GetSeaDoor,
     ///                    GetEntranceDoor), whether there is a tutorial (HasTutorial) and which room the sub is in.
     ///
@@ -124,8 +136,8 @@ namespace Depths.Core
     ///   - when the game can be paused:   OpenPausePage().   When the world is frozen:   FreezeWorldWhenNeeded().
     ///   - what Escape and M do:          UpdatePauseKeys(). Which keys they are: the Menu map in DepthsControls.inputactions.
     ///   - where closing a page goes:     ClosePausePage().
-    ///   - the popups that open by themselves:  the main menu and the intro in Start(). Their tick boxes: the
-    ///                                    "Popups that open by themselves" header. The intro's text: Pause.uxml.
+    ///   - the popups that open by themselves:  the story intro and the main menu in Start(). Their tick boxes:
+    ///                                    the "Popups that open by themselves" header. The story's text: MainMenu.uxml.
     ///   - when progress is saved:        the "Saved progress" section. What is saved: the Profile.
     ///
     /// Setup: exactly ONE per scene that has a sub (there is a GameFlow prefab). A GameObject with a UIDocument
@@ -142,12 +154,13 @@ namespace Depths.Core
         [SerializeField] private bool skipBase;
 
         [Header("Popups that open by themselves (once per game start; untick them while developing)")]
-        [Tooltip("Show the main menu (the sinking journal page) when the game starts, before the intro and the base. " +
+        [Tooltip("Show the main menu (the sinking journal page) when the game starts, before the base. " +
                  "Not shown with Skip Base.")]
         [SerializeField] private bool showMainMenuAtGameStart = true;
 
-        [Tooltip("Show the intro popup (the goal of the game) before the base. Not shown with Skip Base.")]
-        [SerializeField] private bool showIntroAtGameStart = true;
+        [Tooltip("Show the story intro (a journal page) before the main menu in a new journal: once per save, until " +
+                 "it is read. Only with Show Main Menu At Game Start.")]
+        [SerializeField] private bool showStoryIntro = true;
 
         [Header("Shared assets (in _Depth/Settings)")]
         [Tooltip("The InputReader asset. GameFlow only reads the menu keys from it " +
@@ -187,6 +200,10 @@ namespace Depths.Core
         [Header("End of dive and fade")]
         [Tooltip("Seconds between the dive ending and the results popup opening (time to see what happened).")]
         [SerializeField] private float endDelay = 1f;
+
+        [Tooltip("Seconds between the boss's core being extracted and the screen fading out to the ending (time to " +
+                 "watch the boss sink).")]
+        [SerializeField] private float endingDelay = 4f;
 
         [Tooltip("Seconds the screen takes to fade to black when returning to the base, and to fade in when the scene starts.")]
         [Min(0.01f)]
@@ -236,12 +253,13 @@ namespace Depths.Core
         private bool subHeld;             // Diving: something in the world holds the sub for a moment (HoldSub), e.g. a boss intro
         private float resultsTime;        // DiveEnding: when the results popup opens (a Time.time value)
         private float fadeInStartTime;    // when this scene started (a Time.unscaledTime value): the screen fades in from black
-        private float fadeOutStartTime;   // ReturningToBase, or the launch to Zone 1: when the screen starts going black (a Time.unscaledTime value)
+        private float fadeOutStartTime;   // ReturningToBase, the launch to Zone 1, into or out of the ending: when the screen starts going black (a Time.unscaledTime value)
+        private bool endingFadingOut;     // DiveEnding after the boss: the screen is going black, then the ending opens
+        private bool closingJournal;      // Ending: the ending was closed; the screen is going black, then the scene reloads
 
-        // Whether each popup has opened by itself since the game started. Static, so they survive the scene
-        // reload after each dive: each popup opens once per game start, not once per dive.
+        // Whether the main menu has opened by itself since the game started. Static, so it survives the scene
+        // reload after each dive: the main menu opens once per game start, not once per dive.
         private static bool mainMenuShownSinceGameStart;
-        private static bool introShownSinceGameStart;
 
         // Static fields also survive between Play sessions in the editor (domain reload is off), so Unity calls this
         // each time Play mode starts (and once when a built game starts) to reset them.
@@ -249,7 +267,6 @@ namespace Depths.Core
         private static void ResetWhenGameStarts()
         {
             mainMenuShownSinceGameStart = false;
-            introShownSinceGameStart = false;
         }
 
         // ---------------------------------------------------------------- Unity events
@@ -319,11 +336,18 @@ namespace Depths.Core
             }
             else if (showMainMenuAtGameStart && !mainMenuShownSinceGameStart)
             {
-                EnterMainMenu();
+                if (showStoryIntro && !profile.StoryIntroSeen)
+                {
+                    EnterStoryIntro();
+                }
+                else
+                {
+                    EnterMainMenu();
+                }
             }
             else
             {
-                EnterIntroOrBase();
+                EnterBase();
             }
         }
 
@@ -401,8 +425,7 @@ namespace Depths.Core
         }
 
         /// <summary>
-        /// Asks to leave the main menu: the intro opens if it is due (the first time since the game started),
-        /// otherwise the base. The MainMenu calls it for "Continue the dive"; it sees the new phase and plays its
+        /// Asks to leave the main menu and open the base. The MainMenu calls it for "Continue the dive"; it sees the new phase and plays its
         /// leaving animation. Ignored unless the main menu is open.
         ///
         /// Example:  GameFlow.Current.ContinueFromMainMenu();
@@ -413,13 +436,36 @@ namespace Depths.Core
             {
                 return;
             }
-            EnterIntroOrBase();
+            EnterBase();
+        }
+
+        /// <summary>
+        /// Asks to finish the story page and move on:
+        ///   - the story intro: the main menu opens (and the Profile remembers the intro was read, so it shows only
+        ///     once per journal). The StoryScreen sees the new phase and lets its page float away.
+        ///   - the ending: the screen fades to black and the scene reloads into the main menu.
+        /// The StoryScreen calls it for its TURN THE PAGE and CLOSE THE JOURNAL buttons. Ignored unless a story shows.
+        ///
+        /// Example:  GameFlow.Current.FinishStory();
+        /// </summary>
+        public void FinishStory()
+        {
+            if (phase == GamePhase.StoryIntro)
+            {
+                profile.MarkStoryIntroSeen();
+                profile.Save();
+                EnterMainMenu();
+            }
+            else if (phase == GamePhase.Ending && !closingJournal)
+            {
+                closingJournal = true;
+                fadeOutStartTime = Time.unscaledTime;
+            }
         }
 
         /// <summary>
         /// Asks to start over as a new player: the save file is deleted (banked salvage, upgrades, loadout, depth
-        /// record, dive count) and the scene reloads. The intro shows again as for a new player; the main menu
-        /// doesn't (the player just chose to play).
+        /// record, dive count) and the scene reloads as for a new player: the story intro, then the main menu.
         /// The MainMenu calls it after its "Tear out every page?" check. Ignored unless the main menu is open.
         ///
         /// Example:  GameFlow.Current.StartNewJournal();
@@ -431,7 +477,7 @@ namespace Depths.Core
                 return;
             }
             profile.DeleteSaveFile();
-            introShownSinceGameStart = false;
+            mainMenuShownSinceGameStart = false;   // so the reloaded scene opens on the story intro and the main menu
             ReloadScene();
         }
 
@@ -456,7 +502,7 @@ namespace Depths.Core
 
         /// <summary>
         /// Asks to go back from the base to the main menu: the journal page sinks back in over the shore view, and
-        /// the base menus hide behind it. CONTINUE then opens the base again (the intro doesn't show twice).
+        /// the base menus hide behind it. CONTINUE then opens the base again.
         /// The BaseScreen calls it for the BACK button on its shore view. Ignored unless the game is at the base and
         /// not paused (tutorial cards can pause over the base).
         ///
@@ -469,21 +515,6 @@ namespace Depths.Core
                 return;
             }
             EnterMainMenu();
-        }
-
-        /// <summary>
-        /// Asks to close the intro popup and open the base. The PauseMenu calls it when the intro's button
-        /// is clicked. Ignored unless the intro is open.
-        ///
-        /// Example:  GameFlow.Current.CloseIntro();
-        /// </summary>
-        public void CloseIntro()
-        {
-            if (phase != GamePhase.Intro)
-            {
-                return;
-            }
-            EnterBase();
         }
 
         /// <summary>
@@ -812,8 +843,12 @@ namespace Depths.Core
             {
                 UpdateReturningToBase();
             }
-            // MainMenu, Intro, AtBase and Results have nothing to do every frame: they wait for a screen's request
-            // (ContinueFromMainMenu / StartNewJournal / QuitGame, CloseIntro, StartDive, ReturnToBase).
+            else if (phase == GamePhase.Ending)
+            {
+                UpdateEnding();
+            }
+            // StoryIntro, MainMenu, AtBase and Results have nothing to do every frame: they wait for a screen's request
+            // (FinishStory, ContinueFromMainMenu / StartNewJournal / QuitGame, StartDive, ReturnToBase).
         }
 
         // The sub glides along the launch path (BuildLaunchPath). Once it has reached the landing, the player
@@ -906,7 +941,8 @@ namespace Depths.Core
             }
         }
 
-        // What ends a dive: the sub is destroyed (it decides when), or it comes back to an exit.
+        // What ends a dive: the sub is destroyed (it decides when), the boss's core is extracted, or it comes back
+        // to an exit.
         // When the dive begins the sub may still be inside the exit it dove in through, so an exit
         // only counts once the sub has been outside every exit.
         // In the tutorial, reaching Zone 1's entrance room beats it (BeatTutorial), which starts the exit rule over:
@@ -924,6 +960,12 @@ namespace Depths.Core
                 level.FindRoomAt(sub.transform.position) == level.GetEntranceRoom())
             {
                 BeatTutorial();
+            }
+
+            if (BossEnemy.AnyCoreExtracted())
+            {
+                EndDive(DiveEndReason.BeatBoss);
+                return;
             }
 
             bool atExit = DiveExit.IsInsideAny(sub.transform.position);
@@ -977,11 +1019,28 @@ namespace Depths.Core
         }
 
         // After a short pause, the results popup opens. Results then waits for ReturnToBase().
+        // After the boss: the salvage is banked, the screen fades to black, then the ending opens instead.
         private void UpdateDiveEnding()
         {
-            if (Time.time >= resultsTime)
+            if (Time.time < resultsTime)
+            {
+                return;
+            }
+            if (diveEndReason != DiveEndReason.BeatBoss)
             {
                 ShowResults();
+                return;
+            }
+
+            if (!endingFadingOut)
+            {
+                endingFadingOut = true;
+                fadeOutStartTime = Time.unscaledTime;
+                SaveDiveResults();
+            }
+            else if (Time.unscaledTime >= fadeOutStartTime + fadeSeconds)
+            {
+                EnterEnding();
             }
         }
 
@@ -995,37 +1054,34 @@ namespace Depths.Core
             }
         }
 
+        // Once the ending is closed and the screen is fully black: reload into the main menu (the story intro was
+        // read, so it doesn't show again).
+        private void UpdateEnding()
+        {
+            if (closingJournal && Time.unscaledTime >= fadeOutStartTime + fadeSeconds)
+            {
+                mainMenuShownSinceGameStart = false;
+                ReloadScene();
+            }
+        }
+
         // ---------------------------------------------------------------- Phase changes
 
-        // MainMenu: the main menu covers the screen; the sub waits, like at the base. ContinueFromMainMenu() goes on
-        // to the intro or the base. Entered at game start, or from the base (ReturnToMainMenu).
-        private void EnterMainMenu()
+        // StoryIntro: the story page covers the screen; the sub waits, like at the base. FinishStory() opens the
+        // main menu. Entered at game start in a new journal.
+        private void EnterStoryIntro()
         {
-            mainMenuShownSinceGameStart = true;
-            phase = GamePhase.MainMenu;
+            phase = GamePhase.StoryIntro;
             sub.SetPlayerControl(false);
             sub.SetAutoSteering(Vector2.zero);
         }
 
-        // After the main menu (or at a scene start without it): the intro the first time since the game started,
-        // otherwise straight to the base.
-        private void EnterIntroOrBase()
+        // MainMenu: the main menu covers the screen; the sub waits, like at the base. ContinueFromMainMenu() goes on
+        // to the base. Entered at game start (or after the story intro), or from the base (ReturnToMainMenu).
+        private void EnterMainMenu()
         {
-            if (showIntroAtGameStart && !introShownSinceGameStart)
-            {
-                EnterIntro();
-            }
-            else
-            {
-                EnterBase();
-            }
-        }
-
-        // Intro: the intro popup is open over the shore; the sub waits, like at the base. CloseIntro() opens the base.
-        private void EnterIntro()
-        {
-            introShownSinceGameStart = true;
-            phase = GamePhase.Intro;
+            mainMenuShownSinceGameStart = true;
+            phase = GamePhase.MainMenu;
             sub.SetPlayerControl(false);
             sub.SetAutoSteering(Vector2.zero);
         }
@@ -1053,8 +1109,20 @@ namespace Depths.Core
         {
             phase = GamePhase.DiveEnding;
             diveEndReason = reason;
-            resultsTime = Time.time + endDelay;
+            resultsTime = Time.time + (reason == DiveEndReason.BeatBoss ? endingDelay : endDelay);
             sub.SetPlayerControl(false);         // Ignored by the sub if it was destroyed.
+            sub.SetAutoSteering(Vector2.zero);
+        }
+
+        // Ending: the game is beaten. Entered from DiveEnding once the screen is black; it fades back in on the
+        // story's ending (StoryScreen). The world keeps running (nothing is left to hurt the sub, and the sea's
+        // bubbles need it), the player has no control. FinishStory() closes it.
+        private void EnterEnding()
+        {
+            phase = GamePhase.Ending;
+            endingFadingOut = false;
+            fadeInStartTime = Time.unscaledTime;
+            sub.SetPlayerControl(false);
             sub.SetAutoSteering(Vector2.zero);
         }
 
@@ -1158,15 +1226,21 @@ namespace Depths.Core
             return weapon.id;
         }
 
-        // Called when the results open (ShowResults), not when the dive ended: during DiveEnding the world
+        // Called when the results open (ShowResults), or when the screen starts fading out to the ending, not when the
+        // dive ended: during DiveEnding the world
         // still runs, so a claw reeling in could still add salvage. From here on the world is frozen,
         // so the amount is final. Salvage is kept however the dive ended (team decision, for now).
         // The dive's deepest point counts toward the depth record however the dive ended, too: upgrades that
-        // need a depth are unlocked by it.
+        // need a depth are unlocked by it. Every creature whose core was extracted gets its creature log page, however
+        // the dive ended too (the core was out the moment the tug of war was won).
         private void SaveDiveResults()
         {
             profile.BankSalvage(run.Salvage);
             profile.RecordDepth(run.DeepestDepth);
+            foreach (string creatureId in run.ExtractedCreatures)
+            {
+                profile.UnlockCreature(creatureId);
+            }
             profile.Save();
         }
 
@@ -1229,12 +1303,13 @@ namespace Depths.Core
         // ---------------------------------------------------------------- Fade
 
         // The black cover over the whole screen: 1 = black, 0 = clear.
-        // Fades in when the scene starts; fades out when returning to the base; out and back in on the launch to Zone 1.
+        // Fades in when the scene starts; fades out when returning to the base; out and back in on the launch to Zone 1
+        // and into the ending; out when the ending is closed.
         // Real time, so it also plays while the world is frozen.
         private void ShowFade()
         {
             float blackness;
-            if (phase == GamePhase.ReturningToBase || launchFadingOut)
+            if (phase == GamePhase.ReturningToBase || launchFadingOut || endingFadingOut || closingJournal)
             {
                 blackness = Mathf.Clamp01((Time.unscaledTime - fadeOutStartTime) / fadeSeconds);
             }

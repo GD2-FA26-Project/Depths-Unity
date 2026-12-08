@@ -21,7 +21,7 @@ namespace Depths.Combat
     public enum ClawKind
     {
         Harpoon,  // most creatures (fish, coral, ...): the starting claw
-        Hook,     // crabs and worms: bought in the skill tree
+        Hook,     // crabs, worms, crawlers and the boss: bought in the skill tree
     }
 
     /// <summary>

@@ -97,39 +97,6 @@
     -unity-text-align: middle-center;
 }
 
-/* ---------- The intro (Pause.uxml) ---------- */
-
-/* A wider panel, for the key rows. */
-.popup-panel--wide {
-    width: 640px;
-}
-
-/* One row: a word on the left (in the stamp colour), what it means on the right. */
-.key-row {
-    flex-direction: row;
-    margin: 0 0 8px 0;
-}
-
-.key-name {
-    width: 150px;
-    margin: 0;
-    padding: 0;
-    color: rgb(184, 65, 15);
-    font-size: 18px;
-    -unity-font-style: bold;
-}
-
-/* Long text wraps onto the next line instead of running out of the panel. */
-.key-action {
-    flex-grow: 1;
-    flex-shrink: 1;
-    margin: 0;
-    padding: 0;
-    color: rgb(58, 42, 34);
-    font-size: 18px;
-    white-space: normal;
-}
-
 /* ---------- The journal page (the tutorial page in Pause.uxml, and the map in Map.uxml) ----------
    A big paper page with a heading on the left and an X paper tag on the right that closes it; what's on the page
    is up to each screen. Laid out like the base's upgrades page (Base.uss). Sizes fit the 1920x1080 reference
@@ -376,6 +343,26 @@
     padding: 0;
     color: rgb(184, 65, 15);
     font-size: 40px;
+}
+
+/* Something kept secret (a key ending in [smudge]): "???" in the key style with a soft ink blot over it, the same
+   blot as the smudged name on the main menu (MainMenu.uss .smudge). The "???" shows faintly through. */
+/* The side margins leave room for the blot, which reaches 24px past the word. */
+.tutorial-smudged-word {
+    margin: 0 24px 0 34px;
+}
+
+/* Covers the word, reaching a little past it on every side. */
+.tutorial-smudge {
+    position: absolute;
+    left: -24px;
+    right: -24px;
+    top: -2px;
+    bottom: -2px;
+    background-image: url("project://database/Assets/_Depth/Art/UI/ink_smudge.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-background-image-tint-color: rgb(58, 42, 34);
+    opacity: 0.8;
 }
 
 /* The sentence: quieter, for players who want to read more. */

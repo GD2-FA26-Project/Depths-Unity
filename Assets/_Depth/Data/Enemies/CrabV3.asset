@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: CrabV3
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Enemies.EnemyData
   displayName: New Enemy
+  creatureLogId: crab
   moveSpeed: 2.5
   acceleration: 6
   detectionRange: 8

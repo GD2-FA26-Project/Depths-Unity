@@ -7,8 +7,8 @@ using UnityEngine.UIElements;
 namespace Depths.UI
 {
     /// <summary>
-    /// THE PAUSE MENU: the popup while the game is paused (Escape during the dive), the tutorial page, tutorial cards,
-    /// and the intro popup GameFlow opens by itself.
+    /// THE PAUSE MENU: the popup while the game is paused (Escape during the dive), the tutorial page and tutorial
+    /// cards.
     ///   Pause menu page:
     ///     - RESUME:    back to the dive, everything exactly where it was (Escape does the same).
     ///     - TUTORIAL:  opens the tutorial page.
@@ -24,19 +24,16 @@ namespace Depths.UI
     ///     in the middle instead of NEXT (so a double click on NEXT can't close it unread), which goes back to the
     ///     dive or the base.
     ///     Escape resumes at once. New cards fade in (CardFadeSeconds).
-    ///   Intro page: the game's goal, before the base. Not a pause (the phase is Intro), but the same kind of popup,
-    ///     so it lives here. START opens the base.
     ///
     /// Owns: showing these pages and their buttons; which tutorial is picked, and which card is showing; whether a
     ///       tutorial is locked (its upgrade owned in the Profile); the camera that films the tutorial animations,
     ///       and the animation on show.
     /// Never does: pause, resume, switch pages or end anything itself. GameFlow handles the keys, the freeze and
-    ///       which page shows; the buttons only ASK GameFlow (Resume, OpenPausePage, ClosePausePage, EndDiveEarly,
-    ///       CloseIntro). It never changes the Profile, and never decides which cards show or when (the TutorialGuide).
+    ///       which page shows; the buttons only ASK GameFlow (Resume, OpenPausePage, ClosePausePage, EndDiveEarly).
+    ///       It never changes the Profile, and never decides which cards show or when (the TutorialGuide).
     ///
     /// Visibility rule: each pause page while GameFlow.Current.GetPausePage() is its page (Menu; Tutorial or
-    /// TutorialCard for the tutorial page; pausing is not a phase: the phase stays Diving). The intro page while the
-    /// phase is Intro.
+    /// TutorialCard for the tutorial page; pausing is not a phase: the phase stays Diving).
     ///
     /// How the animation gets on the page: while the tutorial page is open, a camera of this menu films the picked
     /// tutorial's stage, made far above the level (StagePosition) where nothing else is, into a picture (a
@@ -47,8 +44,7 @@ namespace Depths.UI
     /// To change...
     ///   - a tutorial (text, lock, animation), or add one:  _Depth/Data/Tutorials/Tutorials.asset.
     ///   - how to make an animation:       TutorialStage.cs.
-    ///   - the buttons, the page layout, the intro's text:  _Depth/UI/Pause.uxml. A new button also needs a line in Start.
-    ///   - when the intro opens, or switching it off:  GameFlow.
+    ///   - the buttons, the page layout:   _Depth/UI/Pause.uxml. A new button also needs a line in Start.
     ///   - how it looks:                   Popup.uss (shared with the results popup).
     ///
     /// Setup: the PauseMenu prefab (_Depth/Prefabs/UI) in every scene with a sub: a UIDocument
@@ -89,8 +85,6 @@ namespace Depths.UI
         private const string TutorialTitleName = "tutorial-title";
         private const string TutorialLinesName = "tutorial-lines";
         private const string TutorialNoteName = "tutorial-note";
-        private const string IntroPageName = "intro-page";
-        private const string IntroCloseButtonName = "intro-close-button";
 
         // Classes in Popup.uss for the elements made here.
         private const string SectionClass = "tutorial-section";
@@ -105,6 +99,10 @@ namespace Depths.UI
         private const string LineClass = "tutorial-line";
         private const string LineLabelClass = "tutorial-line-label";
         private const string LineKeyClass = "tutorial-line-key";
+        private const string SmudgedWordClass = "tutorial-smudged-word";
+        private const string SmudgeClass = "tutorial-smudge";
+        private const string SmudgeMark = "[smudge]";   // at the end of a line's key (TutorialLine.key)
+        private const string SmudgedText = "???";       // what shows faintly under the blot
 
         // Where the tutorial stages are made: far above the level and the base, where no other camera looks and the
         // stage camera sees nothing but the stage.
@@ -122,7 +120,6 @@ namespace Depths.UI
         // The pages.
         private VisualElement menu;
         private VisualElement tutorialPage;
-        private VisualElement introPage;
 
         // The tutorial page's parts.
         private Button tutorialCloseButton;
@@ -174,7 +171,6 @@ namespace Depths.UI
             UiClickSound.Watch(root);   // every button on this screen clicks (UiClickSound.cs)
             menu = root.Q<VisualElement>(MenuName);
             tutorialPage = root.Q<VisualElement>(TutorialPageName);
-            introPage = root.Q<VisualElement>(IntroPageName);
 
             tutorialCloseButton = root.Q<Button>(TutorialCloseButtonName);
             headingLabel = root.Q<Label>(TutorialHeadingName);
@@ -199,16 +195,14 @@ namespace Depths.UI
             cardBackButton.clicked += PreviousCard;
             cardNextButton.clicked += NextCard;
             cardDoneButton.clicked += ClosePage;
-            root.Q<Button>(IntroCloseButtonName).clicked += CloseIntro;
 
             ShowOnlyWhen(menu, false);
             ShowOnlyWhen(tutorialPage, false);
-            ShowOnlyWhen(introPage, false);
 
             CheckTutorialAssets();
         }
 
-        // Visibility rule: each pause page only while it is GameFlow's pause page; the intro only during Intro.
+        // Visibility rule: each pause page only while it is GameFlow's pause page.
         // (Update still runs while the world is frozen.)
         private void Update()
         {
@@ -216,7 +210,6 @@ namespace Depths.UI
             ShowOnlyWhen(menu, page == PausePage.Menu);
             bool tutorialShowing = page == PausePage.Tutorial || page == PausePage.TutorialCard;
             ShowOnlyWhen(tutorialPage, tutorialShowing);
-            ShowOnlyWhen(introPage, GameFlow.Current.GetPhase() == GamePhase.Intro);
 
             // The tutorial page fills itself when it opens (as the list or as cards) and stops filming when it closes.
             PausePage nowShowing = tutorialShowing ? page : PausePage.None;
@@ -326,12 +319,6 @@ namespace Depths.UI
                 cardIndex++;
                 ShowCard();
             }
-        }
-
-        // START on the intro: GameFlow opens the base.
-        private void CloseIntro()
-        {
-            GameFlow.Current.CloseIntro();
         }
 
         // ---------------------------------------------------------------- Tutorial page: list and caption
@@ -460,7 +447,8 @@ namespace Depths.UI
             noteLabel.text = tutorial.note;
         }
 
-        // One big line: the plain part in ink, then the part to remember in the stamp colour.
+        // One big line: the plain part in ink, then the part to remember in the stamp colour. A key ending in
+        // [smudge] ends with "???" under an ink blot instead of those letters, like the smudged name on the main menu.
         private VisualElement MakeLine(string label, string key)
         {
             VisualElement row = new VisualElement();
@@ -470,9 +458,32 @@ namespace Depths.UI
             labelPart.AddToClassList(LineLabelClass);
             row.Add(labelPart);
 
+            bool smudged = key.EndsWith(SmudgeMark);
+            if (smudged)
+            {
+                key = key.Substring(0, key.Length - SmudgeMark.Length).TrimEnd();
+            }
+
             Label keyPart = new Label(key);
             keyPart.AddToClassList(LineKeyClass);
             row.Add(keyPart);
+
+            if (smudged)
+            {
+                // The word, then the blot on top of it (added later = drawn later).
+                VisualElement smudgedWord = new VisualElement();
+                smudgedWord.AddToClassList(SmudgedWordClass);
+
+                Label hidden = new Label(SmudgedText);
+                hidden.AddToClassList(LineKeyClass);
+                smudgedWord.Add(hidden);
+
+                VisualElement smudge = new VisualElement();
+                smudge.AddToClassList(SmudgeClass);
+                smudgedWord.Add(smudge);
+
+                row.Add(smudgedWord);
+            }
             return row;
         }
 

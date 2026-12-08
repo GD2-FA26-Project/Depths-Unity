@@ -2208,9 +2208,9 @@ MonoBehaviour:
     color: {r: 1, g: 0.9, b: 0.22, a: 1}
   - pixel: {x: 1310, y: 806}
     color: {r: 1, g: 0.53, b: 0.42, a: 1}
-  bulbIntensity: 1.2
-  bulbRadius: 0.7
-  bulbGlowSize: 0.45
+  bulbIntensity: 3
+  bulbRadius: 0.5
+  bulbGlowSize: 4
   bulbGlowStrength: 0.8
   twinkle: 0.3
   twinkleSpeed: {x: 0.4, y: 1.1}
@@ -2221,7 +2221,7 @@ MonoBehaviour:
     color: {r: 1, g: 0.72, b: 0.35, a: 1}
   houseIntensity: 1.4
   houseRadius: 2.2
-  houseGlowSize: {x: 0.8, y: 1.4}
+  houseGlowSize: {x: 4, y: 8}
   houseGlowStrength: 0.55
 --- !u!1 &901411939
 GameObject:

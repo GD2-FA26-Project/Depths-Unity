@@ -25,6 +25,7 @@ MonoBehaviour:
     - stat: 5
       weapon: {fileID: 11400000, guid: ed42436e290f2c946b9d06e4d61ce30f, type: 2}
       value: 0.3
+    priority: 0
   - id: torpedo
     displayName: Torpedo
     description: 'Unlocks the Torpedo: slow-firing, but inflicts large amounts of stun.'
@@ -46,10 +47,11 @@ MonoBehaviour:
     changes:
     - stat: 6
       weapon: {fileID: 11400000, guid: ef9a377931bc71344a5074d56354faac, type: 2}
-      value: 45
+      value: 65
+    priority: 0
   - id: hook
     displayName: Hook
-    description: 'Unlocks the Hook: the only tool that can extract crabs and worms.'
+    description: 'Unlocks the Hook: the only tool that can extract crabs, worms, crawlers and whatever lives at the bottom.'
     column: 1
     cost: 12
     depthNeeded: 0
@@ -72,6 +74,7 @@ MonoBehaviour:
     - stat: 7
       weapon: {fileID: 11400000, guid: 93cf6131718bcd24e957ec1767cbcb05, type: 2}
       value: 11
+    priority: 0
   - id: winch
     displayName: Tow Motor
     description: Your sub picks up speed faster while pulling with the Hook.
@@ -84,6 +87,7 @@ MonoBehaviour:
     - stat: 8
       weapon: {fileID: 11400000, guid: 93cf6131718bcd24e957ec1767cbcb05, type: 2}
       value: 4.5
+    priority: 0
   - id: dash
     displayName: Dash
     description: 'Unlocks the Dash: a quick burst of speed. Use it to get around faster, dodge lunges and stop escapes.'
@@ -109,6 +113,7 @@ MonoBehaviour:
     - stat: 2
       weapon: {fileID: 0}
       value: 0.95
+    priority: 0
   - id: reflex
     displayName: Reflex
     description: More time to dash when a creature tries to escape.
@@ -121,6 +126,7 @@ MonoBehaviour:
     - stat: 4
       weapon: {fileID: 0}
       value: 0.1
+    priority: 0
   - id: hull_1
     displayName: Hull Health Upgrade
     description: Take more damage before your hull breaks.
@@ -133,6 +139,7 @@ MonoBehaviour:
     - stat: 0
       weapon: {fileID: 0}
       value: 125
+    priority: 0
   - id: hull_2
     displayName: Hull Health Upgrade 2
     description: Take more damage before your hull breaks.
@@ -145,6 +152,7 @@ MonoBehaviour:
     - stat: 0
       weapon: {fileID: 0}
       value: 150
+    priority: 0
   - id: hull_3
     displayName: Hull Health Upgrade 3
     description: Take more damage before your hull breaks.
@@ -157,6 +165,7 @@ MonoBehaviour:
     - stat: 0
       weapon: {fileID: 0}
       value: 175
+    priority: 0
   - id: oxygen_1
     displayName: Oxygen Tank Upgrade
     description: Grants more time for each dive.
@@ -169,6 +178,7 @@ MonoBehaviour:
     - stat: 1
       weapon: {fileID: 0}
       value: 150
+    priority: 0
   - id: oxygen_2
     displayName: Oxygen Tank Upgrade 2
     description: Grants more time for each dive.
@@ -181,6 +191,7 @@ MonoBehaviour:
     - stat: 1
       weapon: {fileID: 0}
       value: 250
+    priority: 0
   - id: oxygen_3
     displayName: Oxygen Tank Upgrade 3
     description: Grants more time for each dive.
@@ -193,3 +204,4 @@ MonoBehaviour:
     - stat: 1
       weapon: {fileID: 0}
       value: 450
+    priority: 0

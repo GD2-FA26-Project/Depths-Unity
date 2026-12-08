@@ -72,7 +72,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Core.GameFlow
   skipBase: 0
   showMainMenuAtGameStart: 1
-  showIntroAtGameStart: 1
+  showStoryIntro: 1
   input: {fileID: 11400000, guid: 31c75e838d75b23488979d49be19089b, type: 2}
   run: {fileID: 11400000, guid: 9a04ae5b28ac27042ba5739469c45ffd, type: 2}
   profile: {fileID: 11400000, guid: a0a34f61c9b624b419e5603676a51fcb, type: 2}
@@ -82,6 +82,7 @@ MonoBehaviour:
   launchSpeed: 5
   launchMaxSeconds: 10
   endDelay: 1
+  endingDelay: 4
   fadeSeconds: 1
   cardSlowDownSeconds: 0.4
 --- !u!114 &5310729746231804117
@@ -98,6 +99,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Core.DevCheats
   profile: {fileID: 11400000, guid: a0a34f61c9b624b419e5603676a51fcb, type: 2}
   upgradeTree: {fileID: 11400000, guid: 8332ead6da4349f09c7b0a73d9ab581c, type: 2}
+  creatureLog: {fileID: 11400000, guid: f0b5d60c87f541338ad1dfe389b27375, type: 2}
   carriedSalvagePerPress: 100
   bankedSalvagePerPress: 1000
   stunRadius: 30

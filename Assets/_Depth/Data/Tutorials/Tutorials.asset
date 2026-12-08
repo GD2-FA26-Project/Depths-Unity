@@ -92,7 +92,7 @@ MonoBehaviour:
     - label: Harpoon
       key: FISH, CORAL
     - label: Hook
-      key: CRAB, WORM
+      key: CRAB, WORM, CRAWLER, [smudge]
     note: Use the correct tool to extract. The Hook is available in the upgrades.
     stage: {fileID: 7829587783983964181, guid: d2eb24bd876c4a459a07f3f7a7c0ded8, type: 3}
   - title: Lunge

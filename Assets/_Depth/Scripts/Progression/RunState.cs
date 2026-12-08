@@ -1,10 +1,12 @@
+using System.Collections.Generic;
 using Depths.Combat;
 using UnityEngine;
 
 namespace Depths.Progression
 {
     /// <summary>
-    /// RUN STATE: the numbers of the CURRENT dive: hull, oxygen, salvage carried, depth, equipped weapons.
+    /// RUN STATE: the numbers of the CURRENT dive: hull, oxygen, salvage carried, depth, equipped weapons, the
+    /// creatures whose core was extracted.
     /// One shared asset (like the InputReader), so any script can reach it by an Inspector field.
     ///
     /// Owns: the values only. Never does: any logic (no rules, no decisions).
@@ -42,6 +44,12 @@ namespace Depths.Progression
 
         /// <summary>The deepest the sub has been this dive, in meters. Shown on the results screen.</summary>
         public float DeepestDepth { get; set; }
+
+        /// <summary>
+        /// The creature log ids of every creature whose core was extracted this dive, each once (e.g. "crab").
+        /// GameFlow unlocks their creature log pages in the Profile when the dive's results are saved.
+        /// </summary>
+        public List<string> ExtractedCreatures { get; private set; } = new List<string>();
 
         /// <summary>
         /// The weapons in the sub's stun slot for this dive (entries may be null = empty).
@@ -122,6 +130,7 @@ namespace Depths.Progression
             Salvage = 0;
             Depth = 0f;
             DeepestDepth = 0f;
+            ExtractedCreatures.Clear();
             StunWeapons = stunWeapons;
             ExtractionWeapons = extractionWeapons;
             ActiveSlot = WeaponKind.Stun;

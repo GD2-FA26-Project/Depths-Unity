@@ -13,19 +13,21 @@ MonoBehaviour:
   m_Name: Crab
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Enemies.EnemyData
   displayName: Crab
+  creatureLogId: crab
   moveSpeed: 2.5
   acceleration: 6
   detectionRange: 12
   loseInterestRange: 16
-  contactDamage: 15
+  contactDamage: 20
   contactPush: 6
   attackCooldown: 1
-  stunThreshold: 50
+  stunThreshold: 56
   stunDuration: 10
   stunDecayPerSecond: 5
   extractedBy: 1
-  salvageAmount: 6
-  fleeDuration: 5
+  salvageAmount: 8
+  sinkSpeed: 0.6
+  fadeTime: 3
   tugProfile: {fileID: 11400000, guid: bb2a6a330fae4a43b156aea5c858572d, type: 2}
   coralFireRate: 0
   coralAimErrorDegrees: 0

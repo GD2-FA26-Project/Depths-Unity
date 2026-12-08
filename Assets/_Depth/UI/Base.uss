@@ -84,7 +84,10 @@
 .picker-choice,
 .upgrades-panel,
 .upgrade-card,
-.upgrade-details {
+.upgrade-details,
+.creature-log-panel,
+.creature-item,
+.creature-note {
     background-image: url("project://database/Assets/_Depth/Art/UI/paper_card.png");
     -unity-slice-left: 20;
     -unity-slice-right: 20;
@@ -899,6 +902,237 @@
 .upgrade-buy-button--owned:disabled .upgrade-buy-label {
     margin-right: 0;
     color: rgb(184, 65, 15);
+}
+
+/* ---------- Creature log page ----------
+   Uses .picker-screen for the dim layer, and the upgrades page's header (.upgrades-header, .upgrades-stat). Laid out
+   like the pause menu's tutorial page (Popup.uss): the list on the left, the picked creature on the right, loudest
+   first: its animation, its name, then its notes in quieter text for players who want to read.
+   The body has a fixed height, so the page doesn't change size from one creature to the next: six cards fill the
+   list exactly, and long notes scroll. CHANGE CHECKLIST: a 7th creature needs a lower .creature-item height (or the
+   list scrolls off the page). */
+.creature-log-panel {
+    width: 1600px;
+    padding: 36px;
+}
+
+.creature-log-body {
+    flex-direction: row;
+    height: 720px;
+}
+
+.creature-list {
+    width: 440px;
+    margin: 0 36px 0 0;
+}
+
+/* One creature (BaseScreen.cs makes one per creature): its small window (the first picture of its first
+   animation, a black shape while locked) and, to the right, its number and name (??? while locked). Big cards:
+   there are only six. The right margin leaves room for the card's shadow. */
+.creature-item {
+    flex-direction: row;
+    align-items: center;
+    height: 108px;
+    margin: 0 6px 12px 0;
+    padding: 0 16px;
+    transition-property: -unity-background-image-tint-color;
+    transition-duration: 0.12s;
+}
+
+.creature-item:hover {
+    -unity-background-image-tint-color: rgb(236, 229, 214);
+    background-color: rgba(0, 0, 0, 0);
+}
+
+/* Not studied yet: the faded card, like a locked upgrade. */
+.creature-item--locked {
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_card_dim.png");
+}
+
+/* The creature on show: the card with the stamp-coloured outline (locked or not), like the picked upgrade. */
+.creature-item--selected,
+.creature-item--selected.creature-item--locked {
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_card_stamp.png");
+}
+
+/* The card's small window: the same water as the big one, 16:9 like it so the creature sits the same way.
+   CHANGE CHECKLIST: its size is also in BaseScreen.cs (CreatureThumbWidth / Height). */
+.creature-thumb {
+    width: 144px;
+    height: 81px;
+    flex-shrink: 0;
+    overflow: hidden;
+    background-color: rgb(26, 51, 61);
+    border-width: 2px;
+    border-color: rgb(58, 42, 34);
+    border-radius: 2px;
+}
+
+.creature-item-text {
+    flex-shrink: 1;
+    margin: 0 0 0 16px;
+}
+
+/* "No. 3": small, like a label in the margin. */
+.creature-item-number {
+    margin: 0;
+    padding: 0;
+    color: rgb(154, 143, 122);
+    font-size: 17px;
+    letter-spacing: 2px;
+}
+
+.creature-item-name {
+    margin: 0;
+    padding: 0;
+    color: rgb(58, 42, 34);
+    font-size: 25px;
+    white-space: normal;
+}
+
+/* Not studied yet: ??? in faded pencil. */
+.creature-item--locked .creature-item-name {
+    color: rgb(154, 143, 122);
+}
+
+/* The right side. */
+.creature-content {
+    flex-grow: 1;
+}
+
+/* The window and the paper arrow beside it. */
+.creature-stage-row {
+    flex-direction: row;
+    align-items: center;
+}
+
+.creature-stage-column {
+    align-items: center;
+}
+
+/* The animation: BaseScreen.cs puts one element per drawn part in it (.creature-part) and flips their pictures.
+   Smaller than the tutorial page's: the notes matter here too. Anything drawn past its edge is cut off.
+   CHANGE CHECKLIST: its size is also in BaseScreen.cs (CreatureStageWidth / Height); keep it 16:9 like the
+   card's small window. */
+.creature-stage {
+    width: 576px;
+    height: 324px;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    background-color: rgb(26, 51, 61);
+    border-width: 3px;
+    border-color: rgb(58, 42, 34);
+    border-radius: 3px;
+}
+
+/* One drawn part of the creature, placed and sized by BaseScreen.cs. */
+.creature-part {
+    position: absolute;
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+/* Not studied yet: only its black shape, standing still. */
+.creature-part--hidden {
+    -unity-background-image-tint-color: rgb(8, 14, 16);
+}
+
+/* Over a locked creature's shape: a big lock. lock.png is white, so the tint is its colour. */
+.creature-stage-lock {
+    position: absolute;
+    width: 84px;
+    height: 84px;
+    background-image: url("project://database/Assets/_Depth/Art/UI/lock.png");
+    -unity-background-image-tint-color: rgb(233, 224, 201);
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* The animation on show ("IDLE"), under the window: small, like a caption. Hidden while locked. */
+.creature-animation-name {
+    height: 36px;
+    margin: 0;
+    padding: 6px 0 0 0;
+    color: rgb(154, 143, 122);
+    font-size: 19px;
+    letter-spacing: 3px;
+    -unity-text-align: upper-center;
+}
+
+/* The paper arrow to the next animation, beside the window: the scenery arrow's picture (paper_arrow_right.png,
+   pointing right), smaller. Its text is the next animation's name, in the arrow's tail. Hidden (keeping its place)
+   when the creature has only one animation or is locked. Hover nudges it the way it points. */
+.creature-arrow {
+    width: 180px;
+    height: 98px;
+    margin: 0 0 36px 24px;          /* bottom: level with the window, not with the caption under it */
+    padding: 0 56px 6px 12px;       /* right: past the head; bottom: the shadow */
+    color: rgb(58, 42, 34);
+    font-size: 22px;
+    white-space: normal;
+    -unity-text-align: middle-center;
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_arrow_right.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    rotate: 2deg;
+    transition-property: -unity-background-image-tint-color, translate;
+    transition-duration: 0.12s;
+}
+
+.creature-arrow:hover {
+    translate: 6px 0;
+    -unity-background-image-tint-color: rgb(236, 229, 214);
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.creature-arrow:active,
+.creature-arrow:hover:active {
+    translate: 0 0;
+    -unity-background-image-tint-color: rgb(220, 208, 182);
+    background-color: rgba(0, 0, 0, 0);
+}
+
+/* The journal note under the window: its number (small), its name (big), its notes (quiet, scrolling when long).
+   Fills the rest of the body's height. */
+.creature-note {
+    flex-grow: 1;
+    margin: 12px 0 0 0;
+    padding: 20px 24px;
+    -unity-background-image-tint-color: rgb(242, 236, 224);
+}
+
+.creature-number {
+    margin: 0;
+    padding: 0;
+    color: rgb(154, 143, 122);
+    font-size: 19px;
+    letter-spacing: 2px;
+}
+
+.creature-name {
+    margin: 2px 0 0 0;
+    padding: 0;
+    color: rgb(58, 42, 34);
+    font-size: 40px;
+}
+
+/* Not studied yet: ??? in faded pencil. */
+.creature-name--locked {
+    color: rgb(154, 143, 122);
+}
+
+.creature-description-scroll {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin: 8px 0 0 0;
+}
+
+.creature-description {
+    margin: 0 12px 0 0;
+    padding: 0;
+    color: rgb(107, 88, 72);
+    font-size: 19px;
+    white-space: normal;
 }
 
 /* ---------- Fonts ----------

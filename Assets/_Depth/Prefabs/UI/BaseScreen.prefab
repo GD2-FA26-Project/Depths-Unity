@@ -70,6 +70,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Depths.UI.BaseScreen
   shoreView: {fileID: 0}
   loadoutView: {fileID: 0}
+  sceneryView: {fileID: 0}
   weaponChoices:
   - {fileID: 11400000, guid: ed42436e290f2c946b9d06e4d61ce30f, type: 2}
   - {fileID: 11400000, guid: 2c1429ec026209348933b481993993c0, type: 2}
@@ -77,3 +78,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 93cf6131718bcd24e957ec1767cbcb05, type: 2}
   profile: {fileID: 11400000, guid: a0a34f61c9b624b419e5603676a51fcb, type: 2}
   upgradeTree: {fileID: 11400000, guid: 8332ead6da4349f09c7b0a73d9ab581c, type: 2}
+  creatureLog: {fileID: 11400000, guid: f0b5d60c87f541338ad1dfe389b27375, type: 2}
+  fadeInSeconds: 1.2
+  fadeOutSeconds: 0.4

@@ -157,6 +157,23 @@ namespace Depths.Player
         }
 
         /// <summary>
+        /// Remembers that a creature's core was extracted this dive, for its creature log page (GameFlow unlocks it
+        /// when the dive's results are saved). Called by the claw the moment it wins the tug of war. The same
+        /// creature twice is remembered once.
+        ///
+        /// Example (in Claw):  sub.RecordExtractedCreature(latchedEnemy.GetCreatureLogId());
+        /// </summary>
+        /// <param name="creatureLogId">The creature's id in the CreatureLog asset, e.g. "crab". Ignored if empty.</param>
+        public void RecordExtractedCreature(string creatureLogId)
+        {
+            if (string.IsNullOrEmpty(creatureLogId) || run.ExtractedCreatures.Contains(creatureLogId))
+            {
+                return;
+            }
+            run.ExtractedCreatures.Add(creatureLogId);
+        }
+
+        /// <summary>
         /// Is a claw shot holding the sub back right now? True while the claw is being aimed, and while a fired
         /// claw is out and hasn't latched yet (flying out, or reeling back after a miss). Once it latches, the
         /// tug of war needs the sub's full controls, so it is false again.

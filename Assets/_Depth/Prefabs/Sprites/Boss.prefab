@@ -212,6 +212,10 @@ MonoBehaviour:
   hurtTime: 0.2
   hurtColor: {r: 1, g: 0.45, b: 0.45, a: 1}
   fightAtOnce: 0
+  spikeRestDistance: 2
+  launchDelay: 0.5
+  launchSeconds: 0.6
+  lightningSeconds: 0.5
   warningPrefab: {fileID: 9137175891617820281, guid: 229d98c33d5b9e34cbdf7dd717e59314, type: 3}
   beamPrefab: {fileID: 5304657567068496035, guid: 6a8958470f6c4e748b4c1f54dd23f723, type: 3}
   firePoint: {fileID: 3456949265465553792}

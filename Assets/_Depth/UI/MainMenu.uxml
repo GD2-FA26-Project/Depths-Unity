@@ -1,14 +1,60 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
-    <!-- The main menu: a weathered page of a former researcher's field journal, sinking through the deep sea.
+    <!-- The main menu: a weathered page of a former researcher's field journal, sinking through the deep sea
+         (the real game sea, SeaBackdrop.cs: no background picture here).
          Structure only: how it looks is in MainMenu.uss, the behavior (and the motion) in MainMenu.cs.
          Elements with a "name" are the ones MainMenu.cs looks up; don't rename them without changing MainMenu.cs.
          The page has three sides, one shown at a time: the front (the contents = the menu), the back (settings),
-         and the "tear out every page?" check before a new journal. -->
+         and the "tear out every page?" check before a new journal.
+         Before it, the story pages (StoryScreen.cs): the journal's first entry (shown once in a new journal) and its
+         last (the ending). They come first so they draw below the menu: the menu fades in on top when the intro is
+         turned. -->
     <Style src="MainMenu.uss" />
 
+    <!-- THE STORY: two journal pages whose text scrolls slowly up when it doesn't fit (StoryScreen.cs): the intro
+         (before the main menu, once per journal) and the ending (after the boss). One shows at a time. Like the
+         menu, they have no background picture: the real sea shows behind them (SeaBackdrop.cs).
+         The story text itself is here: edit the paragraphs freely (one Label per paragraph). -->
+    <ui:VisualElement name="story-screen" class="main-menu story-screen">
+        <ui:VisualElement name="story-page" class="page story-page">
+            <!-- The intro: the sea sinks from the surface into the deep as it scrolls. -->
+            <ui:VisualElement name="story-intro" class="page-side">
+                <ui:Label text="FIELD JOURNAL · FIRST ENTRY" class="kicker" />
+                <ui:Label text="Day 47, 245 AC" class="hand story-date" />
+
+                <!-- The window the text scrolls through. Only the text inside moves. -->
+                <ui:VisualElement name="story-intro-viewport" class="story-viewport">
+                    <ui:VisualElement name="story-intro-text" class="story-text" picking-mode="Ignore">
+                        <ui:Label class="hand story-paragraph" text="On the fourty-seventh day of the solar year 245 AC, our vessel entered the atmosphere of Kurseon. I was not scheduled to be released from deep sleep until we had touched down and the autonomous deployment of our station concluded, but we experienced complications landing. I was brought awake earlier than the rest of the survey team and notified that we went off course: Severe weather convinced systems to abandon our initial landing site on the charted northern archipelago, leading us instead to a remote island close to this planet's equator." />
+                        <ui:Label class="hand story-paragraph" text="I was very skeptical at first, but this detour has proven to be a blessing in disguise. Not only does this island have easy access to The Gorge, the unknown trench beneath Kurseon's ocean we were sent to study, but it also confirmed lifeforms. What the northern team hypothesized was proven when dead specimens washed up on the shore. Even more fascinating, these specimens contained unique bio-organic &quot;cores&quot; that could be repurposed for submarine repairs." />
+                        <ui:Label class="hand story-paragraph" text="With the station completed, I was granted access to release the rest of the survey team from deep sleep. I will refrain for now. A siren of curiosity beckons me to The Gorge, and I have the opportunity to explore it without fear of mission objectives or team constraints. If dead cores were able to fix a submarine, the prospect of what a fresh core from a living lifeform can do is exhilarating. What more are they capable of?" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:Button name="story-intro-button" text="Turn the page" class="menu-button story-button" />
+            </ui:VisualElement>
+
+            <!-- The ending: the sea rises from the deep back to the surface as it scrolls. -->
+            <ui:VisualElement name="story-ending" class="page-side">
+                <ui:Label text="FIELD JOURNAL · LAST ENTRY" class="kicker" />
+                <ui:Label text="The core" class="hand story-date" />
+
+                <!-- The window the text scrolls through. Only the text inside moves. -->
+                <ui:VisualElement name="story-ending-viewport" class="story-viewport">
+                    <ui:VisualElement name="story-ending-text" class="story-text" picking-mode="Ignore">
+                        <ui:Label class="hand story-paragraph" text="These mysterious cores continued to amaze me. With each dive, I would graft them to my submarine and weapons, enabling further progress. I reached a massive chamber and encountered what resembled a lionfish. It utilized abilities beyond my comprehension. Miraculously, I managed to stun this beast and extract its core before making my way back to the surface." />
+                        <ui:Label class="hand story-paragraph" text="I docked the sub and rested the massive core on the beach before heading into the station. One after the other, each member of the survey team was released from deep sleep. To say I was chewed out would be an understatement, but it was pleasant to be in the company of more than just worms and crabs. We eventually gathered around the core, which had begun to radiate with a brilliant glow. Tensions turned to excited aspirations. This core is our chance to take back our world." />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:Button name="story-ending-button" text="Close the journal" class="menu-button story-button" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+
     <ui:VisualElement name="main-menu" class="main-menu">
-        <!-- MainMenu.cs adds the rising bubbles in here. -->
-        <ui:VisualElement name="bubbles" class="bubbles" picking-mode="Ignore" />
+        <!-- Dark water over the whole screen, behind the page: MainMenu.cs fades it in to hide the view's jump
+             between the sea and the base (Continue, BACK on the base). -->
+        <ui:VisualElement name="water-cover" class="water-cover" picking-mode="Ignore" />
 
         <ui:VisualElement name="page" class="page">
 

@@ -28,7 +28,7 @@ MonoBehaviour:
   muzzleDistance: 1.1
   projectileSpeed: 8
   projectileLifetime: 2.5
-  stun: 35
+  stun: 50
   push: 5
   trailBubbles: 3
   impactSize: 2

@@ -21,7 +21,7 @@ namespace Depths.UI
     /// Inspector wiring): replace that file to change the sound. It is silent while the world is frozen (paused,
     /// tutorial cards) and once the dive has ended.
     ///
-    /// Visibility rule: hidden while GameFlow's phase is MainMenu, Intro or AtBase; shown from the launch on, also behind the
+    /// Visibility rule: hidden while GameFlow's phase is StoryIntro, MainMenu, AtBase or Ending; shown from the launch on, also behind the
     /// results popup (the screen fade is drawn by GameFlow, not here). The crosshair is always shown.
     ///
     /// CHANGE CHECKLIST (crosshair size): the cooldown ring (.cooldown-ring in Hud.uss) is drawn around the
@@ -269,11 +269,13 @@ namespace Depths.UI
 
         // ---------------------------------------------------------------- Each part of the HUD
 
-        // Visibility rule: hidden during the main menu, the intro and at the base, shown from the launch on.
+        // Visibility rule: hidden during the story intro, the main menu, at the base and during the ending; shown from
+        // the launch on.
         private void ShowOnlyDuringDive()
         {
             GamePhase phase = GameFlow.Current.GetPhase();
-            if (phase == GamePhase.MainMenu || phase == GamePhase.Intro || phase == GamePhase.AtBase)
+            if (phase == GamePhase.StoryIntro || phase == GamePhase.MainMenu || phase == GamePhase.AtBase ||
+                phase == GamePhase.Ending)
             {
                 hud.style.display = DisplayStyle.None;
             }
