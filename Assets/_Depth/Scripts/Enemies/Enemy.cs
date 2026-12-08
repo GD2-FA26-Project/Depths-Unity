@@ -10,12 +10,19 @@ namespace Depths.Enemies
     /// A creature in the trench. Everything an enemy does lives in this class, in sections:
     ///   - AI:         Idle (waits) > Chase (goes after the sub) > Stunned (helpless for a while)
     ///                 > Tugged (the claw latched on: fights the rope, moved by the TugDuel)
-    ///                 > Fleeing (after its core was extracted: swims away, then disappears for good).
-    ///   - Attack:     touching the sub damages and pushes it (not while stunned, tugged or fleeing).
+    ///                 > Sinking (after its core was extracted: sinks slowly, walls still stop it, while it darkens and
+    ///                 crumbles to dust; then it is gone for good). Only walls touch it then: the sub and shots pass through.
+    ///   - Attack:     touching the sub damages and pushes it (not while stunned, tugged or sinking).
     ///   - Stun:       weapon hits fill a stun meter; when full, the enemy is stunned (a burst of sparks around it,
     ///                 from Effects). Weapons never kill.
     ///   - Extraction: while stunned, the claw can latch onto its core; the tug of war decides whether it
-    ///                 gives salvage and flees, or breaks free.
+    ///                 gives salvage and sinks, or breaks free.
+    ///   - Animation:  each drawn part (Art Parts in the Inspector) loops its Idle Frames, plays its Attack Frames
+    ///                 once when the species calls PlayAttackAnimation (the coral, when it shoots), shows its Stunned
+    ///                 Sprite while stunned and its Extracted Sprite once the core is out (order of importance:
+    ///                 extracted, stunned, attack, idle). An empty field keeps the part's prefab picture.
+    ///                 A weapon hit tints every part Hurt Color, fading back over Hurt Time, while the animation
+    ///                 keeps playing.
     ///   - Visuals:    a Stun Meter bar under the body fills as hits add up; while stunned it drains as the stun
     ///                 wears off, and the Stun Effect plays (looping) on the creature. On the rope the
     ///                 art shakes under strain, swells and takes the move's warning color when a move is coming
@@ -25,7 +32,7 @@ namespace Depths.Enemies
     /// All numbers come from its EnemyData asset, the looks on the rope from its TugProfile.
     ///
     /// Species that MOVE differently (e.g. Worm) extend this class and override the movement hooks:
-    /// IdleMovement, ChaseMovement, TugMovement, FleeMovement, RecoilAfterAttack. Species that need their own
+    /// IdleMovement, ChaseMovement, StunnedMovement, TugMovement, SinkMovement, RecoilAfterAttack. Species that need their own
     /// moves on the rope also override PoseTugArt. Everything else is shared.
     ///
     /// Prefab setup: Layer = Enemy. This component with its Data assigned. A Rigidbody2D
@@ -43,17 +50,45 @@ namespace Depths.Enemies
     /// </summary>
     public class Enemy : MonoBehaviour, IHittable
     {
+        /// <summary>
+        /// One drawn part of a creature and its pictures (one entry for a crab, five for a worm). Every picture is
+        /// optional: a part with nothing set keeps the picture its SpriteRenderer has in the prefab.
+        /// </summary>
+        [System.Serializable]
+        public class ArtPart
+        {
+            [Tooltip("The part's SpriteRenderer (e.g. the Visuals child).")]
+            public SpriteRenderer renderer;
+
+            [Tooltip("Played in a loop the whole time (swimming, on the rope, sinking). Empty = the prefab's picture.")]
+            public Sprite[] idleFrames = new Sprite[0];
+
+            [Tooltip("Played once when the species attacks (the coral, when it shoots). Empty = no attack animation.")]
+            public Sprite[] attackFrames = new Sprite[0];
+
+            [Tooltip("Shown while stunned. Empty = none.")]
+            public Sprite stunnedSprite;
+
+            [Tooltip("Shown for good once the core was extracted (while it sinks), instead of every picture above. " +
+                     "For the part that carried the core, e.g. the worm's core segment with an empty socket. " +
+                     "Empty = the part keeps animating as usual.")]
+            public Sprite extractedSprite;
+        }
+
         private enum State
         {
             Idle,
             Chase,
             Stunned,
             Tugged,
-            Fleeing,
+            Sinking,
         }
 
-        // Fleeing enemies swim this much faster than their normal speed.
-        private const float FleeSpeedFactor = 1.5f;
+        // Sinking: the colour it darkens to (burnt) in the first half of Fade Time, multiplied with its own colour.
+        private static readonly Color BurntTint = new Color(0.25f, 0.2f, 0.18f);
+
+        // Sinking: how many ash specks drift off it each second, per square unit of its art (at least 1, at most 3).
+        private const float AshPerSecond = 20f;
 
         // How quickly a stunned (limp) enemy drifts to a stop, in units per second, per second.
         // Low on purpose, so pushes can move it around.
@@ -61,6 +96,9 @@ namespace Depths.Enemies
 
         // The name of the child objects that hold the art.
         private const string VisualsName = "Visuals";
+
+        // The layer of the rock: the only thing a sinking (extracted) enemy still touches.
+        private const string WallsLayerName = "Walls";
 
         // The name of the switched-off child that plays the surge cue (see the prefab setup above).
         private const string SurgeShineName = "Surge Shine";
@@ -85,6 +123,24 @@ namespace Depths.Enemies
 
         [SerializeField] protected EnemyData data;
 
+        [Header("Animation")]
+        [Tooltip("Every drawn part and its pictures (see the Animation section in the class summary).")]
+        [SerializeField] private ArtPart[] artParts = new ArtPart[0];
+
+        [Tooltip("How fast the idle and attack frames play, in pictures per second.")]
+        [Min(0.1f)]
+        [SerializeField] private float framesPerSecond = 8f;
+
+        [Tooltip("Seconds the creature stays tinted Hurt Color after a weapon hit (fading back to normal). " +
+                 "The animation keeps playing underneath. Keep it shorter than the Gun's fire cooldown (also with " +
+                 "Rapid Fire), or a creature under fire stays red the whole time.")]
+        [Min(0f)]
+        [SerializeField] private float hurtTime = 0.2f;
+
+        [Tooltip("The tint right after a weapon hit, on every part. The same red as the sub's hit blink. " +
+                 "White = no tint.")]
+        [SerializeField] private Color hurtColor = new Color(1f, 0.45f, 0.45f, 1f);
+
         private static readonly Color TugTiredTint = new Color(0.6f, 0.6f, 0.7f);
 
         /// <summary>The body that moves and chases (for a worm: the head).</summary>
@@ -101,8 +157,8 @@ namespace Depths.Enemies
         private float stunMeter;
         private float stunTimer;
         private float nextAttackTime;
-        private float fleeTimer;
-        private Vector2 fleeDirection;
+        private float sinkTimeLeft;   // sinking: seconds until it is gone
+        private float ashOwed;        // sinking: the part of an ash speck left over between frames
         private float tugWarning;     // 0 = no move coming, 1 = fully in the warning color
         private Color tugWarningColor;
         private float tugStrain;      // 0 = slack rope, 1 = full load
@@ -119,6 +175,10 @@ namespace Depths.Enemies
         private float shineTimeLeft;     // seconds until it switches off again, 0 = not playing
         private GameObject stunEffect;   // the Stun Effect child, or null if the prefab has none
         private StunMeterBar stunMeterBar; // the Stun Meter child, or null if the prefab has none
+        private Sprite[] prefabSprites;    // each art part's picture as set in the prefab, for parts without idle frames
+        private float animationOffset;     // seconds, random: so two creatures don't animate in step
+        private float attackStartTime = -1f; // when the attack animation started; -1 = not playing
+        private float hurtUntil;           // the Hurt Color tint lasts until this time (a Time.time value)
 
         // Every switched-on enemy in the scene (for AnyStunned). Each one adds itself in OnEnable and removes
         // itself in OnDisable.
@@ -147,6 +207,7 @@ namespace Depths.Enemies
             DrawEffectsOnTop();
             FindVisuals();
             shakeSeed = Random.value * 100f;
+            RememberPrefabSprites();
         }
 
         protected virtual void OnEnable()
@@ -175,9 +236,9 @@ namespace Depths.Enemies
             {
                 UpdateStunned();
             }
-            else if (state == State.Fleeing)
+            else if (state == State.Sinking)
             {
-                UpdateFleeing();
+                UpdateSinking();
             }
             // Tugged: nothing here, the TugDuel moves it through MoveInTug every physics step.
 
@@ -187,10 +248,12 @@ namespace Depths.Enemies
         // Everything the player sees goes in Update.
         protected virtual void Update()
         {
+            UpdateAnimation();
             UpdateColor();
             UpdateStunLooks();
             UpdateTugLooks();
             UpdateShine();
+            UpdateAsh();
         }
 
         // ---------------------------------------------------------------- Public API
@@ -198,15 +261,20 @@ namespace Depths.Enemies
         /// <summary>
         /// Called when something hits this enemy (e.g. a torpedo). Hitting ANY part of the enemy counts.
         /// The push is always applied. The stun is added to the stun meter, unless already stunned.
-        /// Being hit makes an idle enemy start chasing.
+        /// Being hit makes an idle enemy start chasing. A sinking (extracted) enemy ignores hits.
         /// </summary>
         public void Hit(HitInfo hit)
         {
-            body.linearVelocity += hit.Push;
-
-            if (state == State.Stunned || state == State.Tugged || state == State.Fleeing)
+            if (state == State.Sinking)
             {
-                return; // Already helpless, on the rope, or already extracted: no more stun.
+                return; // Already extracted: it is just crumbling away.
+            }
+            body.linearVelocity += hit.Push;
+            hurtUntil = Time.time + hurtTime;   // the red Hurt Color tint (only looks)
+
+            if (state == State.Stunned || state == State.Tugged)
+            {
+                return; // Already helpless or on the rope: no more stun.
             }
 
             Debug.Log(
@@ -226,7 +294,7 @@ namespace Depths.Enemies
 
         /// <summary>
         /// Called by the Submarine while it touches this enemy. Damages and pushes the sub,
-        /// unless this enemy is stunned, on the rope, fleeing, or still on its attack cooldown.
+        /// unless this enemy is stunned, on the rope, sinking, or still on its attack cooldown.
         ///
         /// Example (in Submarine):  enemy.TryAttack(this, collision.GetContact(0).point);
         /// </summary>
@@ -234,7 +302,7 @@ namespace Depths.Enemies
         /// <param name="contactPoint">Where they touch, in world space. The sub is pushed away from this point.</param>
         public void TryAttack(Submarine sub, Vector2 contactPoint)
         {
-            if (state == State.Stunned || state == State.Tugged || state == State.Fleeing
+            if (state == State.Stunned || state == State.Tugged || state == State.Sinking
                 || Time.time < nextAttackTime)
             {
                 return;
@@ -396,7 +464,7 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
 
         /// <summary>
         /// Tints the whole creature for a moment. Sprites can only be tinted, so use a strong color, not white.
-        /// It may keep playing while the creature flees.
+        /// It may keep playing while the creature sinks.
         ///
         /// Example (in Claw):  latchedEnemy.PlayTugFlash(DodgeColor);
         /// </summary>
@@ -450,20 +518,21 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
 
         /// <summary>
         /// Tears out this enemy's core. Called by the claw when the tug of war is won.
-        /// The enemy wakes up and flees (away from the sub), then disappears for good.
+        /// The body sinks slowly (walls still stop it) and crumbles to dust over Fade Time, then is gone for good.
+        /// From now on only walls touch it: the sub and shots pass through.
         ///
         /// Example (in Claw):  carriedSalvage = latchedEnemy.Extract();
         /// </summary>
         /// <returns>How much salvage the core is worth (from EnemyData).</returns>
         public int Extract()
         {
-            state = State.Fleeing;
-            fleeTimer = data.fleeDuration;
+            state = State.Sinking;
+            sinkTimeLeft = data.fadeTime;
 
-            fleeDirection = Random.insideUnitCircle.normalized; // If there is no sub: any direction.
-            if (Submarine.Current != null)
+            int onlyWalls = LayerMask.GetMask(WallsLayerName);
+            for (int i = 0; i < colliders.Length; i++)
             {
-                fleeDirection = (body.position - (Vector2)Submarine.Current.transform.position).normalized;
+                colliders[i].excludeLayers = ~onlyWalls; // Touches nothing but the rock.
             }
 
             return data.salvageAmount;
@@ -501,9 +570,7 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
             $"[{name}] InstanceID={GetEntityId()} State={state}"
              );
 
-            // Helpless and limp: drifts slowly to a stop (not with its own acceleration).
-            body.linearVelocity = Vector2.MoveTowards(body.linearVelocity, Vector2.zero,
-                StunnedDrag * Time.fixedDeltaTime);
+            StunnedMovement();
 
             stunTimer -= Time.fixedDeltaTime;
             if (stunTimer <= 0f)
@@ -513,14 +580,14 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
             }
         }
 
-        private void UpdateFleeing()
+        private void UpdateSinking()
         {
-            FleeMovement(fleeDirection);
+            SinkMovement();
 
-            fleeTimer -= Time.fixedDeltaTime;
-            if (fleeTimer <= 0f)
+            sinkTimeLeft -= Time.fixedDeltaTime;
+            if (sinkTimeLeft <= 0f)
             {
-                Destroy(gameObject); // Gone for good (it is off-screen by now).
+                Destroy(gameObject); // Crumbled away: gone for good.
             }
         }
 
@@ -560,13 +627,23 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
         }
 
         /// <summary>
-        /// What the enemy does every physics step after its core was extracted.
-        /// Default: swim away fast in a straight line.
+        /// What the enemy does every physics step while stunned.
+        /// Default: helpless and limp, it drifts slowly to a stop (not with its own acceleration), so hits can push
+        /// it around.
         /// </summary>
-        /// <param name="direction">The direction to flee in (away from the sub), length 1.</param>
-        protected virtual void FleeMovement(Vector2 direction)
+        protected virtual void StunnedMovement()
         {
-            MoveToward(direction * data.moveSpeed * FleeSpeedFactor);
+            body.linearVelocity = Vector2.MoveTowards(body.linearVelocity, Vector2.zero,
+                StunnedDrag * Time.fixedDeltaTime);
+        }
+
+        /// <summary>
+        /// What the enemy does every physics step after its core was extracted.
+        /// Default: lifeless, it eases into a slow sink at Sink Speed. Its body is Dynamic, so walls stop it.
+        /// </summary>
+        protected virtual void SinkMovement()
+        {
+            MoveToward(Vector2.down * data.sinkSpeed);
         }
 
         /// <summary>
@@ -631,7 +708,7 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
 
         /// <summary>
         /// Has this enemy noticed the sub? From when the sub comes within Detection Range (or the enemy is shot)
-        /// until the sub is farther than Lose Interest Range. Not while stunned, on the rope or fleeing.
+        /// until the sub is farther than Lose Interest Range. Not while stunned, on the rope or sinking.
         ///
         /// Example:  if (HasNoticedSub()) { Shoot(); }
         /// </summary>
@@ -641,11 +718,11 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
             return state == State.Chase;
         }
 
-        /// <summary>Has this enemy's core been extracted? It is leaving and will disappear.</summary>
+        /// <summary>Has this enemy's core been extracted? It is sinking and crumbling away.</summary>
         /// <returns>True from Extract until it is destroyed.</returns>
-        protected bool IsFleeing()
+        protected bool IsSinking()
         {
-            return state == State.Fleeing;
+            return state == State.Sinking;
         }
 
         /// <summary>The core the claw holds, for species whose art moves around it (e.g. Worm).</summary>
@@ -705,7 +782,7 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
         // The meter slowly drains when the enemy isn't being hit, so stray shots don't add up forever.
         private void UpdateStunMeterDecay()
         {
-            if (state == State.Stunned || state == State.Tugged || state == State.Fleeing)
+            if (state == State.Stunned || state == State.Tugged || state == State.Sinking)
             {
                 return;
             }
@@ -715,29 +792,80 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
         // ---------------------------------------------------------------- Visuals
 
         // On the rope: tired tint, the move's warning color when a move is coming, and flashes. Otherwise the normal
-        // colors, plus a flash that may still be fading (e.g. while fleeing). The stun shows on the bar and the
-        // Stun Effect instead (UpdateStunLooks).
+        // colors, plus a flash that may still be fading (e.g. while sinking). The stun shows on the bar and the
+        // Stun Effect instead (UpdateStunLooks). On top of all of it, the red Hurt Color tint right after a weapon
+        // hit, fading back to nothing over Hurt Time. While sinking, it darkens (burnt) and fades out (GetBurnt).
         private void UpdateColor()
         {
             flashAmount = Mathf.MoveTowards(flashAmount, 0f, FlashFadeSpeed * Time.deltaTime);
 
+            Color hurtTint = Color.white;   // white = no tint
+            if (Time.time < hurtUntil && hurtTime > 0f)
+            {
+                float hurtLeft = (hurtUntil - Time.time) / hurtTime;   // 1 = just hit, 0 = over
+                hurtTint = Color.Lerp(Color.white, hurtColor, hurtLeft);
+            }
+
             for (int i = 0; i < spriteRenderers.Length; i++)
             {
+                Color color;
                 if (state == State.Tugged)
                 {
                     Color tugColor = Color.Lerp(normalColors[i], normalColors[i] * TugTiredTint, tugTiredness);
                     tugColor = Color.Lerp(tugColor, tugWarningColor, tugWarning);
-                    spriteRenderers[i].color = Color.Lerp(tugColor, flashColor, flashAmount);
+                    color = Color.Lerp(tugColor, flashColor, flashAmount);
                 }
                 else
                 {
-                    spriteRenderers[i].color = Color.Lerp(normalColors[i], flashColor, flashAmount);
+                    color = Color.Lerp(normalColors[i], flashColor, flashAmount);
                 }
+                color *= hurtTint;   // a tint multiplies, like the sprite's own colour
+                if (state == State.Sinking)
+                {
+                    color = GetBurnt(color);
+                }
+                spriteRenderers[i].color = color;
             }
         }
 
+        // Sinking: how far it has crumbled away. Darkens to BurntTint in the first half of Fade Time, and fades out
+        // (slowly at first, then faster) over the whole of it.
+        private Color GetBurnt(Color color)
+        {
+            float gone = 1f;   // 0 = just extracted, 1 = gone
+            if (data.fadeTime > 0f)
+            {
+                gone = 1f - Mathf.Clamp01(sinkTimeLeft / data.fadeTime);
+            }
+
+            float alpha = color.a * (1f - gone * gone);
+            color = Color.Lerp(color, color * BurntTint, Mathf.Clamp01(gone * 2f));
+            color.a = alpha;
+            return color;
+        }
+
+        // Sinking: ash specks drift up off the art while it crumbles away (Effects.Ash).
+        private void UpdateAsh()
+        {
+            if (state != State.Sinking || spriteRenderers.Length == 0)
+            {
+                return;
+            }
+
+            Bounds art = spriteRenderers[0].bounds;
+            for (int i = 1; i < spriteRenderers.Length; i++)
+            {
+                if (spriteRenderers[i].enabled && spriteRenderers[i].gameObject.activeInHierarchy)
+                {
+                    art.Encapsulate(spriteRenderers[i].bounds);
+                }
+            }
+            float size = Mathf.Clamp(art.size.x * art.size.y, 1f, 3f);
+            Effects.Ash(art, AshPerSecond * size, ref ashOwed);
+        }
+
         // The bar fills as hits add up and drains as a stun wears off; the Stun Effect plays while stunned.
-        // On the rope or fleeing the stun no longer counts, so neither shows.
+        // On the rope or sinking the stun no longer counts, so neither shows.
         private void UpdateStunLooks()
         {
             bool stunned = state == State.Stunned;
@@ -761,6 +889,75 @@ $"[{name}] InstanceID={GetEntityId()} State={state}"
             else
             {
                 stunMeterBar.Hide();
+            }
+        }
+
+        // ---------------------------------------------------------------- Animation
+
+        /// <summary>
+        /// Plays every art part's Attack Frames once, from the first frame (then the idle loop again).
+        /// For species with an attack moment, e.g. the coral when it shoots. Only looks.
+        ///
+        /// Example (in Coral.Shoot):  PlayAttackAnimation();
+        /// </summary>
+        protected void PlayAttackAnimation()
+        {
+            attackStartTime = Time.time;
+        }
+
+        // Remembers each art part's prefab picture, used when the part has no idle frames (e.g. the worm's plain
+        // body pieces), so it gets its picture back after being hurt or stunned. Also picks this creature's offset.
+        private void RememberPrefabSprites()
+        {
+            prefabSprites = new Sprite[artParts.Length];
+            for (int i = 0; i < artParts.Length; i++)
+            {
+                if (artParts[i].renderer != null)
+                {
+                    prefabSprites[i] = artParts[i].renderer.sprite;
+                }
+            }
+            animationOffset = Random.value * 10f;
+        }
+
+        // Every frame, each art part shows one picture: extracted (while sinking), else stunned, else the attack
+        // frame, else the idle frame (or the prefab picture). Time.time stops while the world is frozen, so the
+        // animation pauses too. (Being hurt is a tint, in UpdateColor, not a picture.)
+        private void UpdateAnimation()
+        {
+            int attackFrame = -1;   // -1 = no attack playing
+            if (attackStartTime >= 0f)
+            {
+                attackFrame = Mathf.FloorToInt((Time.time - attackStartTime) * framesPerSecond);
+            }
+            int idleFrame = Mathf.FloorToInt((Time.time + animationOffset) * framesPerSecond);
+
+            for (int i = 0; i < artParts.Length; i++)
+            {
+                ArtPart part = artParts[i];
+                if (part.renderer == null)
+                {
+                    continue;
+                }
+
+                Sprite picture = prefabSprites[i];
+                if (state == State.Sinking && part.extractedSprite != null)
+                {
+                    picture = part.extractedSprite;
+                }
+                else if (state == State.Stunned && part.stunnedSprite != null)
+                {
+                    picture = part.stunnedSprite;
+                }
+                else if (attackFrame >= 0 && attackFrame < part.attackFrames.Length)
+                {
+                    picture = part.attackFrames[attackFrame];
+                }
+                else if (part.idleFrames.Length > 0)
+                {
+                    picture = part.idleFrames[idleFrame % part.idleFrames.Length];
+                }
+                part.renderer.sprite = picture;
             }
         }
 

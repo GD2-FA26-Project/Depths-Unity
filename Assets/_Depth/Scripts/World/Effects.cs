@@ -22,7 +22,8 @@ namespace Depths.World
     /// <summary>
     /// EFFECTS: every particle in the game: the pictures, the particle systems, and the one-off effects
     /// (a shot hitting a wall or a creature, a creature getting stunned, a torpedo's wake, the launch splash) and
-    /// the steady ones in the world (bubbles seeping from the rock, spores drifting off coral). Nothing needs art or
+    /// the steady ones in the world (bubbles seeping from the rock, spores drifting off coral, ash off an extracted
+    /// creature). Nothing needs art or
     /// prefabs: the pictures are drawn in code, and the effects build themselves the first time they play.
     ///
     /// Owns:
@@ -32,15 +33,15 @@ namespace Depths.World
     ///     them. Particles stay where they were made in the world, slow down in the water and fade out; bubbles also
     ///     rise and wobble, shards spin and sink. Used here and by the Submarine (its own bubbles and shards) and
     ///     DiveBackground (the marine snow, with the Dot material).
-    ///   - Play and Trail: the one-off effects. Seep and Spores: the steady ones, called every frame by whoever
-    ///     owns them (Room, Coral). Their particle systems live on one "Effects" object in the scene, made the first
+    ///   - Play and Trail: the one-off effects. Seep, Spores and Ash: the steady ones, called every frame by whoever
+    ///     owns them (Room, Coral, Enemy). Their particle systems live on one "Effects" object in the scene, made the first
     ///     time an effect plays (and again after a scene reload).
     ///   - Bubbles never show above the sea surface (SurfaceY): they are cut short before they reach it.
     /// Never does: decide when an effect plays. Whoever knows something happened asks for it in one line.
     ///
     /// To change...
     ///   - how a picture looks:              its Draw method (replace with drawn art by loading a texture in GetMaterial)
-    ///   - what an effect looks like:        its section in Play, or Seep / Spores (counts, speeds, sizes, colors)
+    ///   - what an effect looks like:        its section in Play, or Seep / Spores / Ash (counts, speeds, sizes, colors)
     ///   - how bubbles or shards move:       MakeBubbleSystem, MakeShardSystem and the constants below
     /// </summary>
     public static class Effects
@@ -74,6 +75,11 @@ namespace Depths.World
         private static readonly Color StunSparkColor = new Color(0.85f, 1f, 0.45f);
         private static readonly Color DropletColor = new Color(0.85f, 0.95f, 1f, 0.9f);
         private static readonly Color FoamColor = new Color(0.9f, 0.97f, 1f, 0.45f);
+        private static readonly Color AshColor = new Color(0.16f, 0.14f, 0.13f, 0.8f);
+        private static readonly Color EmberColor = new Color(1f, 0.5f, 0.2f, 0.85f);
+
+        // The share of ash specks that still glow, like embers.
+        private const float EmberShare = 0.15f;
 
         private static readonly Material[] materials = new Material[3];
 
@@ -85,6 +91,7 @@ namespace Depths.World
         private static ParticleSystem sparks;
         private static ParticleSystem droplets;
         private static ParticleSystem spores;
+        private static ParticleSystem ash;
 
         // ---------------------------------------------------------------- One-off effects
 
@@ -235,6 +242,40 @@ namespace Depths.World
         }
 
         /// <summary>
+        /// Ash crumbling off something burnt away (an extracted creature): dark specks, a few still glowing like
+        /// embers, come out anywhere in the box and drift slowly up. Call it every frame while it crumbles.
+        ///
+        /// Example (in Enemy):  Effects.Ash(artBounds, 20f, ref ashOwed);
+        /// </summary>
+        /// <param name="area">The box the ash comes out of (the creature's art).</param>
+        /// <param name="specksPerSecond">How many specks a second.</param>
+        /// <param name="owed">The caller's own counter for the part of a speck left over between frames (start at 0).</param>
+        public static void Ash(Bounds area, float specksPerSecond, ref float owed)
+        {
+            if (specksPerSecond <= 0f || !MakeEffectSystems())
+            {
+                return;
+            }
+            owed += specksPerSecond * Time.deltaTime;
+            while (owed >= 1f)
+            {
+                owed -= 1f;
+                Vector2 start = new Vector2(Random.Range(area.min.x, area.max.x), Random.Range(area.min.y, area.max.y));
+                Vector2 velocity = new Vector2(Random.Range(-0.25f, 0.25f), Random.Range(0.2f, 0.7f));
+                if (Random.value < EmberShare)
+                {
+                    Emit(ash, start, velocity, Random.Range(0.03f, 0.06f), Random.Range(0.6f, 1.2f), EmberColor, 0f, 0f);
+                }
+                else
+                {
+                    Color speck = AshColor;
+                    speck.a *= Random.Range(0.5f, 1f);
+                    Emit(ash, start, velocity, Random.Range(0.04f, 0.1f), Random.Range(1.5f, 3f), speck, 0f, 0f);
+                }
+            }
+        }
+
+        /// <summary>
         /// Leaves a line of bubbles behind something moving (a torpedo's wake). Call it every frame with where it
         /// was last frame and where it is now.
         ///
@@ -363,6 +404,14 @@ namespace Depths.World
             wander.strength = 0.3f;
             wander.frequency = 0.5f;
             wander.quality = ParticleSystemNoiseQuality.Low;
+
+            // Ash: drifts up off a crumbling creature, wandering like the spores. In front of the creatures.
+            ash = MakeSystem("Effects: Ash", effectsObject.transform, ParticleShape.Dot, EffectSortingOrder, 500, 1.5f);
+            ParticleSystem.NoiseModule drift = ash.noise;
+            drift.enabled = true;
+            drift.strength = 0.3f;
+            drift.frequency = 0.6f;
+            drift.quality = ParticleSystemNoiseQuality.Low;
             return true;
         }
 

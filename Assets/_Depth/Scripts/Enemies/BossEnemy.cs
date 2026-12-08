@@ -59,7 +59,7 @@ namespace Depths.Enemies
         {
             base.Update();
 
-            if (!HasNoticedSub() || IsStunned() || IsTugged() || IsFleeing())
+            if (!HasNoticedSub() || IsStunned() || IsTugged() || IsSinking())
             {
                 CancelAttack();
                 return;
@@ -206,7 +206,7 @@ namespace Depths.Enemies
             return HasNoticedSub() &&
                    !IsStunned() &&
                    !IsTugged() &&
-                   !IsFleeing() &&
+                   !IsSinking() &&
                    GameFlow.Current != null &&
                    GameFlow.Current.GetPhase() == GamePhase.Diving &&
                    !GameFlow.Current.IsPaused();

@@ -15,7 +15,7 @@ namespace Depths.Combat
     ///   - Latched: tug of war. The rules live in TugDuel; the claw starts it, runs it every physics
     ///              step and ends it: won = the core comes out, lost = the creature breaks free.
     ///   - Reeling: flies back to the sub. If extraction succeeded it carries the core (the Core Sprite,
-    ///              shown at the claw's tip), whose salvage is added to the sub on arrival, and the creature flees.
+    ///              shown at the claw's tip), whose salvage is added to the sub on arrival, and the creature sinks and crumbles away.
     /// Its numbers come from the WeaponData that launched it, the creature's from its TugProfile.
     /// Its looks too: the weapon's Claw Sprite replaces the prefab's art, and its Chain Sprite the plain line
     /// (both optional). After it leaves, the claw hangs along the end of the rope (but never faces the sub), and the

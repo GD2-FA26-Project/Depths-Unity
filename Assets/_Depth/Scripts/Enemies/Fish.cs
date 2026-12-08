@@ -9,7 +9,7 @@ namespace Depths.Enemies
     ///   - Patrol: it swims one way for Turn Interval seconds, then turns back, again and again.
     ///   - Walls:  if it swims into a wall (Walls layer) before the time is up, it turns back right away,
     ///             and the timer starts again from there.
-    ///   - Fleeing (after its core is extracted): swims sideways away from the sub, faster.
+    ///   - After its core is extracted it sinks and crumbles away like every enemy (Enemy).
     /// It faces the way it swims by mirroring the whole fish, so the art should face RIGHT in the prefab.
     /// </summary>
     public class Fish : Enemy
@@ -22,9 +22,6 @@ namespace Depths.Enemies
 
         [Tooltip("Ticked = starts swimming right. Unticked = starts swimming left.")]
         [SerializeField] private bool startSwimmingRight = true;
-
-        // How much the fleeing fish is faster than its normal swim.
-        private const float FleeSpeedFactor = 1.5f;
 
         // 1 = swimming right, -1 = swimming left.
         private int swimDirection;
@@ -55,18 +52,6 @@ namespace Depths.Enemies
         protected override void ChaseMovement(Vector2 toSub)
         {
             SwimBackAndForth();
-        }
-
-        // Fish swim sideways away from the sub once their core is extracted.
-        protected override void FleeMovement(Vector2 direction)
-        {
-            if (direction.x != 0f)
-            {
-                swimDirection = direction.x > 0f ? 1 : -1;
-                FaceSwimDirection();
-            }
-
-            MoveToward(new Vector2(swimDirection * swimSpeed * FleeSpeedFactor, 0f));
         }
 
         // After biting the sub the fish bounces back sideways only.
@@ -111,7 +96,7 @@ namespace Depths.Enemies
         // Turns back only if the wall is in front of the fish (not above, below or behind it).
         private void TurnIfWallAhead(Collision2D collision)
         {
-            if (collision.gameObject.layer != wallLayer || IsFleeing())
+            if (collision.gameObject.layer != wallLayer || IsSinking())
             {
                 return;
             }

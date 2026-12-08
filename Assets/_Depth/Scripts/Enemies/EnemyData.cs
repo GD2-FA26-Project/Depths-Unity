@@ -59,8 +59,11 @@ namespace Depths.Enemies
         [Tooltip("How much salvage the claw brings back when this enemy's core is extracted.")]
         public int salvageAmount = 3;
 
-        [Tooltip("After extraction it flees for this many seconds, then disappears for good.")]
-        public float fleeDuration = 5f;
+        [Tooltip("After extraction the lifeless body sinks this fast, in units per second. Walls stop it.")]
+        public float sinkSpeed = 0.6f;
+
+        [Tooltip("After extraction it darkens and crumbles to dust over this many seconds, then is gone for good.")]
+        public float fadeTime = 3f;
 
         [Tooltip("How this species fights the claw in the tug of war. Several species can share one asset.")]
         public TugProfile tugProfile;

@@ -101,7 +101,7 @@ Scripts/
 │                             speed, stun, push, rope
 │
 ├── Enemies/
-│   ├── Enemy.cs              base enemy: AI (Idle/Chase/Stunned/Tugged), stun meter, contact damage, extraction + fleeing
+│   ├── Enemy.cs              base enemy: AI (Idle/Chase/Stunned/Tugged), stun meter, contact damage, extraction + sinking
 │   ├── EnemyData.cs          [data] one species: speed, senses, stun threshold/duration, salvage, tug profile
 │   ├── StunMeterBar.cs       the bar under a creature (Prefabs/Sprites/Stun Meter): its stun meter, then the stun time left
 │   └── Worm.cs               subclass: random maneuvers, train-like body (segments follow the head's exact path), swings on the rope
@@ -119,7 +119,7 @@ Scripts/
 │   │                         shared lit material per picture, particle systems scripts Emit into (MakeSystem,
 │   │                         MakeBubbleSystem, MakeShardSystem), and the one-off effects anything plays in one line:
 │   │                         Effects.Play(WallHit / EnemyHit / Stunned / Splash, point, direction, size), Effects.Trail
-│   │                         (a wake); the steady ones called every frame: Effects.Seep (rock bubbles), Effects.Spores.
+│   │                         (a wake); the steady ones called every frame: Effects.Seep (rock bubbles), Effects.Spores, Effects.Ash.
 │   │                         No bubble above the sea surface (Effects.SurfaceY = 0). Used by Projectile, the enemy
 │   │                         bullets, Enemy (stunned), Coral (spores), Room (seeps), Submarine (its bubbles, the launch
 │   │                         splash) and DiveBackground
@@ -666,7 +666,27 @@ back toward the target.
   hatching turns the stamp colour and drains as the stun wears off,
   so it also says how long is left to latch the claw on, and a switched-off child named **Stun Effect**
   (`stun_effect_0000` prefab, looping) plays on the creature, placed by hand like the Surge Shine. On the rope or
-  fleeing neither shows: the stun no longer counts there. Both are optional per prefab.
+  sinking neither shows: the stun no longer counts there. Both are optional per prefab.
+- **Creature animation (frame by frame, in code, no Animator):** the `Enemy` component's **Art Parts** list has one
+  entry per drawn part (one for a crab, five for a worm): its SpriteRenderer, **Idle Frames** (looped all the time,
+  also on the rope and sinking), **Attack Frames** (played once when the species calls `PlayAttackAnimation`: the
+  coral when it shoots), a **Stunned Sprite** (while stunned) and an **Extracted Sprite** (for good once the core is
+  out, while it sinks: for the part that carried the core). Extracted beats stunned, stunned beats attack, attack
+  beats idle; anything left empty keeps the prefab's picture.
+  **Being hit is a tint, not a picture (team decision):** a weapon hit tints every part `hurtColor` (the same red as
+  the sub's hit blink), fading back over `hurtTime`, while the animation keeps playing. A hurt picture would have
+  stopped the animation for that moment, so the artist's `*_hurt.png` files are not used.
+  **The tint must fade between gun shots:** `hurtTime` (0.2 s) stays shorter than the Gun's `fireCooldown` (0.4 s,
+  0.3 s with Rapid fire), or a creature under fire stays red the whole time. That is why the Gun was slowed from
+  0.2 s (team decision); its `stun` stayed 8, so stunning with the Gun takes twice as long as before (a crab about
+  2.4 s of hits, a fish about 1.2 s).
+  **Frames Per Second** sets the speed. Each creature starts its loop at a random point, so a room of crabs doesn't
+  move in step. The art is drawn on 600×600 canvases that line up frame to frame; import: Sprite (Single), 100 pixels
+  per unit, High Quality compression; the coral's pivot is (0.53, 0.23), at its root on the rock.
+  - Crab: idle = its 3-frame claw loop (it always looks ready to attack). Fish: idle = its 3-frame swim. Coral: idle
+    = one picture, attack = 3 frames. Worm: the head, the core segment (body2) and the tail loop 3 frames. The two
+    plain segments (body1 and body3) both use the `worm_body1` pictures (normal, stunned). `worm_body3.png` is
+    the core segment after extraction (an empty socket): body2's Extracted Sprite.
 - `HitInfo` carries `Damage` (used when enemies hit the sub), `Stun` (used by the sub's weapons)
   and `Push` (knockback). Every hittable object implements `IHittable.Hit(HitInfo)` and decides
   what the hit means for itself.
@@ -685,7 +705,7 @@ back toward the target.
   Screens find elements by the names in their UXML, kept as constants at the top of the script.
   This is the one accepted place for name lookups (UI Toolkit works that way).
 
-### Extraction: stunned core → tug of war → creature flees (team design)
+### Extraction: stunned core → tug of war → creature sinks and crumbles (team design)
 - The harpoon/claw is the extraction slot's weapon (`WeaponData.kind = Extraction`), fired with left click while
   that slot is active (E).
   Only one claw can be out at a time.
@@ -760,8 +780,13 @@ back toward the target.
   `dodgeBubbles` bubbles out behind the sub.
 - The rope is only looks (`Claw.Rope.cs`): it follows the real distance and never pulls anything. It doesn't collide
   with walls.
-- On success `Enemy.Extract()` returns `EnemyData.salvageAmount`; the enemy flees for
-  `fleeDuration` seconds (no attacks, no stun) and is destroyed. The claw reels the salvage back
+- On success `Enemy.Extract()` returns `EnemyData.salvageAmount`. The creature doesn't flee (team decision): the
+  lifeless body sinks slowly (`EnemyData.sinkSpeed`) and crumbles to dust over `EnemyData.fadeTime` seconds, then
+  is destroyed. It darkens to a burnt colour in the first half and fades out over the whole time, while ash specks
+  and a few embers drift up off it (`Effects.Ash`). Walls still stop the sinking body; nothing else touches it
+  (every collider's `excludeLayers` = all but Walls), so the sub swims and shoots through it, and hits are ignored.
+  The worm sinks as one piece in its last shape and stops when a part would hit rock (`Worm.SinkMovement`); the
+  coral comes off the rock for good. The claw reels the salvage back
   and calls `Submarine.AddSalvage()` on arrival. On the way back the claw holds the core's art
   (`Claw` → Core Sprite, `Art/Projectiles/core`) at its tip: a child of the claw, only looks, gone with the claw.
 - Salvage is a single number in `RunState` (salvage types per zone come later); the HUD shows it top right as
@@ -771,7 +796,7 @@ back toward the target.
 
 ### Enemy species extend `Enemy` by overriding movement only
 - `Enemy` holds everything shared: AI states, stun meter, attacking, colors. Species override
-  `IdleMovement`, `ChaseMovement`, `TugMovement`, `FleeMovement`, `RecoilAfterAttack` (and may extend
+  `IdleMovement`, `ChaseMovement`, `StunnedMovement`, `TugMovement`, `SinkMovement`, `RecoilAfterAttack` (and may extend
   `Awake`/`FixedUpdate`), and `PoseTugArt` for their own looks on the rope. The defaults are what the crab uses.
 - `Enemy` finds its moving body with `GetComponentInChildren<Rigidbody2D>()` (itself for the crab,
   the first child for the worm) and colors all child SpriteRenderers, so multi-part enemies work.
@@ -779,10 +804,20 @@ back toward the target.
   instant turns: Straight, SnapTurn, Loop, Encircle (circles around the sub), CutOff (crosses the
   sub's predicted path), Leave (may go off-screen). If it is beyond `returnDistance` when picking,
   it always picks CutOff, so it keeps coming back.
-- Worm body: the root has no Rigidbody. The head (first child) is Dynamic; the other parts are
-  Kinematic and are placed along the recorded path of the head (`trail`), `segmentSpacing` apart,
+- Worm body: the root has no Rigidbody. Every part is Kinematic (the head is made Dynamic only while stunned, see
+  below); the parts behind the head are placed along the recorded path of the head (`trail`), `segmentSpacing` apart,
   like train cars. Any part's collider routes hits to the `Worm` through `GetComponentInParent`.
   Parts only rotate to face along the path; they are never flipped (team decision).
+- **The worm swims through walls** (team decision: its maneuvers look good that way, and the same maneuvers bumping
+  along rock would look stupid). A Kinematic head ignores walls, so swimming and the rope stay Kinematic.
+  Only a **stunned** worm must stay out of rock, because a core inside a wall can't be extracted (the claw hits the
+  wall first). `Worm.StunnedMovement` handles it:
+  - any part in a wall (`IsAnyPartInWall`, Walls layer): it keeps gliding at `stunnedEscapeSpeed`, still Kinematic,
+    turning toward the sub (who is in open water), until the whole worm is out;
+  - clear of walls: the head is Dynamic, so hits push it around but walls stop it, and the body follows the head's
+    path, so the parts and the core stay out too.
+  Every other movement hook sets the head back to Kinematic (`SetHeadPassesWalls`). After extraction the dead
+  worm stays out of rock too: it sinks as one piece and checks the walls itself (`WouldSinkIntoWall`).
 - Worm on the rope is lined up: the trail is not used. The duel moves back and forth along one line, so the trail
   would fold back on itself and the core would move against the duel. Instead the hooked part moves exactly as the
   duel wants, and the other parts line up behind it with the head away from the sub. Its art swims like a snake
@@ -1073,7 +1108,7 @@ says "dash".
 
 | Row   | Stun | Extraction | Dash |
 |-------|------|------------|------|
-| 0 m   | **Rapid fire** (10): Gun `fireCooldown` 0.2 → 0.15 s | **Hook** (12): unlocks the Hook | **Dash** (5): unlocks the dash |
+| 0 m   | **Rapid fire** (10): Gun `fireCooldown` 0.4 → 0.3 s | **Hook** (12): unlocks the Hook | **Dash** (5): unlocks the dash |
 | 100 m | **Torpedo** (30): unlocks the Torpedo | **Long line** (25): `clawRange` 9 → 11, both weapons | **Thrusters** (25): `dodgeCooldown` 1.2 → 0.95 s |
 | 180 m | **Heavy shot** (80): Torpedo `stun` 35 → 45 | **Winch** (80): Hook `recoveryBoost` 3 → 4.5 | **Reflex** (80): dodge window +0.1 s for every creature |
 
@@ -1130,7 +1165,7 @@ now costs 580 salvage instead of 690. The dive count above was simulated with th
   the hull/oxygen levels, like a `RoomData` holds its enemy combinations. The whole design table can be read and
   tuned in one Inspector. An entry says what it costs, what opens it (depth, prerequisite) and what it does:
   - **Changes:** a list of (stat, weapon, value). A change **sets** the value, so the asset shows the same numbers
-    as the design table (Gun fire cooldown = 0.15), and applying twice can't stack by mistake. Long line is two
+    as the design table (Gun fire cooldown = 0.3), and applying twice can't stack by mistake. Long line is two
     changes (Harpoon and Hook claw range).
   - **Unlocks Weapon:** a weapon the picker keeps locked until this entry is owned.
   - **Priority:** a hint, not a rule. The core upgrades a new player should aim for first (the Torpedo, the Hook and

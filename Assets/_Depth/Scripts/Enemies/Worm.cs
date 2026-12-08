@@ -11,6 +11,7 @@ namespace Depths.Enemies
     ///               (straight, snap turn, loop, encircle the sub, cut off the sub's path, leave).
     ///               It turns instantly. If it gets too far away, it always comes back by cutting off the sub.
     ///               While it hasn't noticed the sub it cruises in a slow circle (it never stops).
+    ///               It swims through walls; only a stunned or extracted (sinking) worm stays out of them (see the Walls section).
     ///   - Segments: every body part follows EXACTLY the path the head took, like train cars on a track.
     ///               This works by recording the head's path (the "trail") and placing each part a fixed
     ///               distance back along it.
@@ -24,7 +25,8 @@ namespace Depths.Enemies
     ///
     /// Prefab setup (the head MUST be the first child; any number of parts after it):
     ///   Worm            Worm component (Data assigned), Sorting Group. No Rigidbody2D here.
-    ///   ├── Head        Layer Enemy. Rigidbody2D Dynamic (Gravity 0, Freeze Rotation Z, Interpolate), CircleCollider2D
+    ///   ├── Head        Layer Enemy. Rigidbody2D Kinematic (Gravity 0, Freeze Rotation Z, Interpolate, Continuous),
+    ///   │               CircleCollider2D. The code makes it Dynamic only while stunned (see the Walls section).
     ///   │   └── Visuals SpriteRenderer
     ///   ├── Body1       Layer Enemy. Rigidbody2D Kinematic (Interpolate), CircleCollider2D
     ///   │   └── Visuals SpriteRenderer
@@ -75,6 +77,10 @@ namespace Depths.Enemies
 
         [Tooltip("Which way the worm art points before rotation, in degrees. 0 = right, 90 = up.")]
         [SerializeField] private float artAngle = 0f;
+
+        [Tooltip("When stunned inside a wall (it swims through walls), how fast it glides on until the whole worm is " +
+                 "out of the rock, in units per second. It turns toward the sub while it does.")]
+        [SerializeField] private float stunnedEscapeSpeed = 3f;
 
         [Header("Worm on the rope (only looks)")]
         [Tooltip("How far the tail swings to the sides under full rope load, in units. The head swings less.")]
@@ -132,7 +138,17 @@ namespace Depths.Enemies
         private const float TiredSwing = 0.25f;
         private const float TiredSwingSpeed = 0.4f;
 
+        // The layer of the rock (see the Walls section).
+        private const string WallsLayerName = "Walls";
+
+        // Sinking: how close a part may come to the rock before the worm stops, in units.
+        private const float SinkContactGap = 0.02f;
+
         private Rigidbody2D[] segments;          // the parts behind the head, in order (body..., tail)
+        private Collider2D[] partColliders;      // every part's own collider, head first (not the cores)
+        private int wallMask;                    // the Walls layer, for IsAnyPartInWall
+        private readonly List<RaycastHit2D> wallHits = new List<RaycastHit2D>();   // WouldSinkIntoWall's results
+        private float sinkSpeedNow;              // after extraction: how fast it sinks right now
         private SpriteRenderer[] partRenderers;  // the art of every part, head first
         private readonly List<Vector2> trail = new List<Vector2>();  // the head's past positions, newest first
         private float headingAngle;              // the direction the head is swimming, in degrees (0 = right)
@@ -167,10 +183,13 @@ namespace Depths.Enemies
             segments = new Rigidbody2D[parts.Length - 1];
             tugStartShape = new Vector2[parts.Length];
             partRenderers = new SpriteRenderer[parts.Length];
+            partColliders = new Collider2D[parts.Length];
             artPositions = new Vector3[parts.Length];
             swungPositions = new Vector2[parts.Length];
+            wallMask = LayerMask.GetMask(WallsLayerName);
             for (int i = 0; i < parts.Length; i++)
             {
+                partColliders[i] = parts[i].GetComponent<Collider2D>();   // on the part itself, not its Core child
                 partRenderers[i] = parts[i].GetComponentInChildren<SpriteRenderer>();
                 artPositions[i] = partRenderers[i].transform.localPosition;
                 if (i > 0)
@@ -187,9 +206,9 @@ namespace Depths.Enemies
         {
             base.FixedUpdate(); // The AI decides and moves the head.
 
-            if (IsTugged())
+            if (IsTugged() || IsSinking())
             {
-                return; // On the rope TugMovement moves the whole worm.
+                return; // On the rope TugMovement moves the whole worm; after extraction SinkMovement does.
             }
             if (movingAsOnePiece)
             {
@@ -201,11 +220,76 @@ namespace Depths.Enemies
             MoveSegments();
         }
 
+        // ---------------------------------------------------------------- Walls
+        //
+        // A worm swims THROUGH walls (team decision: its maneuvers look good that way, and bumping along rock
+        // would look stupid). That works because the head is Kinematic, which walls don't stop. Only a stunned
+        // worm must stay out of rock, or its core can't be reached (the claw hits the wall first):
+        //   - stunned with any part in a wall: it keeps gliding, Kinematic, turning toward the sub (who is in open
+        //     water), until the whole worm is out of the rock;
+        //   - stunned and clear: the head is Dynamic, so hits push it around but walls stop it, and the body
+        //     follows the head's path, so it stays out too.
+        // Every other state (swimming, on the rope, sinking after extraction) sets the head back to Kinematic.
+        // Sinking is the exception to swimming through walls: the dead worm sinks as one piece and stops on rock
+        // (SinkMovement).
+
+        // Sets whether walls stop the head: Kinematic passes through them, Dynamic is stopped.
+        private void SetHeadPassesWalls(bool passesWalls)
+        {
+            RigidbodyType2D wanted = passesWalls ? RigidbodyType2D.Kinematic : RigidbodyType2D.Dynamic;
+            if (body.bodyType != wanted)
+            {
+                body.bodyType = wanted;
+            }
+        }
+
+        // Is any part of the worm (head, body, tail) inside a wall? Its collider is checked a little smaller than it
+        // is, so a part just brushing the rock doesn't count.
+        private bool IsAnyPartInWall()
+        {
+            for (int i = 0; i < partColliders.Length; i++)
+            {
+                if (IsPartInWall(i))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Is this part (0 = the head) inside a wall? Checked a little smaller than it is, like IsAnyPartInWall.
+        private bool IsPartInWall(int part)
+        {
+            Bounds bounds = partColliders[part].bounds;
+            return Physics2D.OverlapCircle(bounds.center, bounds.extents.x * 0.8f, wallMask) != null;
+        }
+
+        // Stunned: glide out of any wall first (see the Walls section above), then lie limp like any enemy.
+        protected override void StunnedMovement()
+        {
+            if (!IsAnyPartInWall())
+            {
+                SetHeadPassesWalls(false);
+                base.StunnedMovement();
+                return;
+            }
+
+            SetHeadPassesWalls(true);
+            if (Submarine.Current != null)
+            {
+                Vector2 toSub = (Vector2)Submarine.Current.transform.position - body.position;
+                headingAngle = Mathf.MoveTowardsAngle(headingAngle, DirectionToAngle(toSub),
+                    loopTurnSpeed * Time.fixedDeltaTime);
+            }
+            body.linearVelocity = AngleToDirection(headingAngle) * stunnedEscapeSpeed;
+        }
+
         // ---------------------------------------------------------------- Head movement (overrides)
 
         // While it has noticed the sub: run the current maneuver, and pick a new one when it ends.
         protected override void ChaseMovement(Vector2 toSub)
         {
+            SetHeadPassesWalls(true);
             maneuverTimer -= Time.fixedDeltaTime;
             if (maneuverTimer <= 0f)
             {
@@ -219,6 +303,7 @@ namespace Depths.Enemies
         // A worm never stops: while idle it cruises slowly in a wide circle.
         protected override void IdleMovement()
         {
+            SetHeadPassesWalls(true);
             headingAngle += idleTurnSpeed * Time.fixedDeltaTime;
             MoveToward(AngleToDirection(headingAngle) * data.moveSpeed * idleSpeedFactor);
         }
@@ -239,6 +324,7 @@ namespace Depths.Enemies
         // It lines up again once it no longer aims and faces away from the sub.
         protected override void TugMovement(Vector2 velocity, bool aiming, Vector2 aimPoint)
         {
+            SetHeadPassesWalls(true); // The duel places the worm exactly; walls and the sub mustn't shove the head.
             if (!movingAsOnePiece && !swimmingOnRope)
             {
                 StartMovingAsOnePiece(); // The first step of a tug of war.
@@ -419,11 +505,49 @@ namespace Depths.Enemies
             return Mathf.Abs(Mathf.DeltaAngle(angle, DirectionToAngle(direction)));
         }
 
-        // After extraction: turn instantly and swim straight away (the body follows as usual).
-        protected override void FleeMovement(Vector2 direction)
+        // After extraction the dead worm sinks as one piece, keeping its shape (it no longer swims, so the body
+        // doesn't follow the head's trail). Every part is Kinematic and placed exactly, so this checks the walls
+        // itself: it stops as soon as a part that is clear of rock would sink into a wall. A part the rope left inside
+        // rock doesn't hold it up.
+        protected override void SinkMovement()
         {
-            headingAngle = DirectionToAngle(direction);
-            base.FleeMovement(direction);
+            SetHeadPassesWalls(true);
+            body.linearVelocity = Vector2.zero;
+
+            sinkSpeedNow = Mathf.MoveTowards(sinkSpeedNow, data.sinkSpeed, data.acceleration * Time.fixedDeltaTime);
+            float distance = sinkSpeedNow * Time.fixedDeltaTime;
+            if (WouldSinkIntoWall(distance))
+            {
+                sinkSpeedNow = 0f; // Resting on the rock.
+                return;
+            }
+
+            for (int i = 0; i < partColliders.Length; i++)
+            {
+                Rigidbody2D part = GetPartBody(i);
+                part.MovePosition(part.position + Vector2.down * distance);
+            }
+        }
+
+        // Would any part that is clear of rock hit a wall if the worm sank this far?
+        private bool WouldSinkIntoWall(float distance)
+        {
+            ContactFilter2D onlyWalls = new ContactFilter2D();
+            onlyWalls.SetLayerMask(wallMask);
+            onlyWalls.useTriggers = false;
+
+            for (int i = 0; i < partColliders.Length; i++)
+            {
+                if (IsPartInWall(i))
+                {
+                    continue;
+                }
+                if (partColliders[i].Cast(Vector2.down, onlyWalls, wallHits, distance + SinkContactGap) > 0)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         // ---------------------------------------------------------------- Maneuvers

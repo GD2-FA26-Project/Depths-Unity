@@ -106,7 +106,7 @@ namespace Depths.Enemies
         }
 
         /// <summary>
-        /// Hides the bar (switches it off). Called by Enemy while the creature is on the rope or fleeing.
+        /// Hides the bar (switches it off). Called by Enemy while the creature is on the rope or sinking.
         ///
         /// Example (in Enemy):  stunMeterBar.Hide();
         /// </summary>
