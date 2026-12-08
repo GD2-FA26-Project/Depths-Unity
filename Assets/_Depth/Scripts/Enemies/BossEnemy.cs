@@ -388,7 +388,7 @@ namespace Depths.Enemies
                 }
             }
 
-            nextBossAttackTime = Time.time + shotgunCooldown;
+            nextBossAttackTime = Time.time + cooldown;
             attackCoroutine = null;
         }
 
@@ -477,7 +477,7 @@ namespace Depths.Enemies
                 3 => 0.9f,
                 2 => 0.85f, // 1.25^2 if stepping up per lost dagger, or set any fixed multiplier you want
                 1 => 0.8f, // 1.25^3, or e.g. 1.75f
-                _ => 1f
+                _ => 0.8f
             };
 
             float currCooldown = cooldown * cooldownMultuplier;
@@ -498,7 +498,7 @@ namespace Depths.Enemies
                 activeDaggers.Remove(dagger);
                 Destroy(dagger.gameObject);
             }
-
+        }
         //Method to play the given sound effects
         private void PlaySound(AudioClip clip, float volume)
         {
