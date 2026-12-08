@@ -1,8 +1,14 @@
 
+using System;
+using System.Collections.Generic;
 using System.Collections;
 using Depths.Core;
 using Depths.Player;
+using Unity.VisualScripting;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.UIElements;
+
 
 namespace Depths.Enemies
 {
@@ -57,11 +63,31 @@ namespace Depths.Enemies
         private float nextSpriteSwapTime;
 
         private float nextBossAttackTime;
-        private bool useShotgunNext = true;
+        private bool useShotgunNext = false; // default is false during phase 1
 
         private float nextLaserAttackTime;
 
         private Coroutine attackCoroutine;
+
+        [Header("Daggers/Spikes")]
+        [SerializeField] private int numDaggers = 4;
+        [SerializeField] private BossDagger daggerPrefab;
+        [SerializeField] private BossSpike spikePrefab;
+        [SerializeField] private Transform daggerPivot;
+        [SerializeField] private float daggerLength = 10f;
+        [SerializeField] private float spikeDistance = 10f;
+
+        private List<BossDagger> activeDaggers = new List<BossDagger>();
+        private List<BossSpike> spikes = new List<BossSpike>();
+ 
+        [SerializeField] private float daggerRotationSpeed = 20f;
+
+        protected override void Awake()
+        {
+            base.Awake();
+            spawnDaggers();
+        }
+        
 
         // The boss remains stationary.
         protected override void IdleMovement()
@@ -71,6 +97,7 @@ namespace Depths.Enemies
 
         protected override void ChaseMovement(Vector2 toSub)
         {
+            spinDaggers();
             MoveToward(Vector2.zero);
         }
 
@@ -100,6 +127,8 @@ namespace Depths.Enemies
                 return;
             }
 
+            increaseDifficulty();
+
             if (attackCoroutine == null && Time.time >= nextBossAttackTime)
             {
                 if (useShotgunNext)
@@ -111,7 +140,7 @@ namespace Depths.Enemies
                     attackCoroutine = StartCoroutine(FireLaser());
                 }
 
-                useShotgunNext = !useShotgunNext;
+                if (activeDaggers.Count == 0) useShotgunNext = !useShotgunNext; 
             }
         }
 
@@ -363,6 +392,112 @@ namespace Depths.Enemies
             attackCoroutine = null;
         }
 
+        private void spawnDaggers()
+        {
+            if (daggerPivot == null)
+            {
+                Debug.LogError($"[{gameObject.name}] daggerPivot is not assigned!", this);
+            }
+
+            float degreePerDagger = 360/numDaggers;
+
+            for (int i = 0; i < numDaggers; i++)
+            {
+
+                BossDagger instance = Instantiate(
+                    daggerPrefab, 
+                    daggerPivot.position, 
+                    daggerPivot.rotation, 
+                    daggerPivot
+                );
+
+                BoxCollider2D boxCollider2D = instance.GetComponent<BoxCollider2D>();
+
+                boxCollider2D.offset = new Vector2(0f, daggerLength / 2);
+                boxCollider2D.size = new Vector2(1f, daggerLength);
+
+                LineRenderer lr = instance.GetComponentInChildren<LineRenderer>();
+
+                lr.useWorldSpace = false;
+
+                lr.positionCount = 2;
+                lr.SetPosition(0, Vector3.zero);
+                lr.SetPosition(1, new Vector3(0f, daggerLength, 0f));
+
+                spawnSpike(degreePerDagger * i + 45, instance);
+
+                instance.transform.localRotation = Quaternion.Euler(0f, 0f, degreePerDagger * i + 45);
+
+                activeDaggers.Add(instance);
+            }
+        }
+
+        private void spawnSpike(float angle, BossDagger dagger) 
+        {
+
+            Quaternion rot = Quaternion.Euler(0f, 0f, angle);
+
+            BossSpike instance = Instantiate(
+                spikePrefab,
+                daggerPivot.position,
+                daggerPivot.rotation,
+                daggerPivot
+            );
+
+            instance.initialize(dagger);
+            instance.OnDestroyed += handleSpikeDestuction;
+
+            instance.transform.localPosition = rot * new Vector3(0f, spikeDistance, 0f);
+            instance.transform.localRotation = rot;
+        }
+
+        private void spinDaggers()
+        {
+            if (daggerPivot == null)
+            {
+                return;
+            }
+
+            float speedMultiplier = activeDaggers.Count switch
+            {
+                3 => 1.25f,
+                2 => 1.35f, // 1.25^2 if stepping up per lost dagger, or set any fixed multiplier you want
+                1 => 1.45f, // 1.25^3, or e.g. 1.75f
+                _ => 1f
+            };
+
+            float currentSpeed = daggerRotationSpeed * speedMultiplier;
+            daggerPivot.Rotate(Vector3.forward * currentSpeed * Time.deltaTime);
+        }
+
+        private void increaseDifficulty()
+        {
+            float cooldownMultuplier = activeDaggers.Count switch
+            {
+                3 => 0.9f,
+                2 => 0.85f, // 1.25^2 if stepping up per lost dagger, or set any fixed multiplier you want
+                1 => 0.8f, // 1.25^3, or e.g. 1.75f
+                _ => 1f
+            };
+
+            float currCooldown = cooldown * cooldownMultuplier;
+            cooldown = currCooldown;
+        }
+
+        private void handleSpikeDestuction(BossSpike spike, BossDagger dagger)
+        {
+            if (spike != null)
+            {
+                spike.OnDestroyed -= handleSpikeDestuction;
+                spikes.Remove(spike);
+                Destroy(spike.gameObject);
+            }
+
+            if (dagger != null)
+            {
+                activeDaggers.Remove(dagger);
+                Destroy(dagger.gameObject);
+            }
 
         //Method to play the given sound effects
         private void PlaySound(AudioClip clip, float volume)
