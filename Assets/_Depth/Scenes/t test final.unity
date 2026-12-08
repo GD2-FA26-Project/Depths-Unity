@@ -4214,7 +4214,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 52a17567bba8124419dfcedda1153005, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Depths.World.DiveDirector
-  zone: {fileID: 11400000, guid: e94f45617629448beb86cc943afb751d, type: 2}
+  zone: {fileID: 11400000, guid: ebdaf6872efc74131bb45f3993bbe64d, type: 2}
   seed: 30
 --- !u!114 &1953522091
 MonoBehaviour:

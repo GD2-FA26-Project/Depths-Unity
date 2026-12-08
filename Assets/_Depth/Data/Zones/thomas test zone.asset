@@ -20,11 +20,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 98daf2942d2d440d4818ced0c4f6ccfe, type: 2}
   - {fileID: 11400000, guid: 0e390b15cdbe744dd8c528122f0c4712, type: 2}
   - {fileID: 11400000, guid: 9c060beaa85dc4008b07d57e4f58af87, type: 2}
-  - {fileID: 11400000, guid: c966692268f1846ac964661dfa07196d, type: 2}
-  - {fileID: 11400000, guid: 772df00ee50214facbf446603de59415, type: 2}
-  - {fileID: 11400000, guid: c95dabf6c7b8449eba17a559034f75c5, type: 2}
-  - {fileID: 11400000, guid: 8ec306315fcd643199e518cbf2408018, type: 2}
-  minPathRooms: 10
+  - {fileID: 11400000, guid: 551202047017d4fe28b5822b57582f0f, type: 2}
+  - {fileID: 11400000, guid: 51ac7111bafd74741953f1b86eb74070, type: 2}
+  minPathRooms: 4
   maxPathRooms: 10
   maxRoomsInARow: 10
   minEndDepth: 0

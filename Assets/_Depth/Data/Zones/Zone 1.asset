@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Depths.World.ZoneData
   displayName: Zone 1
   entranceRoom: {fileID: 11400000, guid: 0f56638d99d25428388c4243f4fb6276, type: 2}
-  endRoom: {fileID: 11400000, guid: 52cee85e61bdf484f88fb64f27d5fd20, type: 2}
+  endRoom: {fileID: 11400000, guid: 5718b747fa68348af9bdea779125c7e2, type: 2}
   rooms:
   - {fileID: 11400000, guid: c95dabf6c7b8449eba17a559034f75c5, type: 2}
   - {fileID: 11400000, guid: 65aa450690eb744eeb8284c85c4bbb49, type: 2}
