@@ -17,10 +17,10 @@ MonoBehaviour:
   weight: 1
   maxUsesPerDive: 2
   enemyCombinations:
-  - name: crab in dome
+  - name: fish in dome
     weight: 1
     enemies:
     - {fileID: 7847340239868251135, guid: c94b5c6a803a9dc479008cb7de557ace, type: 3}
     - {fileID: 7847340239868251135, guid: c94b5c6a803a9dc479008cb7de557ace, type: 3}
-    - {fileID: 4770705196932563386, guid: a65a1a15c2e642c40a0a35f519fdb1e2, type: 3}
+    - {fileID: 8632632783350941407, guid: 6ba5e2c04251ac343be73a812a809fbc, type: 3}
     - {fileID: 7847340239868251135, guid: c94b5c6a803a9dc479008cb7de557ace, type: 3}

@@ -22,8 +22,8 @@ MonoBehaviour:
     enemies:
     - {fileID: 4770705196932563386, guid: a65a1a15c2e642c40a0a35f519fdb1e2, type: 3}
     - {fileID: 4770705196932563386, guid: a65a1a15c2e642c40a0a35f519fdb1e2, type: 3}
-  - name: one crab, one worm
+  - name: one crab, one fish
     weight: 1
     enemies:
     - {fileID: 4770705196932563386, guid: a65a1a15c2e642c40a0a35f519fdb1e2, type: 3}
-    - {fileID: 5859856283732659571, guid: 3ba3f7a21bc53e047addc5b54664ead4, type: 3}
+    - {fileID: 8632632783350941407, guid: 6ba5e2c04251ac343be73a812a809fbc, type: 3}

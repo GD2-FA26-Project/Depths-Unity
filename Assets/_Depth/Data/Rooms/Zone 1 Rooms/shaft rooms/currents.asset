@@ -21,3 +21,7 @@ MonoBehaviour:
     weight: 1
     enemies:
     - {fileID: 5859856283732659571, guid: 3ba3f7a21bc53e047addc5b54664ead4, type: 3}
+  - name: fish
+    weight: 2
+    enemies:
+    - {fileID: 8632632783350941407, guid: 6ba5e2c04251ac343be73a812a809fbc, type: 3}
