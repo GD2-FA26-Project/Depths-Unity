@@ -61,6 +61,24 @@ namespace Depths.Player
         }
 
         /// <summary>
+        /// Where the creature on the rope is, so the CameraDirector can keep it on screen during a tug of war.
+        ///
+        /// Example:  if (sub.TryGetTugPoint(out Vector2 creature)) { /* frame the sub and the creature */ }
+        /// </summary>
+        /// <param name="point">The claw's position (it holds the creature's core), in world units. Zero when false.</param>
+        /// <returns>True while a tug of war runs. False while no claw is out, it is flying, or it reels back.</returns>
+        public bool TryGetTugPoint(out Vector2 point)
+        {
+            point = Vector2.zero;
+            if (activeClaw == null || !activeClaw.IsTugging())
+            {
+                return false;
+            }
+            point = activeClaw.transform.position;
+            return true;
+        }
+
+        /// <summary>
         /// Keeps the aim camera (the zoomed view while aiming) inside these bounds, so aiming near a wall doesn't
         /// show past it. The CameraDirector calls this whenever the sub enters another room.
         ///
@@ -78,8 +96,9 @@ namespace Depths.Player
             {
                 confiner = aimCamera.gameObject.AddComponent<CinemachineConfiner2D>();
             }
+            aimCameraBounds = bounds;
             confiner.BoundingShape2D = bounds;
-            confiner.OversizeWindow = CameraDirector.MakeOversizeWindow(aimCamera.Lens.OrthographicSize);
+            confiner.OversizeWindow = CameraDirector.MakeOversizeWindow(GetAimCameraSize());
             confiner.InvalidateBoundingShapeCache();   // without this it keeps using the old room
         }
 
@@ -153,6 +172,31 @@ namespace Depths.Player
                 return true;
             }
             return activeClaw != null && !activeClaw.HasLatched();
+        }
+
+        /// <summary>
+        /// Is the claw latched onto a creature's core, with the tug of war running? The TutorialGuide uses it to
+        /// show the Pull card.
+        ///
+        /// Example:  if (Submarine.Current.IsClawTugging()) { /* the duel is on */ }
+        /// </summary>
+        /// <returns>True while the duel runs; false while aiming, flying, reeling back, or with no claw out.</returns>
+        public bool IsClawTugging()
+        {
+            return activeClaw != null && activeClaw.IsTugging();
+        }
+
+        /// <summary>
+        /// Is this kind of claw latched on, with the tug of war running? The Hook only latches onto crabs and
+        /// worms, so the TutorialGuide uses IsClawTugging(ClawKind.Hook) to show the Lunge and Surge cards.
+        ///
+        /// Example:  if (Submarine.Current.IsClawTugging(ClawKind.Hook)) { /* a crab or worm duel */ }
+        /// </summary>
+        /// <param name="kind">Harpoon or Hook.</param>
+        /// <returns>True while a duel runs with that kind of claw; false otherwise.</returns>
+        public bool IsClawTugging(ClawKind kind)
+        {
+            return IsClawTugging() && activeClaw.GetKind() == kind;
         }
 
         // ---------------------------------------------------------------- Aiming
@@ -286,6 +330,9 @@ namespace Depths.Player
                 StopAiming(); // Leaving the extraction slot drops a held aim.
                 activeSlot = slot;
                 ShowSelection();
+
+                PlaySound(WswitchSound, 0.85f); //Weapon Switch Sound effect
+
                 return;
             }
 
@@ -311,6 +358,7 @@ namespace Depths.Player
                 {
                     SetSelectedIndex(activeSlot, next);
                     ShowSelection();
+                    PlaySound(WswitchSound, 0.85f); //Weapon Switch Sound effect
                     return;
                 }
             }
@@ -355,8 +403,13 @@ namespace Depths.Player
                 nextStunFireTime = Time.time + weapon.fireCooldown;
             }
 
-            PlaySound(StunSound, 0.05f); //Stun weapon sound effect
-            
+            if (weapon.displayName == "Gun")
+            {
+                PlaySound(GunSound, 0.08f); //Gun sound effect
+            }
+            else if (weapon.displayName == "Torpedo") {
+                PlaySound(TorpedoSound, 0.08f); //Torpedo sound effect
+            }
             Projectile projectile = Instantiate(weapon.projectilePrefab, GetMuzzlePosition(weapon), GetMuzzleRotation());
             projectile.Launch(aimDirection, weapon);
         }
@@ -441,7 +494,31 @@ namespace Depths.Player
             position.y = aimArcCenter.y * aimCameraLead;
             aimCamera.transform.localPosition = position;   // z (the distance in front of the scene) stays as set
 
+            // Zoom to fit: in a room narrower than the aim view (a wide screen), zoom in a bit more so it doesn't
+            // show past the walls (see CameraDirector.FitViewToBox).
+            // The room's box comes from the collider's size, not its .bounds: the bounds collider is switched off
+            // (it only shapes the camera), and Unity gives a switched-off collider empty bounds.
+            float size = GetAimCameraSize();
+            BoxCollider2D roomBox = aimCameraBounds as BoxCollider2D;
+            if (roomBox != null)
+            {
+                Vector2 center = roomBox.transform.TransformPoint(roomBox.offset);
+                Rect room = new Rect(center - roomBox.size / 2f, roomBox.size);
+                size = CameraDirector.FitViewToBox(size, room, mainCamera.aspect);
+            }
+            aimCamera.Lens.OrthographicSize = size;
+
             aimCamera.gameObject.SetActive(true);
+        }
+
+        // The aim camera's Orthographic Size as set on the Sub prefab (read once, before ZoomIn ever changes it).
+        private float GetAimCameraSize()
+        {
+            if (aimCameraSize < 0f)
+            {
+                aimCameraSize = aimCamera.Lens.OrthographicSize;
+            }
+            return aimCameraSize;
         }
 
         // The cone is every point between the arc's two edge directions, at any distance from the turret. If the

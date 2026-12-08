@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 817d9a42d9bf5904fa2d0b184b636b91, type: 3}
+  m_Name: tutorial 3 coral
+  m_EditorClassIdentifier: Assembly-CSharp::Depths.World.RoomData
+  prefab: {fileID: 1194345984636381952, guid: 7b589316959c29d42be5611bc8943eac, type: 3}
+  type: 2
+  weight: 1
+  maxUsesPerDive: 1
+  enemyCombinations:
+  - name: tutorial
+    weight: 1
+    enemies:
+    - {fileID: 7847340239868251135, guid: c94b5c6a803a9dc479008cb7de557ace, type: 3}

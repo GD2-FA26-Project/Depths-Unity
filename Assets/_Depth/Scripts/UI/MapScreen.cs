@@ -12,7 +12,8 @@ namespace Depths.UI
     /// paused while it's open). It looks like a chart taped into the journal: the whole level is drawn when the dive
     /// is built, in a hand-drawn style: ink lines along the real cave walls, on a paper wash for the open water. It
     /// starts hidden under fog (blank paper); the sub reveals it like a brush as it swims: everything within Reveal
-    /// Radius of the sub shows up, with a soft edge. A rust dot marks the sub.
+    /// Radius of the sub shows up, with a soft edge. A rust dot marks the sub. Once the tutorial is beaten (on this
+    /// dive or before), the tutorial rooms are shown in full, so the player sees they've left it behind.
     ///
     /// How it works, in three layers inside the map area (back to front):
     ///   1. THE DRAWING: drawn once, when the level is built, with UI Toolkit's vector painter (Painter2D):
@@ -28,8 +29,8 @@ namespace Depths.UI
     /// Owns: the map's drawing of the level, how much of it the sub has revealed this dive (updated every frame,
     ///       also while the map is closed), and showing the map.
     /// Never does: open or close itself (GameFlow decides the pause page; its X only ASKS GameFlow.ClosePausePage()),
-    ///       or know how the level is built (it asks the DiveDirector: GetRooms, GetDoorLinks; and each Room: its box,
-    ///       its doors, GetRockOutlines).
+    ///       or know how the level is built (it asks the DiveDirector: GetRooms, GetDoorLinks, GetTutorialRooms;
+    ///       and each Room: its box, its doors, GetRockOutlines), or whether the tutorial is beaten (it asks GameFlow).
     ///
     /// Visibility rule: shown while GameFlow.Current.GetPausePage() is Map.
     ///
@@ -42,6 +43,7 @@ namespace Depths.UI
     ///   - the page, the taped sheet, the key, the dot: Map.uxml / Map.uss
     ///   - how big the map is:                          MapAreaWidth, MapAreaHeight below
     ///   - what gets drawn:                             BuildDrawing() (works out the shapes), DrawLevel() (draws them)
+    ///   - what is shown in full once the tutorial is beaten: RevealTutorial()
     ///   If another screen ever needs what has been revealed (e.g. a minimap on the HUD), move the reveal out of
     ///   here into one shared place, rather than copying it.
     ///
@@ -131,6 +133,8 @@ namespace Depths.UI
         private readonly List<Vector2[]> rockShapes = new List<Vector2[]>(); // closed outlines, filled
         private readonly List<Vector2[]> inkLines = new List<Vector2[]>();   // open lines, inked
 
+        private bool isTutorialRevealed; // have the tutorial rooms been shown in full yet?
+
         private bool wasShowing;         // was the map showing last frame?
 
         // ---------------------------------------------------------------- Unity events
@@ -147,6 +151,7 @@ namespace Depths.UI
             }
 
             VisualElement root = GetComponent<UIDocument>().rootVisualElement;
+            UiClickSound.Watch(root);   // every button on this screen clicks (UiClickSound.cs)
             screen = root.Q<VisualElement>(ScreenName);
             area = root.Q<VisualElement>(AreaName);
             area.style.width = MapAreaWidth;
@@ -183,6 +188,10 @@ namespace Depths.UI
                 BuildDrawing();
             }
             RevealAroundSub();
+            if (isLevelBuilt && !isTutorialRevealed && GameFlow.Current.IsTutorialDone())
+            {
+                RevealTutorial();
+            }
 
             bool showing = GameFlow.Current.GetPausePage() == PausePage.Map;
             if (showing && !wasShowing)
@@ -511,6 +520,28 @@ namespace Depths.UI
                     if (amount > revealed[i])
                     {
                         revealed[i] = amount;
+                    }
+                }
+            }
+        }
+
+        // Shows every tutorial room in full, plus one cell all round so the ink on their outer walls isn't cut off.
+        // Runs once, on the first frame the tutorial counts as beaten (straight away on later dives).
+        private void RevealTutorial()
+        {
+            isTutorialRevealed = true;
+            foreach (Room room in DiveDirector.Current.GetTutorialRooms())
+            {
+                Rect box = room.GetBounds();
+                int minX = Mathf.Max(0, Mathf.FloorToInt(box.xMin - gridOrigin.x) - 1);
+                int maxX = Mathf.Min(gridWidth - 1, Mathf.CeilToInt(box.xMax - gridOrigin.x));
+                int minY = Mathf.Max(0, Mathf.FloorToInt(box.yMin - gridOrigin.y) - 1);
+                int maxY = Mathf.Min(gridHeight - 1, Mathf.CeilToInt(box.yMax - gridOrigin.y));
+                for (int y = minY; y <= maxY; y++)
+                {
+                    for (int x = minX; x <= maxX; x++)
+                    {
+                        revealed[y * gridWidth + x] = 1f;
                     }
                 }
             }

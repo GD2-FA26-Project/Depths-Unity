@@ -14,9 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Depths.World.ZoneData
   displayName: thomas test zone
   entranceRoom: {fileID: 11400000, guid: 0f56638d99d25428388c4243f4fb6276, type: 2}
-  endRoom: {fileID: 11400000, guid: 52cee85e61bdf484f88fb64f27d5fd20, type: 2}
+  endRoom: {fileID: 11400000, guid: 5718b747fa68348af9bdea779125c7e2, type: 2}
   rooms:
-  - {fileID: 11400000, guid: 2dc449729306f4b3fb182584d3dd7234, type: 2}
-  minPathRooms: 1
-  maxPathRooms: 1
+  - {fileID: 11400000, guid: 17c796699613a40a98aad0d3f9907a4c, type: 2}
+  - {fileID: 11400000, guid: 98daf2942d2d440d4818ced0c4f6ccfe, type: 2}
+  - {fileID: 11400000, guid: 0e390b15cdbe744dd8c528122f0c4712, type: 2}
+  - {fileID: 11400000, guid: 9c060beaa85dc4008b07d57e4f58af87, type: 2}
+  - {fileID: 11400000, guid: 551202047017d4fe28b5822b57582f0f, type: 2}
+  - {fileID: 11400000, guid: 51ac7111bafd74741953f1b86eb74070, type: 2}
+  minPathRooms: 4
+  maxPathRooms: 10
+  maxRoomsInARow: 10
+  minEndDepth: 0
+  maxEndDepth: 1000
+  tutorialRooms: []
   doorCapPrefab: {fileID: 7191172487656010818, guid: a8ebb075c21511d4b9f4e62bff782fa4, type: 3}

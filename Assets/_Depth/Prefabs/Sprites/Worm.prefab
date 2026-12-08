@@ -340,7 +340,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: ac63ac1c9d9bd8246a88c44d05bf375a, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 46d1a897b8e460e49a1e5ca5ed504eba, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -432,7 +432,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: a33e2ef690dd75b4bb27d813719baba5, type: 3}
+  m_Sprite: {fileID: 21300000, guid: a6ee485573072134dba65a47b73b54d6, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -495,6 +495,44 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Enemies.Worm
   data: {fileID: 11400000, guid: 5aaa52fc36e24004db21a1908ca7f9c4, type: 2}
+  artParts:
+  - renderer: {fileID: 7461161148764480592}
+    idleFrames:
+    - {fileID: 21300000, guid: 46d1a897b8e460e49a1e5ca5ed504eba, type: 3}
+    - {fileID: 21300000, guid: 3d2c7243937dac640a6cbfaefe36bca1, type: 3}
+    - {fileID: 21300000, guid: 0badaac6c41506f47bc776848357aaa9, type: 3}
+    attackFrames: []
+    stunnedSprite: {fileID: 21300000, guid: 0aa476cb21aa3cb43b8708deb2c59c87, type: 3}
+    extractedSprite: {fileID: 0}
+  - renderer: {fileID: 1148734133330198160}
+    idleFrames: []
+    attackFrames: []
+    stunnedSprite: {fileID: 21300000, guid: c171dc227eca27b43b03b55f35f5926c, type: 3}
+    extractedSprite: {fileID: 0}
+  - renderer: {fileID: 6835085906281173275}
+    idleFrames:
+    - {fileID: 21300000, guid: b1df47995b3032e409d275bca996a9e7, type: 3}
+    - {fileID: 21300000, guid: 054c4f11bf1f32d42adb42a873ce6708, type: 3}
+    - {fileID: 21300000, guid: d3ba2a3de3728784bae2134a02084b7b, type: 3}
+    attackFrames: []
+    stunnedSprite: {fileID: 21300000, guid: 9a5cf81144d807a43bd7ced6d26e164f, type: 3}
+    extractedSprite: {fileID: 21300000, guid: a33e2ef690dd75b4bb27d813719baba5, type: 3}
+  - renderer: {fileID: 7447028308880649366}
+    idleFrames: []
+    attackFrames: []
+    stunnedSprite: {fileID: 21300000, guid: c171dc227eca27b43b03b55f35f5926c, type: 3}
+    extractedSprite: {fileID: 0}
+  - renderer: {fileID: 6989439729127547683}
+    idleFrames:
+    - {fileID: 21300000, guid: e24434baa9c43c040a06c3dd3b584874, type: 3}
+    - {fileID: 21300000, guid: 21af36c4f8309e24dae2b62d566d8f03, type: 3}
+    - {fileID: 21300000, guid: f72fc62c2493c19438abde699a0b3a92, type: 3}
+    attackFrames: []
+    stunnedSprite: {fileID: 21300000, guid: cb66ec283799bb2449e11dc4e17b677a, type: 3}
+    extractedSprite: {fileID: 0}
+  framesPerSecond: 8
+  hurtTime: 0.2
+  hurtColor: {r: 1, g: 0.45, b: 0.45, a: 1}
   minManeuverTime: 0.8
   maxManeuverTime: 2.5
   loopTurnSpeed: 120
@@ -505,6 +543,11 @@ MonoBehaviour:
   idleSpeedFactor: 0.4
   segmentSpacing: 0.8
   artAngle: 0
+  stunnedEscapeSpeed: 3
+  limpTime: 0.5
+  limpSag: 0.4
+  crackSpread: 0.6
+  crackSpin: 60
   swingSize: 0.5
   swingSpeed: 1.2
   warningThrash: 1
@@ -603,7 +646,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: ebf41e6d517e152498e1e6e2cdeb6169, type: 3}
+  m_Sprite: {fileID: 21300000, guid: e24434baa9c43c040a06c3dd3b584874, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -987,7 +1030,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: c1c42d61cbb89fe4295f8ce334ad3e2f, type: 3}
+  m_Sprite: {fileID: 21300000, guid: b1df47995b3032e409d275bca996a9e7, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0

@@ -285,6 +285,19 @@
     width: 960px;
 }
 
+/* BACK / GOT IT / NEXT under a tutorial card (only while cards are showing; PauseMenu.cs hides the row otherwise).
+   Three fixed slots: left, middle, right. */
+.tutorial-card-buttons {
+    flex-direction: row;
+    justify-content: space-between;
+    margin: 18px 0 0 0;
+}
+
+.tutorial-card-button {
+    width: 220px;
+    margin: 0;
+}
+
 /* The animation: PauseMenu.cs puts the stage camera's picture in as the background.
    CHANGE CHECKLIST: 16:9, the same shape as TutorialStage.Aspect, so the picture isn't stretched
    (see "Change the shape of the tutorial picture" in ARCHITECTURE.md). */

@@ -1,5 +1,6 @@
 using Depths.Core;
 using Depths.Player;
+using Depths.World;
 using UnityEngine;
 
 namespace Depths.Enemies
@@ -14,7 +15,9 @@ namespace Depths.Enemies
     ///   - Extraction: when the claw latches on, the coral holds still until the player has dragged for
     ///                 Hold Time seconds. Then it comes loose and follows the rope with no pull of its own
     ///                 (its CoralTug profile has no Steady Offset and no phases), so it is an easy extraction.
-    ///                 If it breaks free, it is stuck again where it ended up.
+    ///                 If it breaks free, it is stuck again where it ended up. Once extracted it sinks like any enemy.
+    ///   - Spores:     faint glowing specks drift up off it while it is on screen (Spores Per Second), until its
+    ///                 core is extracted. Just for looks (Effects.Spores).
     ///
     /// Prefab setup: Rigidbody2D with all constraints frozen (this script manages them from then on).
     /// </summary>
@@ -37,6 +40,16 @@ namespace Depths.Enemies
 
         [SerializeField] private float shootVolume = 0.4f;
 
+        [Header("Spores (looks only)")]
+        [Tooltip("How many glowing spores drift up off the coral each second while it is on screen. 0 = none.")]
+        [SerializeField] private float sporesPerSecond = 1.5f;
+
+        [Tooltip("The spores' color; alpha = how visible.")]
+        [SerializeField] private Color sporeColor = new Color(1f, 0.6f, 0.75f, 0.6f);
+
+        private SpriteRenderer coralRenderer;   // its picture: where the spores come from, and whether it's on screen
+        private float sporesOwed;               // the part of a spore left over between frames
+
 
         // Below this speed toward the sub, the rope isn't really dragging the coral.
         private const float DragSpeedMin = 0.01f;
@@ -49,12 +62,13 @@ namespace Depths.Enemies
         {
             base.Awake();
             Stick();
+            coralRenderer = GetComponentInChildren<SpriteRenderer>();
         }
 
         protected override void FixedUpdate()
         {
-            // The extraction ended (broke free or extracted): stuck again, ready for the next one.
-            if (!IsTugged() && (loose || dragTimeLeft < holdTime))
+            // It broke free: stuck again where it ended up, ready for the next extraction.
+            if (!IsTugged() && !IsSinking() && (loose || dragTimeLeft < holdTime))
             {
                 Stick();
             }
@@ -66,6 +80,11 @@ namespace Depths.Enemies
         {
             base.Update();
 
+            if (coralRenderer != null && coralRenderer.isVisible && !IsSinking())
+            {
+                Effects.Spores(coralRenderer.bounds, sporesPerSecond, sporeColor, ref sporesOwed);
+            }
+
             // Only shoots once it has noticed the sub (within Detection Range, or after being shot), and stops when
             // the sub is past Lose Interest Range. Never while stunned, on the rope or extracted.
             if (!HasNoticedSub())
@@ -74,6 +93,15 @@ namespace Depths.Enemies
             }
 
             Shoot();
+        }
+
+        /// <summary>
+        /// Still stuck to the rock (not loose yet): the duel must not count the pull as if a wall held it.
+        /// </summary>
+        /// <returns>True until it comes loose in this extraction.</returns>
+        public override bool IsHoldingOn()
+        {
+            return !loose;
         }
 
         /// <summary>
@@ -99,6 +127,15 @@ namespace Depths.Enemies
             }
 
             base.TugMovement(velocity, aiming, aimPoint);
+        }
+
+        /// <summary>
+        /// Extracted: comes off the rock for good and sinks (Enemy). Only its rotation stays frozen.
+        /// </summary>
+        protected override void SinkMovement()
+        {
+            body.constraints = RigidbodyConstraints2D.FreezeRotation;
+            base.SinkMovement();
         }
 
         // ---------------------------------------------------------------- Stuck to the rock
@@ -168,6 +205,7 @@ namespace Depths.Enemies
             );
 
             PlaySound(shootSound, shootVolume); //Plays the coral shooting sound
+            PlayAttackAnimation();              // Enemy: the art parts' Attack Frames, once
 
             // Convert angle into a shooting direction.
             Vector2 shootDirection = new Vector2(

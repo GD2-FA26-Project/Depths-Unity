@@ -6,9 +6,12 @@
 
     <ui:VisualElement name="base-screen" class="base-screen" picking-mode="Ignore">
 
-        <!-- Shore view: the banked salvage (top right: the coin and the number, like the upgrades page and the HUD),
+        <!-- Shore view: BACK to the main menu (top left), the banked salvage (top right: the coin and the number,
+             like the upgrades page and the HUD), the paper arrow home, to the scenery view (middle of the left edge),
              and the menu stacked above GO DIVING (bottom right) -->
         <ui:VisualElement name="menu-panel" class="base-panel" picking-mode="Ignore">
+            <ui:Button name="main-menu-button" text="Back" class="back-button back-button--left" />
+            <ui:Button name="scenery-button" text="Back to Shore" class="scenery-arrow" />
             <ui:VisualElement class="salvage-chip">
                 <ui:VisualElement class="tape" picking-mode="Ignore" />
                 <ui:VisualElement class="salvage-icon" />
@@ -28,6 +31,12 @@
                     <ui:VisualElement class="stamp-ring" picking-mode="Ignore" />
                 </ui:Button>
             </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Scenery view (the first view when the game starts): nothing but the scenery and a paper arrow to the
+             shore view, where the sub is (middle of the right edge, the way to the sub). -->
+        <ui:VisualElement name="scenery-panel" class="base-panel" picking-mode="Ignore">
+            <ui:Button name="scenery-back-button" text="To the Sub" class="scenery-arrow scenery-arrow--back" />
         </ui:VisualElement>
 
         <!-- Loadout view: BACK (top right), and the two weapon blocks stacked above GO DIVING (bottom right).

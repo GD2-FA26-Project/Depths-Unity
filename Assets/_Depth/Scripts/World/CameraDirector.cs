@@ -32,10 +32,21 @@ namespace Depths.World
     ///   DoorCamera → DoorCamera).
     ///   Fallback: if the sub ends up in another room without passing through an enter box (only possible at a
     ///   door very near a corner), the room view switches straight to the new room, which can jump.
+    ///   Zoom to fit: a room narrower than the screen (a one-screen-wide room on a screen wider than 16:9) would show
+    ///   past its walls, so the room view zooms in just enough for the room to fill the width (FitViewToBox, every
+    ///   frame, so resizing the window works too). The view gets a little shorter and scrolls up and down instead.
+    ///   The door view already does the same (FrameDoor), and the Sub's aim camera uses FitViewToBox when it zooms in.
+    ///   Tug of war: while the claw holds a creature, the room view follows the point halfway between the sub and
+    ///   the creature (a Duel Focus object) instead of the sub, so pulling up or down never puts the creature (and its
+    ///   Surge Shine, the cue to dash) off screen. The rope is at most about 10 units long and the view 18 tall, so
+    ///   both always fit. Cinemachine's damping glides the view over and back. Door views stay still as usual.
+    ///   Jumps: if the sub moves more than JumpDistance in one frame (put somewhere else: the launch to Zone 1, a
+    ///   teleport cheat), the camera cuts straight to the room view on the sub (CutToRoom).
     ///
-    /// Owns: which view is showing; the two DoorCameras (made at start as copies of the DiveCamera, so their lens
+    /// Owns: which view is showing; what the room view follows (the sub, or the Duel Focus during a tug of war); the two DoorCameras (made at start as copies of the DiveCamera, so their lens
     ///   and screen shake always match it; they take turns, so a blend never starts from a camera that just moved); giving the cameras their room bounds, the Sub's aim camera included.
     /// Never does: build rooms or work out where the doors are (asks the DiveDirector), move the sub.
+    /// Others may ask whether the camera has settled (IsSettledOn, IsBlending): the TutorialGuide does.
     ///
     /// To change...
     ///   - how far from a door its view starts / ends:         Side Door / Up Down Door Enter and Leave Distance
@@ -90,6 +101,9 @@ namespace Depths.World
 
         private DiveDirector diveDirector;
         private CinemachineConfiner2D diveConfiner;
+        private CinemachineBrain brain;  // the brain that blends the cameras; found the first time it's asked for
+        private float roomViewSize;      // the DiveCamera's Orthographic Size as set in the scene: the view the room
+                                         // view and door views start from, before any zoom to fit
 
         // Two door cameras that take turns: each new door view uses the one NOT used last. A camera that Cinemachine
         // may still be blending away from is never moved, so going from one door view to a nearby one blends
@@ -104,6 +118,17 @@ namespace Depths.World
         private Room aimRoom;            // the room the Sub's aim camera was last kept inside
         private bool aimRoomSet;         // false until the aim camera has been given a room (or the sea) once
 
+        // Tug of war: how far from the sub toward the creature the room view's centre goes. 0.5 = halfway.
+        private const float DuelFocusShare = 0.5f;
+
+        private Transform subTarget;     // what the DiveCamera follows as set in the scene (the Sub)
+        private Transform duelFocus;     // what it follows during a tug of war: the point between sub and creature
+
+        // Moving farther than this in one frame is a jump, not swimming (even a dash covers far less): the camera cuts.
+        private const float JumpDistance = 10f;
+        private Vector2 lastSubPosition; // where the sub was last frame (during Launching and Diving)
+        private bool hasLastSubPosition; // false until the first frame of the launch
+
         // ---------------------------------------------------------------- Unity events
 
         private void Awake()
@@ -115,6 +140,10 @@ namespace Depths.World
                 enabled = false;
                 return;
             }
+            roomViewSize = diveCamera.Lens.OrthographicSize;
+            subTarget = diveCamera.Target.TrackingTarget;
+            duelFocus = new GameObject("Duel Camera Focus").transform;
+            duelFocus.SetParent(transform, false);
 
             // The door cameras: copies of the DiveCamera (same lens, same screen shake) that stand still.
             for (int i = 0; i < doorCameras.Length; i++)
@@ -158,8 +187,26 @@ namespace Depths.World
 
             Vector2 subPosition = sub.transform.position;
             Room here = diveDirector.FindRoomAt(subPosition);
+
+            // A jump (the sub was put somewhere else: the launch to Zone 1, a teleport cheat): cut to its room at once.
+            if (hasLastSubPosition && Vector2.Distance(subPosition, lastSubPosition) > JumpDistance)
+            {
+                CutToRoom(here);
+            }
+            lastSubPosition = subPosition;
+            hasLastSubPosition = true;
+
             UpdateView(subPosition, here);
             UpdateAimBounds(sub, here);
+            UpdateDuelFocus(sub);
+
+            // Zoom to fit (see the header): the room view never shows past the walls of a narrow room.
+            float fitted = roomViewSize;
+            if (currentRoom != null)
+            {
+                fitted = FitViewToBox(roomViewSize, currentRoom.GetBounds(), GetAspect());
+            }
+            diveCamera.Lens.OrthographicSize = fitted;
         }
 
         private void OnValidate()
@@ -281,6 +328,19 @@ namespace Depths.World
             }
         }
 
+        // After a jump: the room view of the room the sub is in now, shown at once on the sub (no drifting in from
+        // where the camera was). From a door view, Cinemachine still blends back to the room view.
+        private void CutToRoom(Room room)
+        {
+            ShowRoom(room);
+            diveCamera.gameObject.SetActive(true);
+            foreach (CinemachineCamera doorCamera in doorCameras)
+            {
+                doorCamera.gameObject.SetActive(false);
+            }
+            diveCamera.PreviousStateIsValid = false;
+        }
+
         // Keeps the Sub's aim camera inside the room the sub is in, so aiming near a wall doesn't show past it.
         private void UpdateAimBounds(Submarine sub, Room here)
         {
@@ -293,6 +353,26 @@ namespace Depths.World
             sub.SetCameraBounds(here != null ? here.GetCameraBounds() : null);
         }
 
+        // Tug of war (see the header): the room view follows the point between the sub and the creature on the rope,
+        // and the sub again once the tug of war is over.
+        private void UpdateDuelFocus(Submarine sub)
+        {
+            Transform follow = subTarget != null ? subTarget : sub.transform;
+            Vector2 creature;
+            if (sub.TryGetTugPoint(out creature))
+            {
+                Vector3 subPosition = sub.transform.position;
+                Vector2 focus = Vector2.Lerp(subPosition, creature, DuelFocusShare);
+                duelFocus.position = new Vector3(focus.x, focus.y, subPosition.z);
+                follow = duelFocus;
+            }
+
+            if (diveCamera.Target.TrackingTarget != follow)
+            {
+                diveCamera.Target.TrackingTarget = follow;
+            }
+        }
+
         // ---------------------------------------------------------------- Door view
 
         // Where the door view of this door goes (center) and how big it is (orthographicSize), so it shows both
@@ -301,7 +381,7 @@ namespace Depths.World
         private void FrameDoor(DoorLink link, out Vector2 center, out float orthographicSize)
         {
             float aspect = GetAspect();
-            orthographicSize = diveCamera.Lens.OrthographicSize;
+            orthographicSize = roomViewSize;
             center = link.position;
 
             // 'along' is the axis along the wall: y (1) for a door on a left/right edge, x (0) for a top/bottom one.
@@ -365,6 +445,57 @@ namespace Depths.World
         }
 
         // ---------------------------------------------------------------- Helpers
+
+        /// <summary>
+        /// Whether the camera has settled on this room: the room view is showing (not a door view) and no blend is
+        /// playing. The TutorialGuide waits for it, so a card never pops up halfway through a camera move.
+        ///
+        /// Example:  if (cameraDirector.IsSettledOn(room)) { /* the player can see the whole room now */ }
+        /// </summary>
+        /// <param name="room">The room to check (null = the sea).</param>
+        /// <returns>true once the room view of this room shows and the camera has stopped blending.</returns>
+        public bool IsSettledOn(Room room)
+        {
+            return currentDoor == null && currentRoom == room && !IsBlending();
+        }
+
+        /// <summary>
+        /// Whether the camera is blending from one view to another right now (into or out of a door view, or the
+        /// sub's aim camera).
+        ///
+        /// Example:  if (!cameraDirector.IsBlending()) { /* the view is still */ }
+        /// </summary>
+        /// <returns>true while a blend plays; false when the view is still (or there is no camera brain).</returns>
+        public bool IsBlending()
+        {
+            if (brain == null)
+            {
+                brain = CinemachineCore.FindPotentialTargetBrain(diveCamera);
+            }
+            return brain != null && brain.IsBlending;
+        }
+
+        /// <summary>
+        /// Zoom to fit: the Orthographic Size a camera needs so its view fits inside this box. Normally the size
+        /// asked for; smaller only if the box is narrower (or shorter) than that view on this screen, e.g. a
+        /// one-screen-wide room on a screen wider than 16:9. The Sub's aim camera uses it too.
+        ///
+        /// Example:  lens.OrthographicSize = CameraDirector.FitViewToBox(9f, room.GetBounds(), camera.aspect);
+        /// </summary>
+        /// <param name="orthographicSize">The size the camera normally has (half the view's height, in units).</param>
+        /// <param name="box">The box to stay inside, in world units (a room's bounds).</param>
+        /// <param name="aspect">The screen's width / height.</param>
+        /// <returns>orthographicSize, or smaller so the whole view fits inside the box.</returns>
+        public static float FitViewToBox(float orthographicSize, Rect box, float aspect)
+        {
+            if (box.width <= 0f || box.height <= 0f || aspect <= 0f)
+            {
+                return orthographicSize;   // no real box to fit: keep the normal view rather than zoom in to nothing
+            }
+            float fitWidth = box.width / (2f * aspect);
+            float fitHeight = box.height / 2f;
+            return Mathf.Min(orthographicSize, fitWidth, fitHeight);
+        }
 
         /// <summary>
         /// The confiner setting every room camera needs: Oversize Window ON. Without it, a room exactly one screen

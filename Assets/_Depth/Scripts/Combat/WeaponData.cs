@@ -104,6 +104,14 @@ namespace Depths.Combat
         [Tooltip("How hard one hit pushes the enemy back, in units per second.")]
         public float push = 2f;
 
+        [Tooltip("Projectile only: bubbles it leaves behind for every unit it flies (its wake). 0 = none (the gun), " +
+                 "3 = a torpedo's trail.")]
+        public float trailBubbles = 0f;
+
+        [Tooltip("Projectile only: how big the puff is where it hits a wall or a creature. 1 = small (the gun), " +
+                 "2 = a burst (the torpedo).")]
+        public float impactSize = 1f;
+
         [Header("Extraction (Claw only)")]
         [Tooltip("Which creatures this claw can hold: it only latches onto a stunned creature whose Extracted By " +
                  "(on its EnemyData) is this kind. Any other core it bounces off.")]

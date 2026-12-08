@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine;
 
 namespace Depths.Player
 {
@@ -35,6 +36,25 @@ namespace Depths.Player
         public Vector2 GetPhysicsPosition()
         {
             return body.position;
+        }
+
+        /// <summary>
+        /// Moves the sub to a point at once and stops it there. A claw that is out stays where it is and reels back.
+        /// The camera cuts to it by itself (the CameraDirector notices the jump). GameFlow uses it for the launch
+        /// straight to Zone 1 (while the screen is black). Does nothing once the sub is destroyed.
+        ///
+        /// Example:  sub.PlaceAt(new Vector2(30f, -128f));
+        /// </summary>
+        /// <param name="point">Where to put the sub, in world units. Pick open water, not rock.</param>
+        public void PlaceAt(Vector2 point)
+        {
+            if (isDestroyed)
+            {
+                return;
+            }
+            body.position = point;
+            transform.position = point;   // right away too, so anything reading the transform this frame sees it
+            body.linearVelocity = Vector2.zero;
         }
 
         /// <summary>
@@ -106,6 +126,7 @@ namespace Depths.Player
             if (!playerControl && autoPath != null)
             {
                 FollowAutoPath();
+                UpdateEngineSound(); // The launch glide hums like normal driving.
                 return;
             }
 
@@ -199,12 +220,13 @@ namespace Depths.Player
                 return; // No dodging out of a claw shot. (Not while latched: the tug of war needs the dodge.)
             }
 
-            PlaySound(boostSound, 0.1f); // Plays boost sound effect
+            PlaySound(boostSound, 0.15f); // Plays boost sound effect
             
             nextDodgeTime = Time.time + dodgeCooldown;
             dodgeCount++;
             body.linearVelocity += GetDodgeDirection() * dodgeSpeed;
             StartDashAfterimages();            // Submarine.Visuals.cs
+            PlayDodgeBubbles(GetDodgeDirection()); // Submarine.Visuals.cs
         }
 
         // The direction of the held keys, length 1. No key held: the way the hull is facing.

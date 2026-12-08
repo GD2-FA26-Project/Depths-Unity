@@ -25,7 +25,7 @@
     <ui:VisualElement name="tutorial-page" class="popup-screen">
         <ui:VisualElement class="journal-panel">
             <ui:VisualElement class="journal-header">
-                <ui:Label text="Tutorial" class="journal-heading" />
+                <ui:Label name="tutorial-heading" text="Tutorial" class="journal-heading" />
                 <ui:Button name="tutorial-close-button" text="X" class="journal-close-button" />
             </ui:VisualElement>
 
@@ -46,6 +46,16 @@
                         <ui:Label name="tutorial-note" text="" class="tutorial-note" />
                     </ui:VisualElement>
                 </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- Only for tutorial cards (PausePage.TutorialCard), shown by PauseMenu.cs (which hides the list and the X
+                 while cards are showing). Three slots, left to right: BACK (not on the first card), GOT IT (only on
+                 the last card, in the middle, so a double click on NEXT can't close the last card), NEXT (not on
+                 the last card). A hidden button keeps its slot, so the others never move. -->
+            <ui:VisualElement name="tutorial-card-buttons" class="tutorial-card-buttons">
+                <ui:Button name="tutorial-card-back-button" text="BACK" class="popup-button tutorial-card-button" />
+                <ui:Button name="tutorial-card-done-button" text="GOT IT" class="popup-button tutorial-card-button" />
+                <ui:Button name="tutorial-card-next-button" text="NEXT" class="popup-button tutorial-card-button" />
             </ui:VisualElement>
 
             <ui:Label text="Esc to close" class="popup-hint" />

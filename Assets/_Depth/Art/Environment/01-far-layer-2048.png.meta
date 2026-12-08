@@ -3,13 +3,73 @@ guid: f23e04f2fa008dd4c9b29e10caa5d361
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 2240898123796305968
-    second: 01-far-layer-2048_0
+      213: -651538149079496059
+    second: bg_pattern3_0
+  - first:
+      213: 4791165478281250187
+    second: bg_pattern3_1
+  - first:
+      213: 6743782161232187336
+    second: bg_pattern3_2
+  - first:
+      213: -8690202700044371878
+    second: bg_pattern3_3
+  - first:
+      213: -3950805729113576622
+    second: bg_pattern3_4
+  - first:
+      213: -7090313084757964805
+    second: bg_pattern3_5
+  - first:
+      213: -1121768808836598421
+    second: bg_pattern3_6
+  - first:
+      213: -5734790376948504937
+    second: bg_pattern3_7
+  - first:
+      213: 83560241150962334
+    second: bg_pattern3_8
+  - first:
+      213: -7189977390413503784
+    second: bg_pattern3_9
+  - first:
+      213: -7371920249470286624
+    second: bg_pattern3_10
+  - first:
+      213: -8464382825322750484
+    second: bg_pattern3_11
+  - first:
+      213: -1058053720461547560
+    second: bg_pattern3_12
+  - first:
+      213: 2398756016221925715
+    second: bg_pattern3_13
+  - first:
+      213: 4676312861174963894
+    second: bg_pattern3_14
+  - first:
+      213: 941047240363625786
+    second: bg_pattern3_15
+  - first:
+      213: -6419283252246882361
+    second: bg_pattern3_16
+  - first:
+      213: -3862905451357167406
+    second: bg_pattern3_17
+  - first:
+      213: -3262813958994229182
+    second: bg_pattern3_18
+  - first:
+      213: 8354785747284723014
+    second: bg_pattern3_19
+  - first:
+      213: -8420900239951696228
+    second: bg_pattern3_20
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
     mipMapMode: 0
-    enableMipMap: 0
+    enableMipMap: 1
     sRGBTexture: 1
     linearTexture: 0
     fadeOut: 0
@@ -46,7 +106,7 @@ TextureImporter:
   nPOTScale: 0
   lightmap: 0
   compressionQuality: 50
-  spriteMode: 0
+  spriteMode: 2
   spriteExtrude: 1
   spriteMeshType: 1
   alignment: 0
@@ -54,8 +114,8 @@ TextureImporter:
   spritePixelsToUnits: 100
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
-  alphaUsage: 0
-  alphaIsTransparency: 0
+  alphaUsage: 1
+  alphaIsTransparency: 1
   spriteTessellationMethod: 0
   spriteTessellationDetail: -1
   spriteGeometrySubdivision: -1
@@ -74,10 +134,10 @@ TextureImporter:
   platformSettings:
   - serializedVersion: 4
     buildTarget: DefaultTexturePlatform
-    maxTextureSize: 2048
+    maxTextureSize: 16384
     resizeAlgorithm: 0
     textureFormat: -1
-    textureCompression: 1
+    textureCompression: 2
     compressionQuality: 50
     crunchedCompression: 0
     allowsAlphaSplitting: 0
@@ -115,13 +175,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: 01-far-layer-2048_0
+      name: bg_pattern3_0
       rect:
         serializedVersion: 2
-        x: 0
-        y: 0
-        width: 2048
-        height: 2048
+        x: 78
+        y: 1713
+        width: 106
+        height: 303
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -130,8 +190,448 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 038d7b688f4491f10800000000000000
-      internalID: 2240898123796305968
+      spriteID: 58a4082618545f6f0800000000000000
+      internalID: -651538149079496059
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bg_pattern3_1
+      rect:
+        serializedVersion: 2
+        x: 734
+        y: 1615
+        width: 129
+        height: 433
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b8581192e93ad7240800000000000000
+      internalID: 4791165478281250187
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bg_pattern3_2
+      rect:
+        serializedVersion: 2
+        x: 962
+        y: 983
+        width: 63
+        height: 784
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8cf4cd2452ab69d50800000000000000
+      internalID: 6743782161232187336
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bg_pattern3_3
+      rect:
+        serializedVersion: 2
+        x: 1572
+        y: 1754
+        width: 112
+        height: 257
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a58f6bddfa2366780800000000000000
+      internalID: -8690202700044371878
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bg_pattern3_4
+      rect:
+        serializedVersion: 2
+        x: 1838
+        y: 1595
+        width: 129
+        height: 453
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 25b6b932f1beb29c0800000000000000
+      internalID: -3950805729113576622
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bg_pattern3_5
+      rect:
+        serializedVersion: 2
+        x: 16
+        y: 786
+        width: 288
+        height: 967
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bf782b4c0d52a9d90800000000000000
+      internalID: -7090313084757964805
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bg_pattern3_6
+      rect:
+        serializedVersion: 2
+        x: 329
+        y: 1058
+        width: 84
+        height: 502
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b657e25363dae60f0800000000000000
+      internalID: -1121768808836598421
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bg_pattern3_7
+      rect:
+        serializedVersion: 2
+        x: 611
+        y: 826
+        width: 170
+        height: 470
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 796e7a0598ee960b0800000000000000
+      internalID: -5734790376948504937
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bg_pattern3_8
+      rect:
+        serializedVersion: 2
+        x: 1121
+        y: 746
+        width: 287
+        height: 990
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e9a262bb89dd82100800000000000000
+      internalID: 83560241150962334
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bg_pattern3_9
+      rect:
+        serializedVersion: 2
+        x: 1433
+        y: 1064
+        width: 73
+        height: 496
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8d2205558a1183c90800000000000000
+      internalID: -7189977390413503784
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bg_pattern3_10
+      rect:
+        serializedVersion: 2
+        x: 1739
+        y: 871
+        width: 144
+        height: 425
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0e480d9579da1b990800000000000000
+      internalID: -7371920249470286624
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bg_pattern3_11
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 64
+        width: 111
+        height: 420
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ced58b5aaa8788a80800000000000000
+      internalID: -8464382825322750484
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bg_pattern3_12
+      rect:
+        serializedVersion: 2
+        x: 199
+        y: 218
+        width: 186
+        height: 559
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8d7eb9e3fb90151f0800000000000000
+      internalID: -1058053720461547560
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bg_pattern3_13
+      rect:
+        serializedVersion: 2
+        x: 422
+        y: 181
+        width: 302
+        height: 339
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3513db933e71a4120800000000000000
+      internalID: 2398756016221925715
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bg_pattern3_14
+      rect:
+        serializedVersion: 2
+        x: 733
+        y: 33
+        width: 40
+        height: 196
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6be9ce465c995e040800000000000000
+      internalID: 4676312861174963894
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bg_pattern3_15
+      rect:
+        serializedVersion: 2
+        x: 753
+        y: 188
+        width: 199
+        height: 742
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a3d4cbeaa754f0d00800000000000000
+      internalID: 941047240363625786
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bg_pattern3_16
+      rect:
+        serializedVersion: 2
+        x: 1103
+        y: 89
+        width: 114
+        height: 395
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7c7d53594ef1ae6a0800000000000000
+      internalID: -6419283252246882361
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bg_pattern3_17
+      rect:
+        serializedVersion: 2
+        x: 1303
+        y: 204
+        width: 186
+        height: 573
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2d0afe265f3346ac0800000000000000
+      internalID: -3862905451357167406
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bg_pattern3_18
+      rect:
+        serializedVersion: 2
+        x: 1529
+        y: 183
+        width: 299
+        height: 337
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 24886fdcdf728b2d0800000000000000
+      internalID: -3262813958994229182
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bg_pattern3_19
+      rect:
+        serializedVersion: 2
+        x: 1837
+        y: 0
+        width: 40
+        height: 229
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 64507612f5922f370800000000000000
+      internalID: 8354785747284723014
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bg_pattern3_20
+      rect:
+        serializedVersion: 2
+        x: 1851
+        y: 202
+        width: 197
+        height: 728
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c9e6dacf8d3f22b80800000000000000
+      internalID: -8420900239951696228
       vertices: []
       indices: 
       edges: []
@@ -150,7 +650,27 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      01-far-layer-2048_0: 2240898123796305968
+      bg_pattern3_0: -651538149079496059
+      bg_pattern3_1: 4791165478281250187
+      bg_pattern3_10: -7371920249470286624
+      bg_pattern3_11: -8464382825322750484
+      bg_pattern3_12: -1058053720461547560
+      bg_pattern3_13: 2398756016221925715
+      bg_pattern3_14: 4676312861174963894
+      bg_pattern3_15: 941047240363625786
+      bg_pattern3_16: -6419283252246882361
+      bg_pattern3_17: -3862905451357167406
+      bg_pattern3_18: -3262813958994229182
+      bg_pattern3_19: 8354785747284723014
+      bg_pattern3_2: 6743782161232187336
+      bg_pattern3_20: -8420900239951696228
+      bg_pattern3_3: -8690202700044371878
+      bg_pattern3_4: -3950805729113576622
+      bg_pattern3_5: -7090313084757964805
+      bg_pattern3_6: -1121768808836598421
+      bg_pattern3_7: -5734790376948504937
+      bg_pattern3_8: 83560241150962334
+      bg_pattern3_9: -7189977390413503784
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

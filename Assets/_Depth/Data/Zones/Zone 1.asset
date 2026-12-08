@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Depths.World.ZoneData
   displayName: Zone 1
   entranceRoom: {fileID: 11400000, guid: 0f56638d99d25428388c4243f4fb6276, type: 2}
-  endRoom: {fileID: 11400000, guid: 52cee85e61bdf484f88fb64f27d5fd20, type: 2}
+  endRoom: {fileID: 11400000, guid: 5718b747fa68348af9bdea779125c7e2, type: 2}
   rooms:
   - {fileID: 11400000, guid: c95dabf6c7b8449eba17a559034f75c5, type: 2}
   - {fileID: 11400000, guid: 65aa450690eb744eeb8284c85c4bbb49, type: 2}
@@ -45,4 +45,9 @@ MonoBehaviour:
   maxRoomsInARow: 3
   minEndDepth: 180
   maxEndDepth: 220
+  tutorialRooms:
+  - {fileID: 11400000, guid: 083b06c9e49c23c4587b807b32af9a86, type: 2}
+  - {fileID: 11400000, guid: 72b1e5698e74e604996b279564b24c1e, type: 2}
+  - {fileID: 11400000, guid: 1ea6c8ff892bb9d4c90ad1fedf75a96f, type: 2}
+  - {fileID: 11400000, guid: f9fad228abe063b42a08908104ed9fe0, type: 2}
   doorCapPrefab: {fileID: 7191172487656010818, guid: a8ebb075c21511d4b9f4e62bff782fa4, type: 3}

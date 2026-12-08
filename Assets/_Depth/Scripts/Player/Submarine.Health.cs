@@ -39,6 +39,22 @@ namespace Depths.Player
         }
 
         /// <summary>
+        /// Fills the hull and the air back to this dive's maximum. Does nothing once the sub is destroyed.
+        /// GameFlow calls it when the tutorial is beaten, so Zone 1 starts with full hull and air.
+        ///
+        /// Example:  sub.RefillHullAndAir();
+        /// </summary>
+        public void RefillHullAndAir()
+        {
+            if (isDestroyed)
+            {
+                return;
+            }
+            run.Hull = run.MaxHull;
+            run.Oxygen = run.MaxOxygen;
+        }
+
+        /// <summary>
         /// Called when something hits the sub (e.g. an enemy ramming it).
         /// Applies the damage to the hull and the push to the velocity, then makes the sub
         /// invulnerable for a moment. Ignored while invulnerable or after the sub is destroyed.
@@ -57,8 +73,9 @@ namespace Depths.Player
                 run.Hull = Mathf.Max(run.Hull - hit.Damage, 0f);
             }
             invulnerableUntil = Time.time + invulnerableTime;
+            PlayHitBurst(hit.Push, 1f);        // Submarine.Visuals.cs
             
-            PlaySound(hitSound, 0.03f); //Plays sound effect when hit
+            PlaySound(hitSound, 0.08f); //Plays sound effect when hit
 
             if (run.Hull <= 0f)
             {
@@ -101,10 +118,11 @@ namespace Depths.Player
             StopAiming();                      // Submarine.Weapons.cs
             input.DisableGameplayInput();
 
-            PlaySound(deathsound, 1f); //Plays sound effect when dies
+            PlaySound(deathsound, 1.5f); //Plays sound effect when dies
 
             body.simulated = false;          // No more collisions or movement.
-            hullRenderer.enabled = false;    // Placeholder for an explosion effect.
+            PlayHitBurst(Vector2.zero, 3f);    // Submarine.Visuals.cs: bursts apart (before the hull is hidden: it uses its size)
+            hullRenderer.enabled = false;
             weaponRenderer.enabled = false;
         }
 

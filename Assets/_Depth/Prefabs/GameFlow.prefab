@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 3104193253016131332}
   - component: {fileID: 8087803942590890609}
   - component: {fileID: 5310729746231804117}
+  - component: {fileID: 8862828641176889362}
   m_Layer: 0
   m_Name: GameFlow
   m_TagString: Untagged
@@ -70,17 +71,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Core.GameFlow
   skipBase: 0
+  showMainMenuAtGameStart: 1
+  showIntroAtGameStart: 1
   input: {fileID: 11400000, guid: 31c75e838d75b23488979d49be19089b, type: 2}
   run: {fileID: 11400000, guid: 9a04ae5b28ac27042ba5739469c45ffd, type: 2}
   profile: {fileID: 11400000, guid: a0a34f61c9b624b419e5603676a51fcb, type: 2}
   upgradeTree: {fileID: 11400000, guid: 8332ead6da4349f09c7b0a73d9ab581c, type: 2}
-  launchEntrance: {x: 30, y: -10}
-  launchLanding: {x: 30, y: -20}
+  launchLandingDrop: 10
   launchBend: 0.6
   launchSpeed: 5
   launchMaxSeconds: 10
   endDelay: 1
   fadeSeconds: 1
+  cardSlowDownSeconds: 0.4
 --- !u!114 &5310729746231804117
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -100,3 +103,16 @@ MonoBehaviour:
   stunRadius: 30
   lowAirSeconds: 10
   depthRecord: 9999
+--- !u!114 &8862828641176889362
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6241797701806033429}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e6e7b9a21338994f971068a345d445d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Depths.Core.TutorialGuide
+  showDelay: 0.3

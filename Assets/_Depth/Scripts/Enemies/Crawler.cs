@@ -1,0 +1,963 @@
+using UnityEngine;
+
+namespace Depths.Enemies
+{
+    /// <summary>
+    /// A creature that always walks on the rock. Everything else (stun meter, noticing the sub, attacking, colors)
+    /// comes from Enemy. Only the movement is different:
+    ///   - The rail: it walks along the outline of the wall it stands on (the points of the rock's collider), so it
+    ///               can't fall off a corner or snag on a bump. Its feet face the rock and its back faces the water.
+    ///               Parts of the outline that are buried under other rock (where two rooms' walls overlap) are
+    ///               closed: it turns around there.
+    ///   - Idle:     it patrols: walks a while, stops a moment, sometimes turns around.
+    ///   - Noticed:  it stalks the sub. It doesn't walk straight at it: it picks a spot on its wall that keeps a
+    ///               distance from the sub (a new random distance each time, inside Perch Distance), walks there at
+    ///               full speed, stops a moment facing the sub, then picks again. If the sub moves so much that the
+    ///               spot is no good any more, it picks a new one on the way. If the sub is far from its wall, it
+    ///               goes to the spot closest to the sub.
+    ///   - Leap:     standing at its spot, with its cooldown over and a clear shot, it leaps at the sub:
+    ///                 1. Wind-up: it turns orange (Wind Up Color) while it aims at the sub as it moves.
+    ///                 2. Aim lock: it turns red (Aimed Color); where the sub is now is where it flies.
+    ///                 3. Flight: a straight line through that point, on until the line hits rock. That rock is where
+    ///                    it lands, so it always lands on a wall. Its feet turn toward the landing on the way.
+    ///                 4. Landing: that wall's outline is its new rail. It stops a moment (Land Pause), then stalks.
+    ///               A clear shot: the sub is closer than Leap Range, no rock between them, and the line hits rock
+    ///               within Leap Range (not through a door) at a spot that isn't buried. If the shot is gone when
+    ///               the aim locks, it calls the leap off. It doesn't leap within Leap Cooldown of noticing the sub.
+    ///   - Stunned:  (planned.) For now it stays where it is on the wall; stunned in the air, it still lands first.
+    ///   - Animation: idle frames loop all the time (Enemy). The attack frames follow the leap, not the clock:
+    ///               the first Wind Up Frames (crouching) spread over the wind-up and hold during the aim lock, the
+    ///               last frame (landed) shows during Land Pause, and the ones in between spread over the flight.
+    ///               The artist drew the jump moving up the picture and ending upside down on a ceiling. The code
+    ///               moves and turns the body itself, so in the import settings each jump frame's Pivot sits on the
+    ///               body (not the picture's centre), and frames from Upside Down From Frame on are drawn turned
+    ///               the right way up (flipped both ways). The body's turn then puts its feet on the landing wall.
+    /// At the start it grabs the nearest wall around it, so place it in open water near a wall.
+    /// Select it while playing to see its rail in the Scene view: green = it can walk there, red = buried. A yellow
+    /// line runs to the spot it is walking to, a red one to where a locked leap will land.
+    ///
+    /// Prefab setup:
+    ///   Crawler         Layer Enemy. Crawler component (Data assigned). Rigidbody2D (the code makes it Kinematic,
+    ///   │               no gravity, free to rotate). A CircleCollider2D (not a trigger).
+    ///   ├── Visuals     SpriteRenderer. The art standing upright, feet down, facing right (or untick Art Faces Right).
+    ///   │               In the Crawler's Art Parts: this renderer, Idle Frames crawler_sprite_*, Attack Frames
+    ///   │               crawler_attack_0000-0007 in order, Stunned Sprite, Hurt Sprite (with Hurt Color white).
+    ///   ├── Core        Layer Core, small collider, where the core is drawn.
+    ///   └── Stun Meter  (dragged in from Prefabs/Sprites, see Enemy)
+    /// The root's position is the body's center: Foot Height is how far that center sits above the rock.
+    /// </summary>
+    public class Crawler : Enemy
+    {
+        private enum Leap
+        {
+            None,     // on the wall, walking or standing
+            WindUp,   // aiming at the sub as it moves
+            Aimed,    // aim locked, about to jump
+            Flying,   // in the air, on its way to the landing
+        }
+
+        [Header("Crawler on the wall")]
+        [Tooltip("How far the body's center sits off the rock, in units. About half the art's height.")]
+        [SerializeField] private float footHeight = 0.4f;
+
+        [Tooltip("At the start it grabs the nearest wall within this distance, in units. With no wall in reach it " +
+                 "stays where it is (and says so in the Console).")]
+        [SerializeField] private float grabRange = 10f;
+
+        [Tooltip("Which way the art faces in the picture. Ticked = right. The art is flipped to face where it walks.")]
+        [SerializeField] private bool artFacesRight = true;
+
+        [Header("Crawler patrol (while it hasn't noticed the sub)")]
+        [Tooltip("Walking speed while patrolling, as a fraction of its normal speed (0.4 = 40%).")]
+        [SerializeField] private float patrolSpeedFactor = 0.4f;
+
+        [Tooltip("Shortest and longest walk before it stops, in seconds.")]
+        [SerializeField] private Vector2 walkTime = new Vector2(1.5f, 4f);
+
+        [Tooltip("Shortest and longest stop, in seconds.")]
+        [SerializeField] private Vector2 pauseTime = new Vector2(0.4f, 1.2f);
+
+        [Tooltip("After a stop, the chance it walks back the way it came. 0 = never, 1 = always.")]
+        [Range(0f, 1f)]
+        [SerializeField] private float turnAroundChance = 0.4f;
+
+        [Header("Crawler stalking (while it has noticed the sub)")]
+        [Tooltip("Shortest and longest distance from the sub it likes to stand, in units. Each new spot picks a " +
+                 "random distance in between, which gives it its own pattern of moving around.")]
+        [SerializeField] private Vector2 perchDistance = new Vector2(4f, 8f);
+
+        [Tooltip("How far along its wall it looks for a spot, each way, in units.")]
+        [SerializeField] private float perchSearch = 12f;
+
+        [Tooltip("Shortest and longest stop at a spot before it picks the next, in seconds.")]
+        [SerializeField] private Vector2 stalkPause = new Vector2(0.2f, 0.8f);
+
+        [Header("Crawler leap")]
+        [Tooltip("Seconds it winds up before a leap, aiming at the sub as it moves. The player's warning.")]
+        [SerializeField] private float windUpTime = 0.6f;
+
+        [Tooltip("Seconds its aim is locked before it jumps. Where the sub was at the lock is where it flies.")]
+        [SerializeField] private float aimLockTime = 0.2f;
+
+        [Tooltip("Flying speed, in units per second.")]
+        [SerializeField] private float leapSpeed = 14f;
+
+        [Tooltip("The farthest it leaps, in units: both the sub and the landing wall must be within this distance.")]
+        [SerializeField] private float leapRange = 16f;
+
+        [Tooltip("Seconds after landing (or after noticing the sub) before it may leap again.")]
+        [SerializeField] private float leapCooldown = 2.5f;
+
+        [Tooltip("Seconds it stops after landing before it stalks again.")]
+        [SerializeField] private float landPause = 0.5f;
+
+        [Tooltip("The color it turns while winding up (fading in over Wind Up Time).")]
+        [SerializeField] private Color windUpColor = new Color(1f, 0.55f, 0.2f, 1f);
+
+        [Tooltip("The color once its aim is locked, and while it flies.")]
+        [SerializeField] private Color aimedColor = new Color(1f, 0.15f, 0.15f, 1f);
+
+        [Header("Crawler leap animation")]
+        [Tooltip("How many of the first attack frames are the wind-up (crouching on the wall). The last attack " +
+                 "frame is the landing; the ones in between are the flight.")]
+        [Min(1)]
+        [SerializeField] private int windUpFrames = 3;
+
+        [Tooltip("The first attack frame that is drawn upside down (counting from 0). From this frame on they are " +
+                 "shown turned the right way up, because the code already turns the body to land feet first.")]
+        [SerializeField] private int upsideDownFromFrame = 5;
+
+        // The layer of the rock.
+        private const string WallsLayerName = "Walls";
+
+        // The name of the child that holds the art (the same name Enemy looks for).
+        private const string VisualsName = "Visuals";
+
+        // How many directions it looks in for the nearest wall at the start.
+        private const int GrabRays = 24;
+
+        // The feet's direction is measured over this distance along the rail, in units, so it turns smoothly
+        // around corners instead of snapping at every point of the outline.
+        private const float CornerSmoothing = 0.4f;
+
+        // A part of the rail is buried when the water side of it, this far out, is inside other rock, in units.
+        private const float BuriedProbe = 0.25f;
+
+        // How far ahead it checks for a buried part before walking on, in units.
+        private const float LookAhead = 0.3f;
+
+        // Stalking: how far apart the spots are that it tries along the wall, in units.
+        private const float PerchSampleStep = 0.5f;
+
+        // Stalking: a spot counts as good when its distance to the sub is this close to the wanted one, in units.
+        private const float PerchTolerance = 0.75f;
+
+        // Stalking: once the sub has moved so that the spot is this far off the wanted distance, it picks again.
+        private const float PerchDrift = 2f;
+
+        // Stalking: it picks a new spot on the way at most this often, in seconds, so it doesn't dither.
+        private const float MinRethinkTime = 0.4f;
+
+        // ---- The rail: the outline it walks on. All points in world space, in order around the rock (a closed loop).
+        private Vector2[] railPoints;
+        private float[] railStarts;      // distance along the rail where each segment starts (segment i: point i to i+1)
+        private bool[] railOpen;         // false = segment i is buried under other rock, it can't walk there
+        private float railLength;        // the whole loop, in units
+        private float waterSide = 1f;    // +1 = the water is on the left when walking from point 0 to point 1, -1 = right
+
+        private float railPosition;      // where it is: the distance along the rail from point 0, in units
+        private int walkDirection = 1;   // +1 = toward higher points, -1 = back
+        private bool onRail;             // false = no wall was found: it stays put
+
+        private float patrolTimer;       // seconds left in this walk or stop
+        private bool patrolPaused;       // stopping right now
+
+        private bool stalking;           // false = it starts stalking fresh the next time it notices the sub
+        private float perchLeft;         // stalking: how far it still has to walk to its spot, in units (0 = there)
+        private Vector2 perchPoint;      // stalking: the spot, on the rock
+        private float perchWanted;       // stalking: the distance to the sub it wanted when it picked the spot
+        private float stalkTimer;        // stalking: walking = seconds until it may pick again; at the spot = pause left
+
+        private Leap leap = Leap.None;
+        private float leapTimer;         // wind-up and aimed: seconds left in this part
+        private float nextLeapTime;      // it may not leap before this time (a Time.time value)
+        private Collider2D landingRock;  // aimed and flying: the rock it will land on
+        private Vector2 landingPoint;    // aimed and flying: the spot on that rock
+        private Vector2 landingNormal;   // aimed and flying: the direction out of the rock there, length 1
+        private Vector2 flightStart;     // flying: where the body's center took off
+        private Vector2 flightEnd;       // flying: where the body's center lands (Foot Height off the rock)
+        private float flightStartAngle;  // flying: the body's turn at take-off, in degrees
+        private float flightEndAngle;    // flying: the body's turn at landing (feet on the rock), in degrees
+        private float flightLength;      // flying: the whole flight, in units
+        private float flightDone;        // flying: how far it has flown, in units
+        private float landedUntil;       // the landing frame shows until this time (a Time.time value)
+        private bool artFacingRight = true;   // which way it looks, as the player sees it (relative to its body)
+
+        private int wallMask;
+        private SpriteRenderer[] artRenderers;
+
+        // ---------------------------------------------------------------- Unity events
+
+        protected override void Awake()
+        {
+            base.Awake();
+
+            // Placed exactly on the rail every step, so physics must not move or turn it.
+            body.bodyType = RigidbodyType2D.Kinematic;
+            body.gravityScale = 0f;
+            body.constraints = RigidbodyConstraints2D.None;
+
+            wallMask = LayerMask.GetMask(WallsLayerName);
+
+            Transform visuals = transform.Find(VisualsName);
+            if (visuals != null)
+            {
+                artRenderers = visuals.GetComponentsInChildren<SpriteRenderer>();
+            }
+            else
+            {
+                artRenderers = new SpriteRenderer[0];
+            }
+        }
+
+        private void Start()
+        {
+            // In Start, not Awake: by then every object in the scene, walls included, has finished setting up.
+            onRail = GrabNearestWall();
+            if (!onRail)
+            {
+                Debug.LogWarning($"{name}: no wall within Grab Range ({grabRange}), so the crawler stays where it is.", this);
+                return;
+            }
+            PlaceOnRail();
+            StartPatrolWalk();
+        }
+
+        // The leap picks the attack frame; then Enemy draws it; then the art is flipped to face the right way.
+        protected override void Update()
+        {
+            int frame = GetLeapFrame();
+            ShowAttackFrame(frame);
+            base.Update();
+            FlipArt(frame);
+        }
+
+        // ---------------------------------------------------------------- Movement hooks (from Enemy)
+
+        protected override void IdleMovement()
+        {
+            stalking = false;
+            if (leap == Leap.Flying)
+            {
+                Fly();   // lost the sub in mid-air: land first
+                return;
+            }
+            CallOffLeap();
+            Patrol();
+        }
+
+        protected override void ChaseMovement(Vector2 toSub)
+        {
+            Stalk(body.position + toSub);
+        }
+
+        // Planned. Until then it stays where it is on the wall; stunned in the air, it still lands first.
+        protected override void StunnedMovement()
+        {
+            stalking = false;
+            if (leap == Leap.Flying)
+            {
+                Fly();
+                return;
+            }
+            CallOffLeap();
+            if (onRail)
+            {
+                PlaceOnRail();
+            }
+        }
+
+        // It holds on to the wall: no bounce after hitting the sub.
+        protected override void RecoilAfterAttack(Vector2 pushDirection)
+        {
+        }
+
+        // ---------------------------------------------------------------- Patrol
+
+        // Walk a while, stop a moment, maybe turn around, walk again.
+        private void Patrol()
+        {
+            if (!onRail)
+            {
+                body.linearVelocity = Vector2.zero;
+                return;
+            }
+
+            patrolTimer -= Time.fixedDeltaTime;
+            if (patrolTimer <= 0f)
+            {
+                if (patrolPaused)
+                {
+                    if (Random.value < turnAroundChance)
+                    {
+                        walkDirection = -walkDirection;
+                    }
+                    StartPatrolWalk();
+                }
+                else
+                {
+                    patrolPaused = true;
+                    patrolTimer = Random.Range(pauseTime.x, pauseTime.y);
+                }
+            }
+
+            if (!patrolPaused)
+            {
+                // In front of a buried part it turns around.
+                if (!StepAlongRail(data.moveSpeed * patrolSpeedFactor * Time.fixedDeltaTime))
+                {
+                    walkDirection = -walkDirection;
+                }
+            }
+            PlaceOnRail();
+        }
+
+        private void StartPatrolWalk()
+        {
+            patrolPaused = false;
+            patrolTimer = Random.Range(walkTime.x, walkTime.y);
+        }
+
+        // ---------------------------------------------------------------- Stalk
+
+        // Walk to a spot that keeps a distance from the sub, stop a moment facing it, pick the next spot.
+        // subPosition: where the sub is, in world space.
+        private void Stalk(Vector2 subPosition)
+        {
+            if (!onRail)
+            {
+                body.linearVelocity = Vector2.zero;
+                return;
+            }
+
+            if (!stalking)
+            {
+                stalking = true;   // it just noticed the sub: no leap straight away
+                nextLeapTime = Mathf.Max(nextLeapTime, Time.time + leapCooldown);
+                PickPerch(subPosition);
+            }
+
+            if (leap != Leap.None)
+            {
+                UpdateLeap(subPosition);
+                return;
+            }
+
+            // Standing at its spot with a clear shot: wind up a leap.
+            if (perchLeft <= 0f && Time.time >= nextLeapTime)
+            {
+                RaycastHit2D landing;
+                if (FindLeap(subPosition, out landing))
+                {
+                    leap = Leap.WindUp;
+                    leapTimer = windUpTime;
+                    UpdateLeap(subPosition);
+                    return;
+                }
+            }
+
+            stalkTimer -= Time.fixedDeltaTime;
+            if (perchLeft > 0f)
+            {
+                // On the way. If the sub moved so much that the spot is no good any more, pick again.
+                if (stalkTimer <= 0f && Mathf.Abs(Vector2.Distance(perchPoint, subPosition) - perchWanted) > PerchDrift)
+                {
+                    PickPerch(subPosition);
+                }
+            }
+            else if (stalkTimer <= 0f)
+            {
+                PickPerch(subPosition);   // the stop is over
+            }
+
+            if (perchLeft > 0f)
+            {
+                float step = Mathf.Min(data.moveSpeed * Time.fixedDeltaTime, perchLeft);
+                if (StepAlongRail(step))
+                {
+                    perchLeft -= step;
+                }
+                else
+                {
+                    perchLeft = 0f;   // buried rock in the way (the sub moved): stop here instead
+                }
+                if (perchLeft <= 0f)
+                {
+                    ArriveAtPerch(subPosition);
+                }
+            }
+            PlaceOnRail();
+        }
+
+        // Picks the next spot: a random distance from the sub inside Perch Distance, then a random spot along the
+        // wall (within Perch Search, each way, not past buried rock) that is about that far from the sub. With no
+        // such spot (e.g. the sub is far from this wall), the spot that comes closest to that distance.
+        private void PickPerch(Vector2 subPosition)
+        {
+            perchWanted = Random.Range(perchDistance.x, perchDistance.y);
+
+            int bestDirection = walkDirection;
+            float bestTravel = 0f;
+            float bestError = float.MaxValue;
+            int goodFound = 0;
+
+            for (int direction = -1; direction <= 1; direction += 2)
+            {
+                for (float travel = 0f; travel <= perchSearch; travel += PerchSampleStep)
+                {
+                    float spot = railPosition + direction * travel;
+                    if (travel > 0f && !railOpen[GetSegment(spot + direction * LookAhead)])
+                    {
+                        break;   // buried rock: it can't walk past here
+                    }
+
+                    float error = Mathf.Abs(Vector2.Distance(GetRailPoint(spot), subPosition) - perchWanted);
+                    if (error <= PerchTolerance)
+                    {
+                        // A good spot. Every good spot gets the same chance of being the one picked.
+                        goodFound++;
+                        if (Random.Range(0, goodFound) == 0)
+                        {
+                            bestDirection = direction;
+                            bestTravel = travel;
+                            bestError = error;
+                        }
+                    }
+                    else if (goodFound == 0 && error < bestError)
+                    {
+                        // No good spot yet: remember the closest miss.
+                        bestDirection = direction;
+                        bestTravel = travel;
+                        bestError = error;
+                    }
+                }
+            }
+
+            walkDirection = bestDirection;
+            perchLeft = bestTravel;
+            perchPoint = GetRailPoint(railPosition + bestDirection * bestTravel);
+            stalkTimer = MinRethinkTime;
+            if (perchLeft <= 0f)
+            {
+                ArriveAtPerch(subPosition);   // it is already standing on the spot
+            }
+        }
+
+        // At the spot: turn to face the sub and stop a moment.
+        private void ArriveAtPerch(Vector2 subPosition)
+        {
+            FaceToward(subPosition);
+            stalkTimer = Random.Range(stalkPause.x, stalkPause.y);
+        }
+
+        // ---------------------------------------------------------------- Leap
+
+        // One physics step of a leap, from the wind-up to the landing.
+        // subPosition: where the sub is, in world space.
+        private void UpdateLeap(Vector2 subPosition)
+        {
+            if (leap == Leap.Flying)
+            {
+                Fly();
+                return;
+            }
+
+            leapTimer -= Time.fixedDeltaTime;
+            if (leap == Leap.WindUp)
+            {
+                FaceToward(subPosition);
+                ShowAttackWarning(1f - leapTimer / Mathf.Max(windUpTime, 0.01f), windUpColor);
+                if (leapTimer <= 0f)
+                {
+                    LockAim(subPosition);
+                }
+            }
+            else if (leap == Leap.Aimed)
+            {
+                if (leapTimer <= 0f)
+                {
+                    TakeOff();
+                    return;
+                }
+            }
+            PlaceOnRail();
+        }
+
+        // The aim locks on where the sub is now. If the shot is gone (the sub hid behind rock or went too far),
+        // the leap is called off.
+        private void LockAim(Vector2 subPosition)
+        {
+            RaycastHit2D landing;
+            if (!FindLeap(subPosition, out landing))
+            {
+                CallOffLeap();
+                nextLeapTime = Time.time + MinRethinkTime;   // try again soon
+                return;
+            }
+            landingRock = landing.collider;
+            landingPoint = landing.point;
+            landingNormal = landing.normal;
+            leap = Leap.Aimed;
+            leapTimer = aimLockTime;
+            ShowAttackWarning(1f, aimedColor);
+        }
+
+        private void TakeOff()
+        {
+            flightStart = body.position;
+            flightEnd = landingPoint + landingNormal * footHeight;
+            flightLength = Vector2.Distance(flightStart, flightEnd);
+            flightDone = 0f;
+            flightStartAngle = body.rotation;
+            flightEndAngle = Mathf.Atan2(landingNormal.y, landingNormal.x) * Mathf.Rad2Deg - 90f;
+            leap = Leap.Flying;
+            Fly();
+        }
+
+        // One physics step of the flight: straight on toward the landing, turning its feet toward the rock on the way.
+        private void Fly()
+        {
+            flightDone += leapSpeed * Time.fixedDeltaTime;
+            float progress = 1f;
+            if (flightLength > 0.001f)
+            {
+                progress = Mathf.Clamp01(flightDone / flightLength);
+            }
+
+            // It turns in the first half of the flight, so its feet face the rock well before it lands.
+            float turn = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(progress * 2f));
+            body.linearVelocity = Vector2.zero;   // hits don't push it off its line
+            body.angularVelocity = 0f;
+            body.MovePosition(Vector2.Lerp(flightStart, flightEnd, progress));
+            body.MoveRotation(Mathf.LerpAngle(flightStartAngle, flightEndAngle, turn));
+
+            if (progress >= 1f)
+            {
+                Land();
+            }
+        }
+
+        // The landing wall's outline becomes the new rail. It stops a moment before it stalks again.
+        private void Land()
+        {
+            leap = Leap.None;
+            ShowAttackWarning(0f, aimedColor);
+            onRail = BuildRail(landingRock, landingPoint);
+            nextLeapTime = Time.time + leapCooldown;
+            landedUntil = Time.time + landPause;
+            perchLeft = 0f;
+            perchPoint = landingPoint;
+            stalkTimer = landPause;
+            if (onRail)
+            {
+                // Keep looking the same way it flew: pick the walking direction that faces that way on the new rail.
+                Vector2 tangent = GetRailTangent(railPosition);
+                Vector2 up = GetWaterNormal(tangent);
+                Vector2 right = new Vector2(up.y, -up.x);
+                bool alongFacesRight = Vector2.Dot(tangent, right) > 0f;
+                walkDirection = alongFacesRight == artFacingRight ? 1 : -1;
+                PlaceOnRail();
+            }
+        }
+
+        // Stops a wind-up or aim (not a flight: that always lands). Does nothing when it isn't leaping.
+        private void CallOffLeap()
+        {
+            if (leap == Leap.WindUp || leap == Leap.Aimed)
+            {
+                leap = Leap.None;
+                ShowAttackWarning(0f, aimedColor);
+            }
+        }
+
+        // Is there a clear shot at the sub from here? The sub is closer than leapRange with no rock in between,
+        // and the line through it hits rock within leapRange (not out through a door), at a spot that isn't buried.
+        // landing: where the line hits the rock (only set when it returns true).
+        // Returns true if it can leap now.
+        private bool FindLeap(Vector2 subPosition, out RaycastHit2D landing)
+        {
+            landing = new RaycastHit2D();
+            Vector2 from = body.position;
+            Vector2 toSub = subPosition - from;
+            float subDistance = toSub.magnitude;
+            if (subDistance < 0.01f || subDistance >= leapRange)
+            {
+                return false;
+            }
+
+            RaycastHit2D hit = Physics2D.Raycast(from, toSub / subDistance, leapRange, wallMask);
+            if (hit.collider == null || hit.distance <= subDistance)
+            {
+                return false;   // no rock in reach behind the sub, or rock in front of it
+            }
+            if (!(hit.collider is PolygonCollider2D) && !(hit.collider is BoxCollider2D))
+            {
+                return false;   // a wall it can't walk on
+            }
+            if (Physics2D.OverlapPoint(hit.point + hit.normal * BuriedProbe, wallMask) != null)
+            {
+                return false;   // the spot is buried under other rock
+            }
+            landing = hit;
+            return true;
+        }
+
+        // ---------------------------------------------------------------- Leap animation
+
+        // Which attack frame the leap shows right now (see Animation in the class summary).
+        // Returns -1 when it isn't leaping or landing (idle frames), or when the prefab has no attack frames.
+        private int GetLeapFrame()
+        {
+            int count = GetAttackFrameCount();
+            if (count == 0)
+            {
+                return -1;
+            }
+            int lastWindUp = Mathf.Min(windUpFrames, count) - 1;
+            int landing = count - 1;
+
+            if (leap == Leap.WindUp)
+            {
+                float done = 1f - leapTimer / Mathf.Max(windUpTime, 0.01f);   // 0 = just started, 1 = over
+                return Mathf.Clamp(Mathf.FloorToInt(done * (lastWindUp + 1)), 0, lastWindUp);
+            }
+            if (leap == Leap.Aimed)
+            {
+                return lastWindUp;
+            }
+            if (leap == Leap.Flying)
+            {
+                int firstFlight = lastWindUp + 1;
+                int flightFrames = landing - firstFlight;   // the frames between the wind-up and the landing
+                if (flightFrames <= 0)
+                {
+                    return lastWindUp;
+                }
+                float progress = 0f;
+                if (flightLength > 0.001f)
+                {
+                    progress = Mathf.Clamp01(flightDone / flightLength);
+                }
+                return firstFlight + Mathf.Min(Mathf.FloorToInt(progress * flightFrames), flightFrames - 1);
+            }
+            if (Time.time < landedUntil)
+            {
+                return landing;
+            }
+            return -1;
+        }
+
+        // Faces the art where it looks (artFacingRight), and turns upside-down drawn frames the right way up.
+        // frame: the attack frame showing (-1 = none).
+        private void FlipArt(int frame)
+        {
+            bool turnOver = frame >= upsideDownFromFrame && !IsStunned();   // a stunned picture is drawn upright
+            bool mirror = artFacingRight != artFacesRight;
+            for (int i = 0; i < artRenderers.Length; i++)
+            {
+                // Turning a picture over = flipping it both ways, so a turned frame also flips sideways.
+                artRenderers[i].flipX = mirror != turnOver;
+                artRenderers[i].flipY = turnOver;
+            }
+        }
+
+        // Turns the art to face a point (it doesn't move).
+        private void FaceToward(Vector2 point)
+        {
+            Vector2 toPoint = point - GetRailPoint(railPosition);
+            walkDirection = Vector2.Dot(GetRailTangent(railPosition), toPoint) >= 0f ? 1 : -1;
+        }
+
+        // ---------------------------------------------------------------- The rail
+
+        // Moves railPosition a step along the rail in walkDirection (doesn't place the body: call PlaceOnRail).
+        // step: in units, 0 or more.
+        // Returns false, without moving, when a buried part is just ahead.
+        private bool StepAlongRail(float step)
+        {
+            float ahead = railPosition + walkDirection * (step + LookAhead);
+            if (!railOpen[GetSegment(ahead)])
+            {
+                return false;
+            }
+            railPosition = Mathf.Repeat(railPosition + walkDirection * step, railLength);
+            return true;
+        }
+
+        // Puts the body at railPosition: Foot Height out from the rock, feet toward the rock, art facing where it walks.
+        private void PlaceOnRail()
+        {
+            Vector2 tangent = GetRailTangent(railPosition);
+            Vector2 up = GetWaterNormal(tangent);
+            Vector2 position = GetRailPoint(railPosition) + up * footHeight;
+            float angle = Mathf.Atan2(up.y, up.x) * Mathf.Rad2Deg - 90f;   // the art's up points into the water
+
+            body.linearVelocity = Vector2.zero;      // hits push other enemies; this one holds on to the wall
+            body.angularVelocity = 0f;
+            body.MovePosition(position);
+            body.MoveRotation(angle);
+
+            // The body's own right, after turning: walking that way = facing right (drawn in FlipArt).
+            Vector2 right = new Vector2(up.y, -up.x);
+            artFacingRight = Vector2.Dot(tangent * walkDirection, right) > 0f;
+        }
+
+        // Looks for the nearest wall in every direction and makes its outline the rail.
+        // Returns false if no wall is within grabRange.
+        private bool GrabNearestWall()
+        {
+            RaycastHit2D nearest = new RaycastHit2D();
+            for (int i = 0; i < GrabRays; i++)
+            {
+                float angle = i * Mathf.PI * 2f / GrabRays;
+                Vector2 direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                RaycastHit2D hit = Physics2D.Raycast(body.position, direction, grabRange, wallMask);
+                if (hit.collider != null && (nearest.collider == null || hit.distance < nearest.distance))
+                {
+                    nearest = hit;
+                }
+            }
+            if (nearest.collider == null)
+            {
+                return false;
+            }
+            return BuildRail(nearest.collider, nearest.point);
+        }
+
+        // Makes the rail from one rock's outline: the outline (path) closest to nearPoint, and places railPosition
+        // on the closest spot. Works for cave walls (PolygonCollider2D) and greybox walls (BoxCollider2D).
+        // Returns false for any other kind of collider.
+        private bool BuildRail(Collider2D rock, Vector2 nearPoint)
+        {
+            Vector2[] points = null;
+            if (rock is PolygonCollider2D)
+            {
+                points = GetClosestPath((PolygonCollider2D)rock, nearPoint);
+            }
+            else if (rock is BoxCollider2D)
+            {
+                points = GetBoxCorners((BoxCollider2D)rock);
+            }
+            if (points == null || points.Length < 3)
+            {
+                Debug.LogWarning($"{name}: the wall {rock.name} has no outline a crawler can walk on.", this);
+                return false;
+            }
+
+            railPoints = points;
+            int count = railPoints.Length;
+            railStarts = new float[count];
+            railLength = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                railStarts[i] = railLength;
+                railLength += Vector2.Distance(railPoints[i], railPoints[(i + 1) % count]);
+            }
+
+            waterSide = FindWaterSide(rock);
+            FindBuriedParts();
+            railPosition = GetClosestRailPosition(nearPoint);
+            return true;
+        }
+
+        // Which side of the outline is water: tests a point just to the left of every segment. Rock is on the
+        // side most of those points land in (a vote, so one odd spot of the outline doesn't decide it).
+        // Returns +1 = water on the left (walking from point 0 to point 1), -1 = water on the right.
+        private float FindWaterSide(Collider2D rock)
+        {
+            int rockOnLeft = 0;
+            for (int i = 0; i < railPoints.Length; i++)
+            {
+                Vector2 from = railPoints[i];
+                Vector2 to = railPoints[(i + 1) % railPoints.Length];
+                Vector2 left = Perpendicular((to - from).normalized);
+                if (rock.OverlapPoint((from + to) * 0.5f + left * BuriedProbe))
+                {
+                    rockOnLeft++;
+                }
+            }
+            return rockOnLeft * 2 > railPoints.Length ? -1f : 1f;
+        }
+
+        // A segment is buried when the water just outside it is inside some other rock.
+        private void FindBuriedParts()
+        {
+            railOpen = new bool[railPoints.Length];
+            for (int i = 0; i < railPoints.Length; i++)
+            {
+                Vector2 from = railPoints[i];
+                Vector2 to = railPoints[(i + 1) % railPoints.Length];
+                Vector2 water = Perpendicular((to - from).normalized) * waterSide;
+                railOpen[i] = Physics2D.OverlapPoint((from + to) * 0.5f + water * BuriedProbe, wallMask) == null;
+            }
+        }
+
+        // The point on the rail at a distance along it (any distance: it wraps around the loop).
+        private Vector2 GetRailPoint(float distance)
+        {
+            distance = Mathf.Repeat(distance, railLength);
+            int i = GetSegment(distance);
+            Vector2 from = railPoints[i];
+            Vector2 to = railPoints[(i + 1) % railPoints.Length];
+            float segmentLength = Vector2.Distance(from, to);
+            if (segmentLength < 0.0001f)
+            {
+                return from;
+            }
+            return Vector2.Lerp(from, to, (distance - railStarts[i]) / segmentLength);
+        }
+
+        // The direction of the rail at a distance along it (toward higher points), length 1. Measured over
+        // CornerSmoothing, so it turns smoothly around corners.
+        private Vector2 GetRailTangent(float distance)
+        {
+            Vector2 tangent = GetRailPoint(distance + CornerSmoothing) - GetRailPoint(distance - CornerSmoothing);
+            if (tangent.sqrMagnitude < 0.000001f)
+            {
+                return Vector2.right;
+            }
+            return tangent.normalized;
+        }
+
+        // The direction away from the rock, into the water, for a rail direction. Length 1.
+        private Vector2 GetWaterNormal(Vector2 tangent)
+        {
+            return Perpendicular(tangent) * waterSide;
+        }
+
+        // Which segment a distance along the rail is on (any distance: it wraps around the loop).
+        private int GetSegment(float distance)
+        {
+            distance = Mathf.Repeat(distance, railLength);
+            for (int i = railStarts.Length - 1; i > 0; i--)
+            {
+                if (distance >= railStarts[i])
+                {
+                    return i;
+                }
+            }
+            return 0;
+        }
+
+        // The distance along the rail of the rail's closest spot to a point.
+        private float GetClosestRailPosition(Vector2 point)
+        {
+            float best = 0f;
+            float bestDistance = float.MaxValue;
+            for (int i = 0; i < railPoints.Length; i++)
+            {
+                Vector2 from = railPoints[i];
+                Vector2 to = railPoints[(i + 1) % railPoints.Length];
+                Vector2 closest = ClosestPointOnSegment(point, from, to);
+                float distance = Vector2.Distance(point, closest);
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = railStarts[i] + Vector2.Distance(from, closest);
+                }
+            }
+            return best;
+        }
+
+        // The outline (path) of a polygon collider that passes closest to a point, in world space.
+        private static Vector2[] GetClosestPath(PolygonCollider2D rock, Vector2 point)
+        {
+            Vector2[] bestPath = null;
+            float bestDistance = float.MaxValue;
+            for (int path = 0; path < rock.pathCount; path++)
+            {
+                Vector2[] points = rock.GetPath(path);   // in the rock object's own space
+                for (int i = 0; i < points.Length; i++)
+                {
+                    points[i] = rock.transform.TransformPoint(points[i] + rock.offset);
+                }
+                for (int i = 0; i < points.Length; i++)
+                {
+                    Vector2 closest = ClosestPointOnSegment(point, points[i], points[(i + 1) % points.Length]);
+                    float distance = Vector2.Distance(point, closest);
+                    if (distance < bestDistance)
+                    {
+                        bestDistance = distance;
+                        bestPath = points;
+                    }
+                }
+            }
+            return bestPath;
+        }
+
+        // A box collider's four corners, in world space, in order around the box.
+        private static Vector2[] GetBoxCorners(BoxCollider2D box)
+        {
+            Vector2 half = box.size * 0.5f;
+            Vector2[] corners =
+            {
+                box.offset + new Vector2(-half.x, -half.y),
+                box.offset + new Vector2(half.x, -half.y),
+                box.offset + new Vector2(half.x, half.y),
+                box.offset + new Vector2(-half.x, half.y),
+            };
+            for (int i = 0; i < corners.Length; i++)
+            {
+                corners[i] = box.transform.TransformPoint(corners[i]);
+            }
+            return corners;
+        }
+
+        private static Vector2 ClosestPointOnSegment(Vector2 point, Vector2 from, Vector2 to)
+        {
+            Vector2 segment = to - from;
+            float lengthSquared = segment.sqrMagnitude;
+            if (lengthSquared < 0.000001f)
+            {
+                return from;
+            }
+            float t = Mathf.Clamp01(Vector2.Dot(point - from, segment) / lengthSquared);
+            return from + segment * t;
+        }
+
+        // The direction turned 90 degrees to the left.
+        private static Vector2 Perpendicular(Vector2 direction)
+        {
+            return new Vector2(-direction.y, direction.x);
+        }
+
+        // ---------------------------------------------------------------- Scene view
+
+        // While playing, select the crawler to see its rail: green = it can walk there, red = buried.
+        // While stalking, a yellow line runs to the spot it is heading for.
+        private void OnDrawGizmosSelected()
+        {
+            if (railPoints == null)
+            {
+                return;
+            }
+            for (int i = 0; i < railPoints.Length; i++)
+            {
+                Gizmos.color = railOpen[i] ? Color.green : Color.red;
+                Gizmos.DrawLine(railPoints[i], railPoints[(i + 1) % railPoints.Length]);
+            }
+            if (leap == Leap.Aimed || leap == Leap.Flying)
+            {
+                Gizmos.color = Color.red;
+                Gizmos.DrawLine(body.position, landingPoint);
+                Gizmos.DrawWireSphere(landingPoint, 0.25f);
+            }
+            else if (stalking)
+            {
+                Gizmos.color = Color.yellow;
+                Gizmos.DrawLine(body.position, perchPoint);
+                Gizmos.DrawWireSphere(perchPoint, 0.25f);
+            }
+        }
+    }
+}

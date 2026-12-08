@@ -151,7 +151,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 94daaac5905582044a43bfa870d3785e, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 9ae46ef8c313a084b871ac258c4c4223, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -275,6 +275,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Enemies.Enemy
   data: {fileID: 11400000, guid: 76dfbe68e556ce34297378d6f165d908, type: 2}
+  artParts:
+  - renderer: {fileID: 4950504872116106502}
+    idleFrames:
+    - {fileID: 21300000, guid: 9ae46ef8c313a084b871ac258c4c4223, type: 3}
+    - {fileID: 21300000, guid: 0ec77585dd0e9ca48a144801a78685fa, type: 3}
+    - {fileID: 21300000, guid: 242103e53b06d1e4bbaa3a03e3006222, type: 3}
+    attackFrames: []
+    stunnedSprite: {fileID: 21300000, guid: b3f2ff8d619426442b8f791db2b90bd7, type: 3}
+    extractedSprite: {fileID: 0}
+  framesPerSecond: 8
+  hurtTime: 0.2
+  hurtColor: {r: 1, g: 0.45, b: 0.45, a: 1}
 --- !u!1001 &409740551161012749
 PrefabInstance:
   m_ObjectHideFlags: 0

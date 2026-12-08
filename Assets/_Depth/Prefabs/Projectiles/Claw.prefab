@@ -243,6 +243,7 @@ MonoBehaviour:
   maxSparks: 30
   sparkSpeed: 6
   sparkSize: 0.12
+  DuelWinClip: {fileID: 8300000, guid: ae655dcb2e8d1a44898508530ee269ff, type: 3}
 --- !u!1 &8348490792341669989
 GameObject:
   m_ObjectHideFlags: 0

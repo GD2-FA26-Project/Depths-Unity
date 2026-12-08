@@ -86,7 +86,7 @@
                     <ui:Label text="E" class="slot-key" />
                 </ui:VisualElement>
             </ui:VisualElement>
-            <ui:VisualElement class="panel oxygen-panel">
+            <ui:VisualElement name="oxygen-panel" class="panel oxygen-panel">
                 <ui:Label text="OXYGEN" class="panel-title"/>
                 <ui:VisualElement class="oxygen-bar">
                     <ui:VisualElement name="oxygen-fill" class="oxygen-fill"/>

@@ -219,7 +219,7 @@
     background-image: url("project://database/Assets/_Depth/Art/UI/paper_card_dim.png");
 }
 
-/* ---------- Loadout view ---------- */
+/* ---------- Loadout view (BACK is also on the shore view) ---------- */
 
 /* BACK, top right (where the salvage is on the shore view): a small paper tag. */
 .back-button {
@@ -240,6 +240,70 @@
 .back-button:hover {
     -unity-background-image-tint-color: rgb(236, 229, 214);
     background-color: rgba(0, 0, 0, 0);
+}
+
+/* The shore view's BACK (to the main menu): top left, as the salvage chip has the top right. Leans the other way. */
+.back-button--left {
+    right: auto;
+    left: 96px;
+    rotate: -2deg;
+}
+
+/* ---------- Scenery arrows (shore view <-> scenery view) ----------
+   A paper arrow cut out like the cards (Art/UI/paper_arrow.png, pointing left; paper_arrow_right.png for the way
+   back). Not 9-sliced: the picture is the whole button, so keep the 300 x 164 shape when resizing it.
+   The text sits in the arrow's tail: the padding on the head's side keeps it off the head.
+   On the shore view it sits in the middle of the left edge (toward the scenery); on the scenery view in the middle
+   of the right edge (back to the shore). Hover nudges it the way it points. */
+.scenery-arrow {
+    position: absolute;
+    left: 48px;
+    top: 50%;
+    width: 300px;
+    height: 164px;
+    margin: -82px 0 0 0;
+    padding: 0 18px 8px 92px;      /* left: past the head; bottom: the shadow, so the text sits in the tail's middle */
+    color: rgb(58, 42, 34);
+    font-size: 27px;
+    white-space: normal;
+    -unity-text-align: middle-center;
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_arrow.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    rotate: -2deg;
+    transition-property: -unity-background-image-tint-color, translate;
+    transition-duration: 0.12s;
+}
+
+.scenery-arrow:hover {
+    translate: -6px 0;
+    -unity-background-image-tint-color: rgb(236, 229, 214);
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.scenery-arrow:active,
+.scenery-arrow:hover:active {
+    translate: 0 0;
+    -unity-background-image-tint-color: rgb(220, 208, 182);
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.scenery-arrow--back {
+    left: auto;
+    right: 48px;
+    padding: 0 92px 8px 18px;      /* the head is on the right now */
+    background-image: url("project://database/Assets/_Depth/Art/UI/paper_arrow_right.png");
+    rotate: 2deg;
+}
+
+.scenery-arrow--back:hover {
+    translate: 6px 0;
+}
+
+.scenery-arrow--back:active,
+.scenery-arrow--back:hover:active {
+    translate: 0 0;
 }
 
 /* The two blocks (stun, extraction) side by side, as wide as GO DIVING. */
@@ -648,6 +712,20 @@
 /* Open, but the bank is short: the cost in stamp colour, like a red-pen note. */
 .upgrade-card--too-expensive .upgrade-card-status {
     color: rgb(184, 65, 15);
+}
+
+/* Priority (ticked in the UpgradeTree: Torpedo, Hook, Dash): a quiet hint to get it early. The name is written in
+   stamp colour; on a locked card, in faded stamp colour, so it still reads as locked. Back to ink once owned. */
+.upgrade-card--priority .upgrade-card-name {
+    color: rgb(184, 65, 15);
+}
+
+.upgrade-card--priority.upgrade-card--locked .upgrade-card-name {
+    color: rgba(184, 65, 15, 0.55);
+}
+
+.upgrade-card--priority.upgrade-card--owned .upgrade-card-name {
+    color: rgb(58, 42, 34);
 }
 
 /* The card shown in the details note: the card with the stamp-coloured outline. */

@@ -21,7 +21,9 @@ namespace Depths.UI
     ///
     /// Visibility rule: shown while GameFlow's phase is MainMenu. When the phase moves on (Continue), it plays its
     /// leaving animation over the base, then hides. If the scene starts without the main menu (a return from a
-    /// dive, a new journal, Show Main Menu At Game Start unticked), it stays hidden.
+    /// dive, a new journal, Show Main Menu At Game Start unticked), it stays hidden. When the phase comes back to
+    /// MainMenu later (BACK on the base's shore view), the page sinks back in from above, showing its front side
+    /// and the player's notes as they are now.
     ///
     /// The layout is in _Depth/UI/MainMenu.uxml and its looks in MainMenu.uss. The art is in _Depth/Art/UI
     /// (menu_sea, menu_page, ink_smudge).
@@ -69,11 +71,12 @@ namespace Depths.UI
         [Tooltip("How far the old text runs down while it washes out, in pixels.")]
         [SerializeField] private float inkRunDistance = 10f;
 
-        [Tooltip("Seconds for the page to float away and the menu to fade out after Continue.")]
+        [Tooltip("Seconds for the page to float away and the menu to fade out after Continue. " +
+                 "Also the seconds it takes to sink back in after BACK on the base.")]
         [Min(0.05f)]
         [SerializeField] private float leaveSeconds = 1.2f;
 
-        [Tooltip("How far up the page floats while leaving, in pixels.")]
+        [Tooltip("How far up the page floats while leaving (and comes down from when it sinks back in), in pixels.")]
         [SerializeField] private float leaveRise = 900f;
 
         // Element names in MainMenu.uxml. If you rename an element there, change it here too.
@@ -119,8 +122,10 @@ namespace Depths.UI
 
         private bool hasShown;            // the menu was open this scene (so it leaves with an animation)
         private bool leaving;             // playing the leaving animation
-        private bool hidden;              // done: hidden for the rest of the scene
+        private bool hidden;              // done: hidden until the phase is MainMenu again (BACK on the base)
         private float leaveStartTime;     // a Time.unscaledTime value
+        private bool arriving;            // sinking back in from above after BACK on the base (Reopen)
+        private float arriveStartTime;    // a Time.unscaledTime value
 
         private VisualElement shownSide;  // the side the page shows now (front, back or confirm)
         private bool washing;             // changing what the page says (StartWash)
@@ -143,6 +148,7 @@ namespace Depths.UI
             }
 
             VisualElement root = GetComponent<UIDocument>().rootVisualElement;
+            UiClickSound.Watch(root);   // every button on this screen clicks (UiClickSound.cs)
             screen = root.Q<VisualElement>(ScreenName);
             bubbleLayer = root.Q<VisualElement>(BubblesName);
             page = root.Q<VisualElement>(PageName);
@@ -170,16 +176,19 @@ namespace Depths.UI
         // Real time (unscaledTime), so the motion never depends on whether the world is frozen.
         private void Update()
         {
-            if (hidden)
-            {
-                return;
-            }
-
             // Visibility rule: open during MainMenu; when the phase moves on, leave with an animation.
             if (GameFlow.Current.GetPhase() == GamePhase.MainMenu)
             {
+                if (hidden || leaving)
+                {
+                    Reopen();   // Back from the base (it was shown and left before, or never shown this scene).
+                }
                 hasShown = true;
                 screen.style.display = DisplayStyle.Flex;
+            }
+            else if (hidden)
+            {
+                return;
             }
             else if (!hasShown)
             {
@@ -189,12 +198,14 @@ namespace Depths.UI
             else if (!leaving)
             {
                 leaving = true;
+                arriving = false;
                 leaveStartTime = Time.unscaledTime;
             }
 
             SwayPage();
             MoveBubbles();
             UpdateWash();
+            UpdateArriving();
             UpdateLeaving();
         }
 
@@ -224,10 +235,10 @@ namespace Depths.UI
 
         // ---------------------------------------------------------------- Buttons
 
-        // Whether a click should be ignored: the page is changing, or the menu is already leaving.
+        // Whether a click should be ignored: the page is changing, or the menu is still sinking in or already leaving.
         private bool IsBusy()
         {
-            return washing || leaving;
+            return washing || arriving || leaving;
         }
 
         private void Continue()
@@ -298,6 +309,11 @@ namespace Depths.UI
             {
                 float progress = GetLeaveProgress();
                 y -= progress * progress * leaveRise;   // Slow at first, then faster.
+            }
+            else if (arriving)
+            {
+                float stillToGo = 1f - GetArriveProgress();
+                y -= stillToGo * stillToGo * leaveRise;   // Fast at first, then settles into place.
             }
 
             page.style.translate = new Translate(x, y);
@@ -438,11 +454,49 @@ namespace Depths.UI
             }
         }
 
-        // Hidden for the rest of the scene: the main menu only opens once per game start.
+        // Hidden until the phase is MainMenu again (only BACK on the base does that; at game start it opens once).
         private void Hide()
         {
             hidden = true;
             screen.style.display = DisplayStyle.None;
+        }
+
+        // ---------------------------------------------------------------- Coming back (BACK on the base)
+
+        // The phase is MainMenu again: the page sinks back in from above (UpdateArriving), on its front side,
+        // with the player's notes as they are now (salvage may have been spent on upgrades since).
+        private void Reopen()
+        {
+            hidden = false;
+            leaving = false;
+            washing = false;
+            arriving = true;
+            arriveStartTime = Time.unscaledTime;
+            screen.style.opacity = 0f;
+            ShowNotes(GetComponent<UIDocument>().rootVisualElement);
+            ShowSide(front);
+        }
+
+        // 0 when the page starts sinking back in, 1 when it's in place.
+        private float GetArriveProgress()
+        {
+            return Mathf.Clamp01((Time.unscaledTime - arriveStartTime) / leaveSeconds);
+        }
+
+        // The whole menu fades in while the page comes down into place (SwayPage).
+        private void UpdateArriving()
+        {
+            if (!arriving)
+            {
+                return;
+            }
+
+            float progress = GetArriveProgress();
+            screen.style.opacity = progress;
+            if (progress >= 1f)
+            {
+                arriving = false;
+            }
         }
     }
 }

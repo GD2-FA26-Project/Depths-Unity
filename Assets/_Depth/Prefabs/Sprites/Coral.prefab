@@ -217,7 +217,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 7ccd4641ac8688042bee8fc6911a2737, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 2fd6d226b2d977a438733f2e20bbc21e, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -354,11 +354,26 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Enemies.Coral
   data: {fileID: 11400000, guid: 5a571136ac05e4e4788d9d713eb9a3b1, type: 2}
+  artParts:
+  - renderer: {fileID: 6588488965981457072}
+    idleFrames:
+    - {fileID: 21300000, guid: 2fd6d226b2d977a438733f2e20bbc21e, type: 3}
+    attackFrames:
+    - {fileID: 21300000, guid: 9a5a1fd9a5b8f294eb67fe0e1ab0fed5, type: 3}
+    - {fileID: 21300000, guid: f5f3dd48c13c5bd4dbb80b88ce4a6daf, type: 3}
+    - {fileID: 21300000, guid: a934cf299a201f5439ca5f27472ad5fe, type: 3}
+    stunnedSprite: {fileID: 21300000, guid: f72c192af4cdcf242aa936e5e4146859, type: 3}
+    extractedSprite: {fileID: 0}
+  framesPerSecond: 8
+  hurtTime: 0.2
+  hurtColor: {r: 1, g: 0.45, b: 0.45, a: 1}
   bulletPrefab: {fileID: 6867969746283390020, guid: c3fe57defa67f5d41a1c92acd274be1a, type: 3}
   holdTime: 1
   audioSource: {fileID: 1143754861063647038}
   shootSound: {fileID: 8300000, guid: 2f7cdd111c72b544ca18aa181b40ccdb, type: 3}
   shootVolume: 0.05
+  sporesPerSecond: 1.5
+  sporeColor: {r: 1, g: 0.6, b: 0.75, a: 0.6}
 --- !u!82 &1143754861063647038
 AudioSource:
   m_ObjectHideFlags: 0

@@ -2248,6 +2248,10 @@ PrefabInstance:
     m_TransformParent: {fileID: 0}
     m_Modifications:
     - target: {fileID: 4613501927562392216, guid: 93723ff751e88954dab3707759ac0b0b, type: 3}
+      propertyPath: GunSound
+      value: 
+      objectReference: {fileID: 8300000, guid: 431af3d465885f147aaa5ce3f65e905a, type: 3}
+    - target: {fileID: 4613501927562392216, guid: 93723ff751e88954dab3707759ac0b0b, type: 3}
       propertyPath: hitSound
       value: 
       objectReference: {fileID: 8300000, guid: bfa9cf8c26382684c949084f1831fda4, type: 3}
@@ -2283,6 +2287,10 @@ PrefabInstance:
       propertyPath: deathsound
       value: 
       objectReference: {fileID: 8300000, guid: a4d74098753cef541a9cb25f423d883c, type: 3}
+    - target: {fileID: 4613501927562392216, guid: 93723ff751e88954dab3707759ac0b0b, type: 3}
+      propertyPath: TorpedoSound
+      value: 
+      objectReference: {fileID: 8300000, guid: b7c1915c4fc076c42b7e0dd0041d15d8, type: 3}
     - target: {fileID: 4613501927562392216, guid: 93723ff751e88954dab3707759ac0b0b, type: 3}
       propertyPath: aimLaserLine
       value: 
