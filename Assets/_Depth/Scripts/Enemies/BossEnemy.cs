@@ -81,8 +81,7 @@ namespace Depths.Enemies
 
             UpdateSpriteAnimation();
 
-            if (!HasNoticedSub() || IsStunned() || IsTugged() //|| //IsFleeing()
-                )
+            if (!HasNoticedSub() || IsStunned() || IsTugged() || IsSinking())
             {
                 CancelAttack();
                 return;

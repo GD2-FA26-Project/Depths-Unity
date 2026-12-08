@@ -16,4 +16,8 @@ MonoBehaviour:
   type: 1
   weight: 1
   maxUsesPerDive: 2
-  enemyCombinations: []
+  enemyCombinations:
+  - name: fish
+    weight: 1
+    enemies:
+    - {fileID: 8632632783350941407, guid: 6ba5e2c04251ac343be73a812a809fbc, type: 3}

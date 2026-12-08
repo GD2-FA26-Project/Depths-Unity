@@ -20,6 +20,6 @@ MonoBehaviour:
   - name: top path crab
     weight: 1
     enemies:
-    - {fileID: 4770705196932563386, guid: a65a1a15c2e642c40a0a35f519fdb1e2, type: 3}
+    - {fileID: 9180693140582611130, guid: 4aac596e3c7914964877104d3da0caba, type: 3}
     - {fileID: 7847340239868251135, guid: c94b5c6a803a9dc479008cb7de557ace, type: 3}
     - {fileID: 7847340239868251135, guid: c94b5c6a803a9dc479008cb7de557ace, type: 3}
