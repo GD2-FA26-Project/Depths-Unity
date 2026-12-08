@@ -1278,6 +1278,9 @@ team's OK.
 
 - **Hard limits:** a room is never smaller than one screen in either direction (the camera confiner needs a room
   at least as big as the view). Room sizes and door positions are whole units, so rooms always line up exactly.
+- **No gap the sub almost fits:** any opening between rocks is either at least **3.5 units** wide or closed
+  completely. The sub is about 2.9 × 1.7 units and can't turn, so a gap in between is a funnel it wedges into
+  (it happened between the boulder and the left wall of `tutorial 1 move`).
 
 ### Doors: same width, free positions (team decision)
 1. **Every door has the same width** (about 6 units to start; tune it in a test room). So any two doors fit.
