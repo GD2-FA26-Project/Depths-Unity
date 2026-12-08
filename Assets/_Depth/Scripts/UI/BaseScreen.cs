@@ -11,8 +11,15 @@ namespace Depths.UI
 {
     /// <summary>
     /// THE BASE SCREEN: the menus at the surface and the base's two camera views.
-    ///   - Shore view:   the banked salvage, UPGRADES, CREATURE LOG (disabled for now), GO DIVING, and BACK
-    ///                   (top left), which asks GameFlow.ReturnToMainMenu().
+    ///   - Scenery view: the FIRST view when the game starts (behind the main menu and the intro too): the shore to
+    ///                   the left of the sub (the SceneryView camera), with no menus, only a paper arrow (middle of
+    ///                   the right edge, "To the Sub") to the shore view. After a dive the base opens on the shore
+    ///                   view instead (the sub has just come back there).
+    ///   - Shore view:   the banked salvage, UPGRADES, CREATURE LOG (disabled for now), GO DIVING, BACK
+    ///                   (top left), which asks GameFlow.ReturnToMainMenu(), and a paper arrow (middle of the left
+    ///                   edge, "Back to Shore") to the scenery view.
+    ///                   Without a SceneryView camera assigned, there is no scenery view: the game starts on the
+    ///                   shore view and its arrow is hidden.
     ///   - Upgrades page (UPGRADES): two tabs, the skill tree and the hull and oxygen levels, one card per upgrade
     ///                   of the UpgradeTree asset. Upgrades ticked Priority in the asset have their name
     ///                   in stamp colour until owned (Base.uss). Clicking a card shows it in the details bar; BUY asks
@@ -23,7 +30,7 @@ namespace Depths.UI
     ///                   which lists only the weapons that fit that slot (the Torpedo and the Hook greyed out
     ///                   until their upgrade is bought); the sub shows a pick on its turret right away. GO DIVING (start-diving-button) asks GameFlow to start the dive; BACK returns.
     ///
-    /// Owns: the base menus, the weapon picker, the ShoreView / LoadoutView cameras, and the weapon picks (put on the sub).
+    /// Owns: the base menus, the weapon picker, the ShoreView / LoadoutView / SceneryView cameras, and the weapon picks (put on the sub).
     ///       When the base opens, it puts the saved loadout back on the sub (the weapons of the last dive).
     ///       An unlocked weapon the sub doesn't carry goes into its slot's empty place by itself (when the base
     ///       opens and right after buying it), since each slot has only two weapons to choose from.
@@ -31,8 +38,12 @@ namespace Depths.UI
     ///       GameFlow.BuyUpgrade() and GameFlow.ReturnToMainMenu(); it never takes salvage or marks an upgrade owned itself.
     ///       It only reads the Profile (GameFlow loads and saves it, and saves the loadout when the dive starts).
     ///
+    /// Starting view: chosen on the first frame (by then GameFlow has picked its first phase). The scene starting in
+    /// the MainMenu or Intro means the game has just started (or a new journal): the scenery view. Starting
+    /// straight AtBase means the scene was reloaded after a dive: the shore view.
+    ///
     /// Visibility rule: shown only while GameFlow's phase is AtBase (hidden during the MainMenu and Intro before it,
-    /// with the shore camera already on, and during the MainMenu again after BACK on the shore view). When the phase moves past the base (the launch),
+    /// with the starting view's camera already on, and during the MainMenu again after BACK on the shore view). When the phase moves past the base (the launch),
     /// it closes itself: the menu hides and both base cameras switch off, so Cinemachine blends to the
     /// DiveCamera (the zoom-out that follows the sub). It never reopens in the same scene: every return
     /// to the base reloads the scene.
@@ -41,7 +52,7 @@ namespace Depths.UI
     /// The weapon pictures are the weapons' Turret Sprites (see WeaponData).
     ///
     /// Setup: a GameObject "BaseScreen" with a UIDocument (Source Asset = Base.uxml, Panel Settings assigned)
-    /// and this component. Put the ShoreView and LoadoutView cameras under it as children and assign them,
+    /// and this component. Put the ShoreView, LoadoutView and SceneryView cameras under it as children and assign them,
     /// fill Weapon Choices with the weapon assets the player may pick (each with its own Id), and assign the Profile
     /// and UpgradeTree assets (without an UpgradeTree, UPGRADES stays disabled).
     /// The scene also needs a GameFlow.
@@ -55,6 +66,10 @@ namespace Depths.UI
 
         [Tooltip("Close-up of the sub. Shown with the loadout screen.")]
         [SerializeField] private CinemachineCamera loadoutView;
+
+        [Tooltip("The scenery of the shore, to the left of the sub. The first view when the game starts, and shown " +
+                 "again by the paper arrow on the shore view. Empty = no scenery view (the game starts on the shore view).")]
+        [SerializeField] private CinemachineCamera sceneryView;
 
         [Header("Loadout")]
         [Tooltip("The weapons the player can pick, in the order the weapon picker shows them. " +
@@ -74,6 +89,9 @@ namespace Depths.UI
         private const string BankedSalvageLabelName = "banked-salvage-label";
         private const string MenuPanelName = "menu-panel";
         private const string LoadoutPanelName = "loadout-panel";
+        private const string SceneryPanelName = "scenery-panel";
+        private const string SceneryButtonName = "scenery-button";            // shore view: "Back to Shore", to the scenery view
+        private const string SceneryBackButtonName = "scenery-back-button";   // scenery view: "To the Sub", to the shore view
         private const string UpgradesButtonName = "upgrades-button";
         private const string CreatureLogButtonName = "creature-log-button";
         private const string GoDivingButtonName = "go-diving-button";
@@ -148,6 +166,8 @@ namespace Depths.UI
         private VisualElement screen;
         private VisualElement menuPanel;
         private VisualElement loadoutPanel;
+        private VisualElement sceneryPanel;
+        private bool startingViewChosen;   // false until the first Update has picked the first view
 
         private VisualElement picker;
         private Label pickerTitle;
@@ -212,6 +232,7 @@ namespace Depths.UI
             screen = root.Q<VisualElement>(ScreenName);
             menuPanel = root.Q<VisualElement>(MenuPanelName);
             loadoutPanel = root.Q<VisualElement>(LoadoutPanelName);
+            sceneryPanel = root.Q<VisualElement>(SceneryPanelName);
             picker = root.Q<VisualElement>(PickerName);
             pickerTitle = root.Q<Label>(PickerTitleName);
             pickerChoices = root.Q<VisualElement>(PickerChoicesName);
@@ -226,6 +247,16 @@ namespace Depths.UI
             root.Q<Button>(MainMenuButtonName).clicked += ReturnToMainMenu;
             root.Q<Button>(StartDivingButtonName).clicked += StartDiving;
             root.Q<Button>(PickerCloseButtonName).clicked += ClosePicker;
+            root.Q<Button>(SceneryButtonName).clicked += OpenScenery;
+            root.Q<Button>(SceneryBackButtonName).clicked += OpenMenu;
+
+            // No scenery camera assigned: no arrow to it, and the game starts on the shore view.
+            if (sceneryView == null)
+            {
+                Debug.LogWarning("BaseScreen: Scenery View is empty, so the game starts on the shore view and the " +
+                                 "scenery arrows are hidden. Drag the SceneryView camera into it.", this);
+                root.Q<Button>(SceneryButtonName).style.display = DisplayStyle.None;
+            }
 
             // The creature log comes later.
             root.Q<Button>(CreatureLogButtonName).SetEnabled(false);
@@ -240,13 +271,19 @@ namespace Depths.UI
             FillEmptyPlaces();
             FindWeaponSlots(root);
             ClosePicker();
-            OpenMenu();
+            // The first view is chosen in the first Update (ChooseStartingView), once GameFlow has its first phase.
         }
 
         private void Update()
         {
+            if (!startingViewChosen)
+            {
+                startingViewChosen = true;
+                ChooseStartingView();
+            }
+
             // Visibility rule: the base is only open while the game is at the base. During the main menu and the
-            // intro (before the base) the menus wait hidden, with the shore camera already on behind them.
+            // intro (before the base) the menus wait hidden, with the starting view's camera already on behind them.
             GamePhase phase = GameFlow.Current.GetPhase();
             if (phase == GamePhase.MainMenu || phase == GamePhase.Intro)
             {
@@ -264,22 +301,61 @@ namespace Depths.UI
 
         // ---------------------------------------------------------------- Views
 
+        // The first view of this scene (see "Starting view" at the top). Runs in the first Update, before the first
+        // frame is drawn. The Cinemachine brain has already picked a camera in its own Start (the one with the
+        // highest Priority in the scene), so it is reset afterwards: it then cuts straight to the starting view
+        // instead of gliding there from that camera.
+        private void ChooseStartingView()
+        {
+            GamePhase phase = GameFlow.Current.GetPhase();
+            bool gameJustStarted = phase == GamePhase.MainMenu || phase == GamePhase.Intro;
+            if (gameJustStarted && sceneryView != null)
+            {
+                OpenScenery();
+            }
+            else
+            {
+                OpenMenu();
+            }
+
+            for (int i = 0; i < CinemachineBrain.ActiveBrainCount; i++)
+            {
+                CinemachineBrain.GetActiveBrain(i).ResetState();
+            }
+        }
+
         // The shore view with the main menu.
         private void OpenMenu()
         {
-            menuPanel.style.display = DisplayStyle.Flex;
-            loadoutPanel.style.display = DisplayStyle.None;
-            shoreView.Priority = ShownPriority;
-            loadoutView.Priority = HiddenPriority;
+            ShowView(menuPanel, shoreView);
         }
 
         // The camera glides to the sub, and the weapon slots are shown.
         private void OpenLoadout()
         {
-            menuPanel.style.display = DisplayStyle.None;
-            loadoutPanel.style.display = DisplayStyle.Flex;
-            shoreView.Priority = HiddenPriority;
-            loadoutView.Priority = ShownPriority;
+            ShowView(loadoutPanel, loadoutView);
+        }
+
+        // The camera glides to the scenery, and only the arrow back is shown.
+        private void OpenScenery()
+        {
+            ShowView(sceneryPanel, sceneryView);
+        }
+
+        // Shows one view: its panel (the others hide) and its camera (the others go below it, so Cinemachine blends
+        // to it, using the Main Camera's CinemachineBrain). The scenery camera is optional (may be null).
+        private void ShowView(VisualElement panel, CinemachineCamera view)
+        {
+            menuPanel.style.display = panel == menuPanel ? DisplayStyle.Flex : DisplayStyle.None;
+            loadoutPanel.style.display = panel == loadoutPanel ? DisplayStyle.Flex : DisplayStyle.None;
+            sceneryPanel.style.display = panel == sceneryPanel ? DisplayStyle.Flex : DisplayStyle.None;
+
+            shoreView.Priority = view == shoreView ? ShownPriority : HiddenPriority;
+            loadoutView.Priority = view == loadoutView ? ShownPriority : HiddenPriority;
+            if (sceneryView != null)
+            {
+                sceneryView.Priority = view == sceneryView ? ShownPriority : HiddenPriority;
+            }
         }
 
         // BACK on the shore view: only a request. GameFlow changes the phase to MainMenu, Update then hides the base
@@ -297,13 +373,17 @@ namespace Depths.UI
             GameFlow.Current.StartDive();
         }
 
-        // Hides the menu and switches both base cameras off. The DiveCamera is then the only camera left,
+        // Hides the menu and switches every base camera off. The DiveCamera is then the only camera left,
         // so Cinemachine blends to it, using the Default Blend on the Main Camera's CinemachineBrain.
         private void Close()
         {
             screen.style.display = DisplayStyle.None;
             shoreView.gameObject.SetActive(false);
             loadoutView.gameObject.SetActive(false);
+            if (sceneryView != null)
+            {
+                sceneryView.gameObject.SetActive(false);
+            }
 
             enabled = false;   // Closed for good in this scene: stop Update.
         }

@@ -495,20 +495,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Enemies.Worm
   data: {fileID: 11400000, guid: 5aaa52fc36e24004db21a1908ca7f9c4, type: 2}
-  minManeuverTime: 0.8
-  maxManeuverTime: 2.5
-  loopTurnSpeed: 120
-  encircleRadius: 6
-  cutOffLeadTime: 1
-  returnDistance: 14
-  idleTurnSpeed: 20
-  idleSpeedFactor: 0.4
-  segmentSpacing: 0.8
-  artAngle: 0
-  swingSize: 0.5
-  swingSpeed: 1.2
-  warningThrash: 1
-  kickWhip: 0.8
   artParts:
   - renderer: {fileID: 7461161148764480592}
     idleFrames:
@@ -546,6 +532,26 @@ MonoBehaviour:
     extractedSprite: {fileID: 0}
   framesPerSecond: 8
   hurtTime: 0.2
+  hurtColor: {r: 1, g: 0.45, b: 0.45, a: 1}
+  minManeuverTime: 0.8
+  maxManeuverTime: 2.5
+  loopTurnSpeed: 120
+  encircleRadius: 6
+  cutOffLeadTime: 1
+  returnDistance: 14
+  idleTurnSpeed: 20
+  idleSpeedFactor: 0.4
+  segmentSpacing: 0.8
+  artAngle: 0
+  stunnedEscapeSpeed: 3
+  limpTime: 0.5
+  limpSag: 0.4
+  crackSpread: 0.6
+  crackSpin: 60
+  swingSize: 0.5
+  swingSpeed: 1.2
+  warningThrash: 1
+  kickWhip: 0.8
 --- !u!210 &2192939042283145246
 SortingGroup:
   m_ObjectHideFlags: 0

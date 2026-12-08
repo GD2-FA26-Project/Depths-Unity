@@ -1,6 +1,7 @@
 using Depths.Combat;
 using Depths.World;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 namespace Depths.Player
 {
@@ -21,6 +22,8 @@ namespace Depths.Player
     //     They stay in the water where they were made (not under the sub's movement): bubbles rise and wobble,
     //     shards spin and sink.
     //   - The turret shows the active weapon; while its claw is out, the weapon without its claw.
+    //   - The deep lamps (the spotlights) are off at the surface and brighten as the sub goes deeper (Lamps On
+    //     Depth), dimming again on the way up. The other lights (the warm viewport light) are always on.
     //   - Values that only exist for the HUD and the results screen (depth, deepest depth, extraction bar and
     //     time left, dodge bar).
     public partial class Submarine
@@ -349,6 +352,44 @@ namespace Depths.Player
                 Color color = dashAfterimageColor;
                 color.a = dashAfterimageColor.a * (1f - faded);
                 copy.color = color;
+            }
+        }
+
+        // ---------------------------------------------------------------- Deep lamps
+
+        // Remembers each deep lamp's full brightness (its Intensity on the prefab), since UpdateDeepLamps changes it.
+        // Called once, from Awake.
+        private void RememberDeepLamps()
+        {
+            if (deepLamps == null)
+            {
+                deepLamps = new Light2D[0];
+            }
+            deepLampIntensities = new float[deepLamps.Length];
+            for (int i = 0; i < deepLamps.Length; i++)
+            {
+                if (deepLamps[i] != null)
+                {
+                    deepLampIntensities[i] = deepLamps[i].intensity;
+                }
+            }
+            UpdateDeepLamps();   // so they don't shine for a frame at the surface
+        }
+
+        // Every frame: how far on the deep lamps are, from the sub's depth. Off above Lamps On Depth, full from
+        // Lamps Fade Distance metres below it. A lamp that is fully off is switched off (it costs nothing then).
+        private void UpdateDeepLamps()
+        {
+            float depth = Effects.SurfaceY - transform.position.y;   // 1 unit = 1 metre
+            float on = Mathf.Clamp01((depth - lampsOnDepth) / Mathf.Max(lampsFadeDistance, 0.01f));
+            for (int i = 0; i < deepLamps.Length; i++)
+            {
+                if (deepLamps[i] == null)
+                {
+                    continue;
+                }
+                deepLamps[i].intensity = deepLampIntensities[i] * on;
+                deepLamps[i].enabled = on > 0f;
             }
         }
 

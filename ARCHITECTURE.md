@@ -82,7 +82,7 @@ Scripts/
 │                             being controlled from outside (planned: picking things up).
 │                             ONE class in partial files: Submarine.cs (every field, Unity events, control by
 │                             GameFlow), .Movement.cs, .Weapons.cs (aiming + slots + firing),
-│                             .Health.cs (hull + oxygen), .Visuals.cs (facing, pull shake, damage blink, hurt hull art, bubbles and hull shards, HUD-only values),
+│                             .Health.cs (hull + oxygen), .Visuals.cs (facing, pull shake, damage blink, hurt hull art, bubbles and hull shards, deep lamps, HUD-only values),
 │                             .Cheats.cs (testing hooks for DevCheats only)
 │
 ├── Combat/
@@ -114,6 +114,8 @@ Scripts/
 │   │                         answers which rooms there are, which doors link them, which room a point is in, where
 │   │                         the sea door is (planned: side branches)
 │   ├── DiveBackground.cs     [on the Main Camera] the water, the parallax background layers and the marine snow, darker with depth
+│   ├── BaseAtmosphere.cs     [on the Base object] the base's sky (a gradient) and fog bands between the painted layers, drawn in code
+│   ├── ShoreLights.cs        [on surface_spawn] a coloured 2D light and a glow on each bulb painted on the shore's towers (twinkling), and warm light past the house's edges
 │   │                         (draws with _Depth/Shaders/BackgroundLayer.shader)
 │   ├── Effects.cs            [static, no object] every particle: the pictures (dot, bubble, shard, drawn in code), one
 │   │                         shared lit material per picture, particle systems scripts Emit into (MakeSystem,
@@ -185,7 +187,7 @@ Every class header repeats its line here as **Owns / Never does / To change…**
 |---|---|---|
 | **GameFlow** | the phase ((MainMenu →) (Intro →) AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → reload) and every move between phases; who controls the sub; when the run starts; the tutorial (launching into it or fading past it, beating it); what ends a dive and why (`DiveEndReason`); pausing (Escape, only while Diving) and freezing the world (`Time.timeScale`: while paused and behind the results); which pause page shows (`PausePage`: Menu, Tutorial, Map) and going back between them (M opens the map); the popups that open by themselves once per game start (main menu, intro), and going back from the base to the main menu (`ReturnToMainMenu()`); when the Profile is loaded and saved; starting a new journal (deleting the save) and quitting; the screen fade; the scene reload. Inspector: InputReader, RunState, Profile, launch keys/time, pause before the results, fade time, Skip Base, Show Main Menu At Game Start, Show Intro At Game Start | menus and popups, how the sub moves/fights/dies, HUD values |
 | **MainMenu** | the main menu page (contents, the researcher's last entry, the player's notes from the Profile), its motion (sway, bubbles), changing what the page says (settings, the "Tear out every page?" check: the old text washes out, the new soaks in), its leaving animation and sinking back in (after BACK on the base). Shown during MainMenu. Inspector: Profile, sway, bubbles, wash and leave times | deciding phases, deleting the save or quitting (it only *asks* `ContinueFromMainMenu()`, `StartNewJournal()`, `QuitGame()`) |
-| **BaseScreen** | the base menus, the ShoreView / LoadoutView cameras, the weapon picks (put on the sub; when the base opens, the saved loadout first), the upgrade page (cards and details from the `UpgradeTree`; Priority upgrades marked), BACK to the main menu on the shore view. Shown only AtBase (hidden during MainMenu and Intro, shore camera on); closes itself (cameras off) when the phase moves past the base | deciding phases, controlling the sub (it only *asks* `GameFlow.StartDive()`, `GameFlow.BuyUpgrade()` and `GameFlow.ReturnToMainMenu()`), deciding what can be bought (the `UpgradeTree`), saving |
+| **BaseScreen** | the base menus, the ShoreView / LoadoutView / SceneryView cameras, the weapon picks (put on the sub; when the base opens, the saved loadout first), the upgrade page (cards and details from the `UpgradeTree`; Priority upgrades marked), BACK to the main menu on the shore view. Shown only AtBase (hidden during MainMenu and Intro, the starting view's camera on); picks the starting view (scenery at game start, shore after a dive); closes itself (cameras off) when the phase moves past the base | deciding phases, controlling the sub (it only *asks* `GameFlow.StartDive()`, `GameFlow.BuyUpgrade()` and `GameFlow.ReturnToMainMenu()`), deciding what can be bought (the `UpgradeTree`), saving |
 | **Hud** | showing the RunState's values; the mouse pointer (the crosshair replaces the system's arrow for the whole game, menus too, set once at start); the low air warning (from 20 s left the OXYGEN tag shows seconds, turns stamp colour, flashes and beeps; faster from 10 s; only while diving). Hidden during MainMenu, Intro and AtBase (the crosshair stays). Inspector: RunState, Crosshair, cooldown ring colours, low air warning times and beep volume | changing anything |
 | **ResultsScreen** | the popup after a dive: why it ended (from GameFlow), salvage and deepest depth (from the RunState). Shown during Results and ReturningToBase | deciding anything (RETURN TO BASE only *asks* `GameFlow.ReturnToBase()`) |
 | **PauseMenu** | the pause menu page (RESUME, TUTORIAL, MAP, END DIVE), the tutorial page (which tutorial is picked, which are locked: their upgrade not owned in the Profile; the camera that films the picked tutorial's stage), the tutorial cards (the same page without the list: which card is showing, BACK / GOT IT / NEXT; the cards come from `GetTutorialCards()`), the intro. Pages shown while `GetPausePage()` is Menu / Tutorial / TutorialCard; the intro while the phase is Intro. Inspector: Tutorials, Profile, UpgradeTree | pausing, resuming, switching pages or ending anything (the keys are GameFlow's; the buttons only *ask* `Resume()`, `OpenPausePage()`, `ClosePausePage()`, `EndDiveEarly()`, `CloseIntro()`), changing the Profile, deciding which cards show when |
@@ -849,6 +851,11 @@ back toward the target.
   changes to **Hurt Hull Sprite** (`Art/Submarine/hurt_submarine_sprite.png`, same size and pivot as the normal
   art) and air leaks out of a crack. One threshold for both, so the sub looks damaged all at once; a refilled hull
   shows the normal art again.
+- **Deep lamps** (only looks, `Submarine.Visuals.cs`): the sub's five spotlights (`deepLamps`) are off at the
+  surface and brighten as it goes deeper: from `lampsOnDepth` (40 m) to fully on `lampsFadeDistance` (10 m) lower,
+  dimming the same way on the way up. Each lamp's full brightness is its own Intensity on the prefab. The warm
+  light in the viewport is not in the list, so it is always on. A new lamp that should only shine deep down must
+  be added to `deepLamps`.
 - Contact damage is detected by the **Submarine** (`OnCollisionEnter2D` + `OnCollisionStay2D`), which calls
   `enemy.TryAttack(sub, contactPoint)`. The enemy decides: not while stunned, once per `attackCooldown`,
   pushes the sub away from the contact point, then `RecoilAfterAttack` (crab bounces back, worm doesn't).
@@ -886,8 +893,28 @@ back toward the target.
 - The base is the surface of the world (water surface at y = 0): land, shore, the big sub, and the
   player's real Sub prefab sitting at the surface. The dive happens below. Nothing loads between base
   and dive, so the player never leaves the place: the launch is one seamless move.
-- Camera: three `CinemachineCamera`s. `ShoreView` and `LoadoutView` stand still (no target) and are
-  children of the `BaseScreen` object; `DiveCamera` follows the Sub. Switching view = raising one camera's
+- **Sky and fog at the base** (`BaseAtmosphere`, on the Base object): a gradient sky instead of the camera's flat
+  colour, and soft fog bands between the painted layers, so the far ones fade back and the menus and the sub stand
+  out (team decision: the layout stays, only the background changes). Each fog band sits between two layers by its
+  Sorting Order (far mountain -15, land strip -10, pier -6, sea surface -5): Far haze -12, Near haze -8, Water mist
+  -4. Drawn in code (no pictures), rebuilt from the Inspector settings and shown in the editor too; nothing is
+  saved in the scene. The fog sways slowly while playing.
+- **Shore lights** (`ShoreLights`, on the shore picture `surface_spawn`): each coloured bulb painted on the towers
+  gets a coloured 2D point light (it lights the tower, the fog and the sky) and a soft glow, twinkling gently. The
+  bulbs' places are typed in as pixels of `surface_spawn.png` (from its top-left): **if the artist moves a bulb in
+  the picture, change its Pixel too.** Made in code like the fog, shown in the editor, never saved in the scene.
+  The same component gives the house **warm, steady lights from its door and windows**: the picture shows the house
+  from the side, so they face left and right, out of sight. Each house light sits just past one edge of the house
+  (pixels again): a warm 2D light that spills onto the ground and a tall glow drawn **behind** the picture, so it
+  peeks out around the edge.
+- Camera: four `CinemachineCamera`s. `ShoreView`, `LoadoutView` and `SceneryView` stand still (no target) and are
+  children of the `BaseScreen` object; `DiveCamera` follows the Sub. `SceneryView` shows the shore to the left of
+  the sub (home) with no menus. It is **the first view when the game starts** (also behind the main menu and the
+  intro, and after a new journal); a paper arrow in the middle of its right edge (`paper_arrow_right.png`, "To the
+  Sub") glides to the shore view. A scene reloaded after a dive starts on the shore view instead, where the
+  sub came back (BaseScreen tells them apart by GameFlow's first phase: MainMenu or Intro = the game just started).
+  The shore view's arrow in the middle of its left edge (`paper_arrow.png`, "Back to Shore") goes back to the
+  scenery. It is optional: without it assigned, the game starts on the shore view and its arrow is hidden. Switching view = raising one camera's
   **Priority**; the `CinemachineBrain` blends position and zoom (Default Blend: Ease In Out). No camera script.
   The launch's blend (LoadoutView → DiveCamera, 5 s, about as long as the launch) is in the Custom Blends
   asset (`AimBlends`), so the camera eases onto the sub while it glides down instead of snapping to it.
@@ -1380,7 +1407,9 @@ Variety comes from each room having several combinations, not from the game fill
      don't show through each other. The same layers serve every depth: `DiveBackground` darkens the water and
      the tints with depth, and the far layers vanish into the water first. The water and the layers are lit by the 2D lights like the walls
      (the shader's Universal2D pass), scaled by `waterLight` and each layer's `lightAmount` (far layers low), so the
-     sub's lamps light what is close. At Global Light intensity 1 the colors are exactly as set.
+     sub's lamps light what is close. At Global Light intensity 1 the colors are exactly as set; the game scene's
+     Global Light 2D is at **0.7** (team decision: the whole world a little darker, so the shore's lights and the
+     sub's lamps stand out), which darkens every lit colour by the same amount.
   6. Atmosphere (no art): darkness that grows with depth, the sub's headlight, glowing props (2D lights),
      marine-snow particles (`DiveBackground`'s Snow Bands: fine specks behind the walls, a few big soft ones in
      front of everything, glowing specks deeper down; lit, so they shine in the sub's lamp).

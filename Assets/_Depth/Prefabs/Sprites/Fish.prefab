@@ -50,9 +50,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Depths.Enemies.Fish
   data: {fileID: 11400000, guid: 41089f050d8db9d458bf962972ef73a8, type: 2}
-  swimSpeed: 2
-  turnInterval: 3
-  startSwimmingRight: 1
   artParts:
   - renderer: {fileID: 2276507768586706476}
     idleFrames:
@@ -64,6 +61,10 @@ MonoBehaviour:
     extractedSprite: {fileID: 0}
   framesPerSecond: 8
   hurtTime: 0.2
+  hurtColor: {r: 1, g: 0.45, b: 0.45, a: 1}
+  swimSpeed: 2
+  turnInterval: 3
+  startSwimmingRight: 1
 --- !u!50 &7047063126126830673
 Rigidbody2D:
   serializedVersion: 5

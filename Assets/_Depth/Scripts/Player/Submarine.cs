@@ -4,6 +4,7 @@ using Depths.Core;
 using Depths.Progression;
 using Unity.Cinemachine;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.Serialization;
 
 namespace Depths.Player
@@ -39,7 +40,8 @@ namespace Depths.Player
     ///   - Submarine.Visuals.cs   the hull faces where it moves (on the rope: away from the creature while pulling)
     ///                            and shakes while pulling hard; it blinks after a hit; a dash leaves fading
     ///                            afterimages of the hull; bubbles (propeller, dodge, leak when the hull is low)
-    ///                            and hull shards (hits, destruction); HUD-only values (depth).
+    ///                            and hull shards (hits, destruction); the deep lamps (the spotlights switch on
+    ///                            only deep down); HUD-only values (depth).
     ///   - Submarine.Cheats.cs    testing only: the hooks the DevCheats panel uses (no damage, endless air, no
     ///                            cooldowns, refill, teleport, win the tug). Never called by game code.
     /// This file also applies the player's upgrades when a dive starts (StartRun → "Upgrades" section): the
@@ -238,6 +240,19 @@ namespace Depths.Player
         [SerializeField] private Color shardColor = new Color(0.85f, 0.88f, 0.9f);
         [SerializeField] private Color shardAccentColor = new Color(0.95f, 0.55f, 0.15f);
 
+        [Header("Lamps")]
+        [Tooltip("The lamps that only shine deep down (the spotlights): off at the surface, they come on as the sub " +
+                 "goes deeper. Lights under the sub that are NOT in this list (the warm light in the viewport) are " +
+                 "always on. Each lamp's full brightness is its own Intensity, as set on the prefab.")]
+        [SerializeField] private Light2D[] deepLamps;
+
+        [Tooltip("The depth, in metres, where the deep lamps start to come on (1 unit = 1 metre; the surface is 0).")]
+        [SerializeField] private float lampsOnDepth = 40f;
+
+        [Tooltip("How many metres deeper than Lamps On Depth they are fully on. They brighten smoothly in between, " +
+                 "and dim the same way when the sub comes back up.")]
+        [SerializeField] private float lampsFadeDistance = 10f;
+
         [Header("Audio Non-Constant")]
         [SerializeField] private AudioSource sfxSource;
 
@@ -310,6 +325,7 @@ namespace Depths.Player
         private bool attachmentsMirrored;            // Visuals; true while they are set up for facing left
         private ParticleSystem bubbleSystem;         // Visuals; every bubble the sub makes (propeller, dodge, hits, leak)
         private ParticleSystem shardSystem;          // Visuals; the hull shards hits knock off
+        private float[] deepLampIntensities;         // Visuals; each deep lamp's full brightness, as set on the prefab
         private float thrusterBubblesOwed;           // Visuals; propeller bubbles due but not made yet (a fraction each frame)
         private float leakBubblesOwed;               // Visuals; the same for the leak
         private bool underwaterLastFrame;            // Visuals; was the hull below the sea surface last frame (for the splash)
@@ -345,6 +361,7 @@ namespace Depths.Player
             RememberHullAttachments();         // Submarine.Visuals.cs
             CreateDashAfterimages();           // Submarine.Visuals.cs
             CreateBubblesAndShards();          // Submarine.Visuals.cs
+            RememberDeepLamps();               // Submarine.Visuals.cs
 
             CheckWeaponSetup();               // Submarine.Weapons.cs
             ResetWeaponSelection();            // Submarine.Weapons.cs; shows the first stun weapon on the turret
@@ -411,6 +428,7 @@ namespace Depths.Player
             UpdateHullFlash();                 // Submarine.Visuals.cs
             UpdateDamageBlink();               // Submarine.Visuals.cs
             UpdateBubbles();                   // Submarine.Visuals.cs
+            UpdateDeepLamps();                 // Submarine.Visuals.cs
         }
 
         // Called by Unity on the first physics step the sub touches another collider.

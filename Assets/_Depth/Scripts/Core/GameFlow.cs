@@ -94,7 +94,7 @@ namespace Depths.Core
     /// How the others relate to it (knowledge only points one way: screens → GameFlow → Submarine, DiveExit):
     ///   - MainMenu:      shown during MainMenu (then plays its leaving animation). "Continue the dive" asks for
     ///                    ContinueFromMainMenu(), "Tear them out" for StartNewJournal(), Quit for QuitGame().
-    ///   - BaseScreen:    shown only while AtBase (hidden behind the main menu and the intro, its shore camera already on).
+    ///   - BaseScreen:    shown only while AtBase (hidden behind the main menu and the intro, its starting view's camera already on: the scenery at game start).
     ///                    Its START DIVING button asks for StartDive(), its upgrade page's BUY for BuyUpgrade(),
     ///                    its shore view's BACK for ReturnToMainMenu().
     ///   - Hud:           hidden during MainMenu, Intro and AtBase (shown while paused).

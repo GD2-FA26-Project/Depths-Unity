@@ -286,6 +286,7 @@ MonoBehaviour:
     extractedSprite: {fileID: 0}
   framesPerSecond: 8
   hurtTime: 0.2
+  hurtColor: {r: 1, g: 0.45, b: 0.45, a: 1}
 --- !u!1001 &409740551161012749
 PrefabInstance:
   m_ObjectHideFlags: 0
