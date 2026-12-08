@@ -157,8 +157,8 @@ namespace Depths.Enemies
         // The layer of the rock (see the Walls section).
         private const string WallsLayerName = "Walls";
 
-        // Falling apart: how close a part may come to the rock before it stops, in units.
-        private const float SinkContactGap = 0.02f;
+        // On the rope and falling apart: how close a part may come to the rock before it stops, in units.
+        private const float WallContactGap = 0.02f;
 
         // Falling apart: how much the ends are drawn in while it sags, as a share of Limp Sag.
         private const float LimpDrawIn = 0.25f;
@@ -172,7 +172,7 @@ namespace Depths.Enemies
         private Rigidbody2D[] segments;          // the parts behind the head, in order (body..., tail)
         private Collider2D[] partColliders;      // every part's own collider, head first (not the cores)
         private int wallMask;                    // the Walls layer, for IsAnyPartInWall
-        private readonly List<RaycastHit2D> wallHits = new List<RaycastHit2D>();   // MovePartUnlessWall's results
+        private readonly List<RaycastHit2D> wallHits = new List<RaycastHit2D>();   // CastToWall's results
 
         // Falling apart (after extraction), one entry per part, head first.
         private float sinkTime;                  // seconds since extraction
@@ -250,21 +250,24 @@ namespace Depths.Enemies
             swimmingOnRope = false; // Ended while swimming: the trail is already right.
 
             RecordTrail();
-            MoveSegments();
+            MoveSegments(false); // Swimming free: through walls.
         }
 
         // ---------------------------------------------------------------- Walls
         //
         // A worm swims THROUGH walls (team decision: its maneuvers look good that way, and bumping along rock
-        // would look stupid). That works because the head is Kinematic, which walls don't stop. Only a stunned
-        // worm must stay out of rock, or its core can't be reached (the claw hits the wall first):
+        // would look stupid). That works because the head is Kinematic, which walls don't stop. Once stunned, it
+        // stays out of rock until it dies (team decision), or its core can't be reached (the claw hits the wall
+        // first) and the tug would drag it through rock:
         //   - stunned with any part in a wall: it keeps gliding, Kinematic, turning toward the sub (who is in open
         //     water), until the whole worm is out of the rock;
         //   - stunned and clear: the head is Dynamic, so hits push it around but walls stop it, and the body
-        //     follows the head's path, so it stays out too.
-        // Every other state (swimming, on the rope, sinking after extraction) sets the head back to Kinematic.
-        // Falling apart after extraction is the exception to swimming through walls: every part stops on rock
-        // (see Falling apart).
+        //     follows the head's path, so it stays out too;
+        //   - on the rope: every part is Kinematic and placed exactly (walls and the sub mustn't shove it), so it
+        //     checks the walls itself (LimitMoveByWalls): a part stops at rock and slides along it. The duel's bar
+        //     still counts a pull into a wall (TugDuel);
+        //   - falling apart after extraction: every part stops on rock (MovePartUnlessWall).
+        // A part that is already inside rock (e.g. hooked while still gliding out) moves freely, so it can get out.
 
         // Sets whether walls stop the head: Kinematic passes through them, Dynamic is stopped.
         private void SetHeadPassesWalls(bool passesWalls)
@@ -295,6 +298,62 @@ namespace Depths.Enemies
         {
             Bounds bounds = partColliders[part].bounds;
             return Physics2D.OverlapCircle(bounds.center, bounds.extents.x * 0.8f, wallMask) != null;
+        }
+
+        // How much of "move" a part (0 = the head) can make without going into rock: all of it if the way is clear
+        // or the part is already inside rock (so it can get out); otherwise up to the wall, then the rest of the
+        // move slides along the wall. Returns the move to make, in units.
+        private Vector2 LimitMoveByWalls(int part, Vector2 move)
+        {
+            if (move.sqrMagnitude <= 0f || IsPartInWall(part))
+            {
+                return move;
+            }
+
+            float hitDistance;
+            Vector2 wallNormal;
+            if (!CastToWall(part, move, out hitDistance, out wallNormal))
+            {
+                return move;
+            }
+
+            Vector2 upToWall = move.normalized * Mathf.Max(0f, hitDistance - WallContactGap);
+            Vector2 rest = move - upToWall;
+            Vector2 slide = rest - Vector2.Dot(rest, wallNormal) * wallNormal; // Only the part along the wall.
+            if (CastToWall(part, slide, out hitDistance, out wallNormal))
+            {
+                slide = slide.normalized * Mathf.Max(0f, hitDistance - WallContactGap); // A corner: up to it.
+            }
+            return upToWall + slide;
+        }
+
+        // Would this part (0 = the head) run into rock if it moved by "move"? Only rock it moves INTO counts, not
+        // rock it is moving away from. Returns true if it would, with how far it gets ("hitDistance") and which
+        // way the rock's surface faces ("wallNormal").
+        private bool CastToWall(int part, Vector2 move, out float hitDistance, out Vector2 wallNormal)
+        {
+            hitDistance = move.magnitude;
+            wallNormal = Vector2.zero;
+            if (hitDistance <= 0f)
+            {
+                return false;
+            }
+
+            Vector2 direction = move / hitDistance;
+            ContactFilter2D onlyWalls = new ContactFilter2D();
+            onlyWalls.SetLayerMask(wallMask);
+            onlyWalls.useTriggers = false;
+            int hits = partColliders[part].Cast(direction, onlyWalls, wallHits, hitDistance + WallContactGap);
+            for (int i = 0; i < hits; i++)
+            {
+                if (Vector2.Dot(direction, wallHits[i].normal) < 0f)
+                {
+                    hitDistance = wallHits[i].distance;
+                    wallNormal = wallHits[i].normal;
+                    return true;
+                }
+            }
+            return false;
         }
 
         // Stunned: glide out of any wall first (see the Walls section above), then lie limp like any enemy.
@@ -358,6 +417,7 @@ namespace Depths.Enemies
         protected override void TugMovement(Vector2 velocity, bool aiming, Vector2 aimPoint)
         {
             SetHeadPassesWalls(true); // The duel places the worm exactly; walls and the sub mustn't shove the head.
+                                      // It checks the walls itself instead (LimitMoveByWalls).
             if (!movingAsOnePiece && !swimmingOnRope)
             {
                 StartMovingAsOnePiece(); // The first step of a tug of war.
@@ -401,10 +461,13 @@ namespace Depths.Enemies
         }
 
         // Lined up: the hooked part moves by the duel's velocity, the rest lines up behind it toward "wanted".
+        // Every part stops at rock (LimitMoveByWalls), the hooked part first, so the rest line up behind where it
+        // really gets to.
         private void LineUpOnRope(Vector2 velocity, Vector2 wanted)
         {
             float step = Time.fixedDeltaTime;
-            Vector2 hookNext = GetPartBody(hookedPart).position + velocity * step;
+            Vector2 hookMove = LimitMoveByWalls(hookedPart, velocity * step);
+            Vector2 hookNext = GetPartBody(hookedPart).position + hookMove;
 
             tugAngle = Mathf.MoveTowardsAngle(tugAngle, DirectionToAngle(wanted), TugTurnSpeed * step);
             tugStraightness = Mathf.MoveTowards(tugStraightness, 1f, TugStraightenSpeed * step);
@@ -414,14 +477,16 @@ namespace Depths.Enemies
             {
                 Vector2 onLine = towardHead * (segmentSpacing * (hookedPart - i));
                 Vector2 target = hookNext + Vector2.Lerp(tugStartShape[i], onLine, tugStraightness);
+                Rigidbody2D partBody = GetPartBody(i);
+                Vector2 move = i == hookedPart ? hookMove : LimitMoveByWalls(i, target - partBody.position);
 
                 if (i == 0)
                 {
-                    body.linearVelocity = (target - body.position) / step; // The head is the only Dynamic part.
+                    body.linearVelocity = move / step; // The head moves by its velocity; the other parts are placed.
                 }
                 else
                 {
-                    segments[i - 1].MovePosition(target);
+                    partBody.MovePosition(partBody.position + move);
                 }
             }
         }
@@ -461,11 +526,12 @@ namespace Depths.Enemies
             float maxTurn = swimSpeed * step / SwimTurnRadius * Mathf.Rad2Deg;
             float turn = Mathf.Clamp(turnLeft, -maxTurn, maxTurn);
             headingAngle += turn * 0.5f;
-            body.linearVelocity = AngleToDirection(headingAngle) * swimSpeed; // Along the middle of this bit of curve.
+            Vector2 move = AngleToDirection(headingAngle) * (swimSpeed * step); // Along the middle of this bit of curve.
+            body.linearVelocity = LimitMoveByWalls(0, move) / step;             // Stops at rock, slides along it.
             headingAngle += turn * 0.5f;
 
             RecordTrail();
-            MoveSegments();
+            MoveSegments(true); // The body follows the head's trail, and stops at rock too.
         }
 
         // How far the head still has to turn along its curve before it is on the straight line to "target", in
@@ -671,15 +737,11 @@ namespace Depths.Enemies
                 return true;
             }
 
-            if (!IsPartInWall(part))
+            float hitDistance;
+            Vector2 wallNormal;
+            if (!IsPartInWall(part) && CastToWall(part, move, out hitDistance, out wallNormal))
             {
-                ContactFilter2D onlyWalls = new ContactFilter2D();
-                onlyWalls.SetLayerMask(wallMask);
-                onlyWalls.useTriggers = false;
-                if (partColliders[part].Cast(move / distance, onlyWalls, wallHits, distance + SinkContactGap) > 0)
-                {
-                    return false;
-                }
+                return false;
             }
 
             Rigidbody2D partBody = GetPartBody(part);
@@ -842,13 +904,19 @@ namespace Depths.Enemies
 
         // Places every part on the trail, segmentSpacing behind the part in front of it,
         // and turns every part's art to face along the path.
-        private void MoveSegments()
+        // stayOutOfWalls: true on the rope, where a part stops at rock instead (see the Walls section); false when
+        // swimming free, through walls.
+        private void MoveSegments(bool stayOutOfWalls)
         {
             for (int i = 0; i < segments.Length; i++)
             {
                 Vector2 position = PointBehindHead(segmentSpacing * (i + 1));
                 Vector2 partInFront = PointBehindHead(segmentSpacing * i); // For the first part: the head.
 
+                if (stayOutOfWalls)
+                {
+                    position = segments[i].position + LimitMoveByWalls(i + 1, position - segments[i].position);
+                }
                 segments[i].MovePosition(position);
                 FaceDirection(partRenderers[i + 1], partInFront - position);
             }

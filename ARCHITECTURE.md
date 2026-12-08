@@ -818,13 +818,19 @@ back toward the target.
   like train cars. Any part's collider routes hits to the `Worm` through `GetComponentInParent`.
   Parts only rotate to face along the path; they are never flipped (team decision).
 - **The worm swims through walls** (team decision: its maneuvers look good that way, and the same maneuvers bumping
-  along rock would look stupid). A Kinematic head ignores walls, so swimming and the rope stay Kinematic.
-  Only a **stunned** worm must stay out of rock, because a core inside a wall can't be extracted (the claw hits the
-  wall first). `Worm.StunnedMovement` handles it:
+  along rock would look stupid). A Kinematic head ignores walls, so swimming stays Kinematic.
+  From the moment it is **stunned until it dies**, the worm stays out of rock (team decision): a core inside a wall
+  can't be extracted (the claw hits the wall first), and a worm dragged through rock on the rope looks wrong.
+  Stunned, `Worm.StunnedMovement` handles it:
   - any part in a wall (`IsAnyPartInWall`, Walls layer): it keeps gliding at `stunnedEscapeSpeed`, still Kinematic,
     turning toward the sub (who is in open water), until the whole worm is out;
   - clear of walls: the head is Dynamic, so hits push it around but walls stop it, and the body follows the head's
     path, so the parts and the core stay out too.
+  On the rope every part stays Kinematic and placed exactly (walls and the sub mustn't shove it), so each step it
+  checks the walls itself (`LimitMoveByWalls`, a cast of the part's collider): a part stops at rock and the rest of
+  its move slides along the wall, lined up (the hooked part first, the rest behind where it really got to) or
+  swimming (the head, and the body on its trail). The bar still counts a pull into a wall between the worm and the
+  sub (`TugDuel`). A part already inside rock when the tug starts moves freely until it is out.
   Every other movement hook sets the head back to Kinematic (`SetHeadPassesWalls`). After extraction the dead
   worm stays out of rock too: each falling part checks the walls itself (`MovePartUnlessWall`).
 - Worm on the rope is lined up: the trail is not used. The duel moves back and forth along one line, so the trail
