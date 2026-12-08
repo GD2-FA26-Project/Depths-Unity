@@ -241,6 +241,13 @@ MonoBehaviour:
   sprite2: {fileID: 7473321844736632140, guid: ce79807eea711b14688476e4a0dbecdd, type: 3}
   sprite3: {fileID: 3756024000870828355, guid: 0d56b607414d036469788bde1f1b1311, type: 3}
   stunnedSprite: {fileID: 6544833753974584268, guid: def37f2332885f44095e40460b36f087, type: 3}
+  numDaggers: 4
+  daggerPrefab: {fileID: 8848175842497615809, guid: c96f3c02ef52746ae948db26e0c22f29, type: 3}
+  spikePrefab: {fileID: 7404300241611539906, guid: 7ab33071ac2174c539e9f34b702dcff0, type: 3}
+  daggerPivot: {fileID: 3456949265465553792}
+  daggerLength: 10
+  spikeDistance: 10
+  daggerRotationSpeed: 20
 --- !u!82 &4159701082880243919
 AudioSource:
   m_ObjectHideFlags: 0
