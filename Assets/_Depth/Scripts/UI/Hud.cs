@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Depths.Combat;
 using Depths.Core;
 using Depths.Player;
@@ -11,9 +12,17 @@ namespace Depths.UI
     /// THE DIVE HUD: hull, salvage, depth, weapon slots, dash, oxygen and the extraction meter. Also the mouse
     /// pointer: the crosshair (Art/UI/cursor.png) replaces the system's arrow for the whole game, menus too.
     ///
-    /// Owns: showing the RunState's values (read every frame), setting the mouse pointer once at the start, and the
-    ///       low air warning (the OXYGEN tag turns stamp colour, shows the seconds left, blinks and beeps).
-    /// Never does: change the game. It only reads the RunState and GameFlow's phase.
+    /// Owns: showing the RunState's values (read every frame), setting the mouse pointer once at the start, the
+    ///       low air warning (the OXYGEN tag turns stamp colour, shows the seconds left, blinks and beeps) and the new
+    ///       creature log page tag.
+    /// Never does: change the game. It only reads the RunState, GameFlow's phase, and asks GameFlow whether a
+    ///       creature's page was unlocked before (HasCreaturePage). Unlocking pages is GameFlow's (at the dive's end).
+    ///
+    /// New creature log page tag: the first time ever a creature's core is extracted (it lands in the RunState's
+    /// Extracted Creatures and GameFlow says its page wasn't unlocked before), a paper tag slides in under the
+    /// salvage tag: the creature drawn in a small window (CreatureDrawing), its number in the log and its name, and
+    /// a NEW stamp. It stays New Page Seconds of game time (so it waits while the world is frozen behind a tutorial
+    /// card), then slides out. Two at once show one after the other. Needs the CreatureLog asset (Creature Log).
     ///
     /// Low air warning: from Low Air Seconds left (20) the OXYGEN tag shows seconds instead of percent, turns stamp
     /// colour and beeps every Low Air Beep Interval; from Critical Air Seconds left (10) it beeps faster. The tag
@@ -32,7 +41,7 @@ namespace Depths.UI
     /// by the names given in Hud.uxml (the constants below) and fills in their values.
     ///
     /// Setup: a GameObject with a UIDocument (Source Asset = Hud.uxml, Panel Settings assigned)
-    /// and this component with the RunState asset assigned. The scene also needs a GameFlow.
+    /// and this component with the RunState and CreatureLog assets assigned. The scene also needs a GameFlow.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     public class Hud : MonoBehaviour
@@ -55,6 +64,16 @@ namespace Depths.UI
         [Tooltip("How thick the filled line is, in pixels (at the 1920x1080 reference size). The track is a bit thicker.")]
         [Min(1f)]
         [SerializeField] private float ringLineWidth = 4f;
+
+        [Header("New creature log page tag")]
+        [Tooltip("The CreatureLog asset (_Depth/Data/CreatureLog): the creature's picture, number and name on the " +
+                 "tag. Empty = no tag.")]
+        [SerializeField] private CreatureLog creatureLog;
+
+        [Tooltip("Seconds the tag stays in (game time, so not while the world is frozen), not counting its slide " +
+                 "in and out.")]
+        [Min(0.5f)]
+        [SerializeField] private float newPageSeconds = 3f;
 
         [Header("Low air warning")]
         [Tooltip("Seconds of air left when the warning starts: the OXYGEN tag shows seconds, turns stamp colour, " +
@@ -98,6 +117,10 @@ namespace Depths.UI
         private const string StunCardName = "stun-card-";             // + index: "stun-card-0", "stun-card-1"; one per Submarine.WeaponsPerSlot
         private const string ExtractionCardName = "extraction-card-"; // + index: "extraction-card-0", "extraction-card-1"
         private const string CooldownRingName = "cooldown-ring";
+        private const string NewPageTagName = "new-page-tag";
+        private const string NewPageThumbName = "new-page-thumb";
+        private const string NewPageNumberName = "new-page-number";
+        private const string NewPageNameName = "new-page-name";
 
         // Class names in Hud.uss: the parts of a weapon card this script finds by class, and the classes it sets.
         private const string CardPictureClass = "weapon-card-picture";
@@ -127,6 +150,12 @@ namespace Depths.UI
         private const string OxygenLowClass = "oxygen-panel--low";
         private const string OxygenFlashClass = "oxygen-panel--flash";
 
+        // The class Hud.uss uses to slide the new creature log page tag in (without it, it's off the right edge).
+        private const string NewPageShownClass = "new-page-tag--shown";
+
+        // Seconds between one tag sliding out and the next sliding in (the .new-page-tag transition in Hud.uss).
+        private const float NewPageSlideSeconds = 0.35f;
+
         // The beep's file name in a Resources folder, without .wav.
         private const string LowAirBeepClipName = "Low_Air_Beep";
 
@@ -150,6 +179,14 @@ namespace Depths.UI
         private SlotCards extractionSlot;
         private VisualElement cooldownRing;
         private float ringCharge = 1f;    // what the ring shows: 0 = just fired, 1 = ready
+        private VisualElement newPageTag;
+        private VisualElement newPageThumb;
+        private Label newPageNumberLabel;
+        private Label newPageNameLabel;
+        private int checkedExtractions;                         // how many of run.ExtractedCreatures were checked
+        private List<int> newPagesWaiting = new List<int>();    // creatures (index in the log) whose tag is still to show
+        private bool newPageShowing;                            // the tag is in (or sliding in)
+        private float newPageChangeTime;                        // a Time.time: when it slides out, or the next may slide in
 
         // One weapon slot on the HUD: a stack of cards, one per weapon of the slot.
         private class SlotCards
@@ -194,6 +231,11 @@ namespace Depths.UI
 
             cooldownRing = root.Q<VisualElement>(CooldownRingName);
             cooldownRing.generateVisualContent += DrawCooldownRing;
+
+            newPageTag = root.Q<VisualElement>(NewPageTagName);
+            newPageThumb = root.Q<VisualElement>(NewPageThumbName);
+            newPageNumberLabel = root.Q<Label>(NewPageNumberName);
+            newPageNameLabel = root.Q<Label>(NewPageNameName);
         }
 
         private void OnDisable()
@@ -265,6 +307,7 @@ namespace Depths.UI
             ShowCooldownRing();
             ShowExtraction();
             ShowDodge();
+            ShowNewCreaturePage();
         }
 
         // ---------------------------------------------------------------- Each part of the HUD
@@ -560,6 +603,83 @@ namespace Depths.UI
         // ---------------------------------------------------------------- Helpers
 
         // value / max as 0 - 100. Returns 0 if max is 0 (e.g. before the dive has started).
+        // ---------------------------------------------------------------- New creature log page
+
+        // Checks the creatures extracted since the last frame: one whose page wasn't unlocked before gets a tag. Then
+        // slides the tag: in for New Page Seconds, out, and the next waiting one in.
+        private void ShowNewCreaturePage()
+        {
+            if (creatureLog == null)
+            {
+                return;
+            }
+
+            // A new dive cleared the list: check it from the start again.
+            if (run.ExtractedCreatures.Count < checkedExtractions)
+            {
+                checkedExtractions = 0;
+            }
+            while (checkedExtractions < run.ExtractedCreatures.Count)
+            {
+                string creatureId = run.ExtractedCreatures[checkedExtractions];
+                checkedExtractions++;
+                int index = FindCreature(creatureId);
+                if (index >= 0 && !GameFlow.Current.HasCreaturePage(creatureId))
+                {
+                    newPagesWaiting.Add(index);
+                }
+            }
+
+            if (Time.time < newPageChangeTime)
+            {
+                return;
+            }
+
+            if (newPageShowing)
+            {
+                newPageTag.RemoveFromClassList(NewPageShownClass);
+                newPageShowing = false;
+                newPageChangeTime = Time.time + NewPageSlideSeconds;   // fully out before the next one comes in
+                return;
+            }
+
+            if (newPagesWaiting.Count > 0)
+            {
+                FillNewPageTag(newPagesWaiting[0]);
+                newPagesWaiting.RemoveAt(0);
+                newPageTag.AddToClassList(NewPageShownClass);
+                newPageShowing = true;
+                newPageChangeTime = Time.time + NewPageSlideSeconds + newPageSeconds;
+            }
+        }
+
+        // Puts a creature on the tag: its first pictures in the small window, "No. 3 in the creature log", its name.
+        private void FillNewPageTag(int index)
+        {
+            Creature creature = creatureLog.creatures[index];
+            newPageNumberLabel.text = "No. " + (index + 1) + " in the creature log";
+            newPageNameLabel.text = creature.displayName;
+
+            newPageThumb.Clear();
+            if (creature.animations.Count > 0)
+            {
+                CreatureDrawing.DrawParts(newPageThumb, creature, creature.animations[0]);
+            }
+        }
+
+        // The creature's place in the log (0 = No. 1), or -1 if the log has no creature with this id.
+        private int FindCreature(string creatureId)
+        {
+            for (int i = 0; i < creatureLog.creatures.Count; i++)
+            {
+                if (creatureLog.creatures[i].id == creatureId)
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
         private static float Percent(float value, float max)
         {
             if (max <= 0f)

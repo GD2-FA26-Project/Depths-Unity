@@ -25,6 +25,8 @@
                     </ui:Button>
                     <ui:Button name="creature-log-button" text="Creature Log" class="side-button">
                         <ui:VisualElement class="tape tape--right" picking-mode="Ignore" />
+                        <!-- Shown while a creature log page hasn't been looked at yet (BaseScreen.cs). -->
+                        <ui:Label name="creature-log-new-stamp" text="NEW" class="new-stamp creature-log-new-stamp" picking-mode="Ignore" />
                     </ui:Button>
                 </ui:VisualElement>
                 <ui:Button name="go-diving-button" text="Go Diving" class="dive-button">
@@ -174,26 +176,29 @@
         </ui:VisualElement>
 
         <!-- Creature log page: opened by CREATURE LOG on the shore view. Laid out like the pause menu's tutorial page.
-             Left: one big card per creature of the CreatureLog asset (BaseScreen.cs fills creature-list: its picture
-             and name; a locked one shows a black shape and ???). Right: the picked creature: its animation in the
-             window (BaseScreen.cs puts one element per drawn part in creature-stage and flips their pictures), the
-             paper arrow beside it to play its next animation (only when it has more than one), the animation's
-             name under the window, then the journal note: its number, its name and its notes.
-             CHANGE CHECKLIST: the window's size is also in BaseScreen.cs (CreatureStageWidth / Height): see
-             .creature-stage in Base.uss. -->
+             Header: the title, and under it how many creatures are studied (right-aligned with the list's cards).
+             Left: one big card per creature of the CreatureLog asset (BaseScreen.cs fills creature-list: its small
+             window and name; a locked one shows a black shape and ???). Right, top: the picked creature's animation in
+             the window (BaseScreen.cs puts one element per drawn part in creature-stage and flips their pictures), a
+             small paper arrow inside the window's right edge to play its next animation (only when it has more than
+             one), the animation's name under the window; beside the window, its stats from its EnemyData
+             (BaseScreen.cs fills creature-stats-rows). Right, bottom: the journal note: its number, its name, its
+             notes (they scroll when long).
+             CHANGE CHECKLIST: the window and the cards' small windows are 16:9, like CreatureDrawing.WindowAspect
+             (see .creature-stage in Base.uss). -->
         <ui:VisualElement name="creature-log-page" class="picker-screen">
             <ui:VisualElement class="creature-log-panel">
                 <ui:VisualElement class="tape tape--left" picking-mode="Ignore" />
                 <ui:VisualElement class="tape tape--right" picking-mode="Ignore" />
-                <ui:VisualElement class="upgrades-header">
-                    <ui:Label text="Creature Log" class="picker-title" />
-                    <ui:VisualElement class="upgrades-header-right">
-                        <ui:VisualElement class="upgrades-stat">
+                <ui:VisualElement class="creature-log-header">
+                    <ui:VisualElement class="creature-log-title-block">
+                        <ui:Label text="Creature Log" class="picker-title" />
+                        <ui:VisualElement class="upgrades-stat creature-log-count-row">
                             <ui:Label text="Studied" class="upgrades-stat-caption" />
                             <ui:Label name="creature-log-count" text="0 / 6" class="upgrades-stat-number" />
                         </ui:VisualElement>
-                        <ui:Button name="creature-log-close-button" text="X" class="picker-close-button" />
                     </ui:VisualElement>
+                    <ui:Button name="creature-log-close-button" text="X" class="picker-close-button" />
                 </ui:VisualElement>
 
                 <ui:VisualElement class="creature-log-body">
@@ -204,10 +209,15 @@
                             <ui:VisualElement class="creature-stage-column">
                                 <ui:VisualElement name="creature-stage" class="creature-stage">
                                     <ui:VisualElement name="creature-stage-lock" class="creature-stage-lock" picking-mode="Ignore" />
+                                    <ui:Button name="creature-next-animation-button" class="creature-arrow" />
                                 </ui:VisualElement>
                                 <ui:Label name="creature-animation-name" text="Idle" class="creature-animation-name" />
                             </ui:VisualElement>
-                            <ui:Button name="creature-next-animation-button" text="Attack" class="creature-arrow" />
+
+                            <ui:VisualElement class="creature-stats">
+                                <ui:Label text="FIELD NOTES" class="creature-stats-heading" />
+                                <ui:VisualElement name="creature-stats-rows" />
+                            </ui:VisualElement>
                         </ui:VisualElement>
 
                         <ui:VisualElement class="creature-note">

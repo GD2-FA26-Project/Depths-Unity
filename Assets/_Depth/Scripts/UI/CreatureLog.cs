@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Depths.Enemies;
 using UnityEngine;
 
 namespace Depths.UI
@@ -22,7 +23,42 @@ namespace Depths.UI
     }
 
     /// <summary>
-    /// One animation of a creature in the log ("Idle", "Attack"): its parts and how fast it plays.
+    /// What an animation fires in the log's window, like the coral's bullets in its Attack. Each time the animation
+    /// reaches Fire On Frame, one shot leaves Start and flies straight out of the window.
+    /// An animation without a Picture fires nothing (most of them).
+    /// </summary>
+    [Serializable]
+    public class CreatureShot
+    {
+        [Tooltip("The shot's picture, e.g. Art/Projectiles/enemy projectile (the coral's bullet). It is drawn at " +
+                 "the creature's Picture Size, so a picture from the same 600 x 600 images keeps its size in the " +
+                 "game. Empty = this animation fires nothing.")]
+        public Sprite picture;
+
+        [Tooltip("The picture of the animation's first part the shot leaves on (0 = its first picture). It fires " +
+                 "each time the animation loops through it.")]
+        [Min(0)]
+        public int fireOnFrame;
+
+        [Tooltip("Where the shot starts, measured like a part's Offset: in picture sizes from the window's centre " +
+                 "(x right, y up). (0, 0) = the window's centre.")]
+        public Vector2 start = Vector2.zero;
+
+        [Tooltip("Which way it flies, in degrees: 0 = right, 90 = up, 180 = left.")]
+        public float angle = 30f;
+
+        [Tooltip("Each shot flies up to this many degrees off Angle, at random (like the enemy's aim error).")]
+        [Min(0f)]
+        public float aimError = 15f;
+
+        [Tooltip("How fast it flies, in picture sizes per second. A 600 x 600 picture is 6 m in the game, so a " +
+                 "bullet of 3 m/s (the coral's) is 0.5.")]
+        [Min(0.01f)]
+        public float speed = 0.5f;
+    }
+
+    /// <summary>
+    /// One animation of a creature in the log ("Idle", "Attack"): its parts, how fast it plays and what it fires.
     /// </summary>
     [Serializable]
     public class CreatureAnimation
@@ -37,10 +73,13 @@ namespace Depths.UI
         [Tooltip("The drawn parts, drawn in this order: the last one is on top (for the worm: the tail first, the " +
                  "head last).")]
         public List<CreaturePart> parts = new List<CreaturePart>();
+
+        [Tooltip("What it fires while it plays, e.g. the coral's bullets in its Attack. No Picture = nothing.")]
+        public CreatureShot shot = new CreatureShot();
     }
 
     /// <summary>
-    /// One creature's page in the log: its id, name, notes and animations.
+    /// One creature's page in the log: its id, name, notes, stats and animations.
     /// </summary>
     [Serializable]
     public class Creature
@@ -56,6 +95,11 @@ namespace Depths.UI
         [TextArea(4, 12)]
         public string description = "";
 
+        [Tooltip("The species' EnemyData asset (Data/Enemies): its Field Notes beside the window (toughness, speed, " +
+                 "touch damage, which claw, what its core is worth) are read from it, so they always match the game. " +
+                 "Empty = no stats.")]
+        public EnemyData stats;
+
         [Tooltip("How big each picture is drawn, in window heights: 1 = as tall as the window. The art is drawn " +
                  "inside 600 x 600 pictures with empty space around it, so a small creature needs more (the fish " +
                  "about 2.4), one that fills its picture about 1.")]
@@ -63,7 +107,7 @@ namespace Depths.UI
         public float pictureSize = 1f;
 
         [Tooltip("Its animations. The first one plays when its page opens (its idle), and its first pictures are " +
-                 "the small window on its card in the list. The arrow beside the window goes to the next one. " +
+                 "the small window on its card in the list. The arrow inside the window goes to the next one. " +
                  "One animation = no arrow.")]
         public List<CreatureAnimation> animations = new List<CreatureAnimation>();
     }
@@ -74,6 +118,8 @@ namespace Depths.UI
     ///
     /// To change...
     ///   - a creature's name, notes, pictures or animations:  its entry in the asset (Inspector).
+    ///   - what an animation fires (the coral's bullets):     the animation's Shot, in the asset.
+    ///   - a creature's stats:                                 its EnemyData asset (the entry's Stats field points to it).
     ///   - the order, or add one:                              the list in the asset. A new creature also needs its
     ///                                                         id typed in its species' EnemyData (Creature Log Id).
     ///   - how the page looks:                                 Base.uxml (creature-log-page) and Base.uss.

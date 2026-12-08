@@ -17,11 +17,12 @@ the list on the left, the picked creature on the right.
 
 | Part | What it shows |
 |---|---|
-| **Header** | "Creature Log", and how many are studied, e.g. **Studied 3 / 6** |
+| **Header** | "Creature Log", and under it how many are studied, e.g. **Studied 3 / 6**, lined up with the right edge of the cards |
 | **The list** | One **big card** per creature: there are only six, so each card has room for a small window with the creature in it, its number ("No. 3") and its name |
 | **The window** | The picked creature's animation, smaller than the tutorial page's: here the notes matter too. Its idle plays when the page opens, and the animation's name ("IDLE") is written under the window |
-| **The arrow** | A paper arrow to the right of the window, for a creature with more than one animation. It carries the next animation's name ("Attack"); clicking it plays that one, and clicking again goes back |
-| **The note** | "SPECIMEN No. 3", the creature's name, and the researcher's notes about it. Long notes scroll inside the note, so the page never changes size |
+| **The arrow** | A small paper arrow inside the window's right edge, for a creature with more than one animation. Clicking it plays the next one (the name under the window changes to "ATTACK"), and clicking again goes back |
+| **Field notes** | Beside the window: the creature's **Toughness**, **Speed**, **Touch damage**, the **Tool requirement** (which claw extracts it), and what its **Core** is worth (section 3) |
+| **The note** | "SPECIMEN No. 3", the creature's name, big and in the stamp colour, and the researcher's notes about it. Long notes scroll inside the note, so the page never changes size |
 
 ## 2. Locked until extracted
 
@@ -46,14 +47,32 @@ The names and notes are the researcher's journal entries from the design documen
 | No. | Creature | Unlocked by extracting | Animations |
 |---|---|---|---|
 | 1 | Fish | the fish | Idle |
-| 2 | Coral | the coral | Idle |
+| 2 | Coral | the coral | Idle, **Attack** |
 | 3 | Worm | the worm | Idle |
 | 4 | Crab | the crab | Idle |
-| 5 | Sea Pig | the Crawler | Idle, **Attack** |
+| 5 | Crawler | the Crawler | Idle, **Attack** |
 | 6 | Ancient Lionfish | the boss | Idle |
 
-The **Sea Pig** is the Crawler from [the Crawler dev log](../2026-12-08-Crawler/DEVLOG_Crawler.md). Its Attack
-is its leap, played as the artist drew it: it crouches, jumps up the window and lands upside down on a ceiling.
+The **Coral**'s Attack is its shot: it swells up, its trunk glows, and a bullet flies out of the glow and off the
+window, the same bullet picture it fires in the dive, at the same speed. One shot every 1.25 seconds, each a little
+off its line (up to 15 degrees, like its aim in the dive), so no two look the same.
+
+The **Crawler** is the one from [the Crawler dev log](../2026-12-08-Crawler/DEVLOG_Crawler.md) (its notes call it a
+sea pig). Its Attack is its leap, played as the artist drew it: it crouches, jumps up the window and lands upside down on a ceiling.
+
+### Field notes
+
+The numbers beside the window are read from each creature's enemy data, so they always match the game:
+
+| Stat | From | Example |
+|---|---|---|
+| **Toughness** | how much stun knocks it out (Stun Threshold) | Fish 24, Crawler 65, Lionfish 400 |
+| **Speed** | its top speed (Move Speed) | Worm 6 m/s; the coral and the lionfish "Stationary" |
+| **Touch damage** | hull lost when it touches the sub (Contact Damage) | Crawler 25; the fish "Peace and Love" |
+| **Tool requirement** | which claw extracts it | Harpoon or Hook |
+| **Core worth** | the salvage its core brings back | Fish 3, Lionfish 300 |
+
+A locked creature shows **???** for each of them.
 
 ## 4. How the animations are drawn
 
@@ -76,19 +95,61 @@ Everything about the pages is in one asset, `Data/CreatureLog/CreatureLog.asset`
 | **Id** | What the save file remembers it by (`fish`, `coral`, `worm`, `crab`, `seapig`, `lionfish`) |
 | **Display Name** | The name once unlocked |
 | **Description** | The notes. An empty line starts a new paragraph (the lionfish has two) |
+| **Stats** | The creature's enemy data, where the field notes are read from |
 | **Picture Size** | How big the creature is drawn. Most of the art sits small in the middle of a big picture, so a small creature needs more (Fish 2.4, Worm 2.2), one that fills its picture about 1 |
 | **Animations** | Each with a name, a speed and its parts: the pictures, and an **Offset** to move art that is drawn off-centre (the coral is drawn low in its picture, so it is raised) |
+| **Shot** (in an animation) | What it fires: the **Picture**, the picture it fires on (**Fire On Frame**), where it starts (**Start**, measured like Offset), which way it flies (**Angle**, 0 = right, 90 = up), how far off that line a shot may go (**Aim Error**) and its **Speed**. No Picture = no shots |
 
 Which creature unlocks which page is the new **Creature Log Id** field on each enemy's data
 (`Data/Enemies/...asset`).
 
-To add the arrow to another creature, give it a second animation in the asset. The coral, for example, already has
-attack frames for its shot.
+To add the arrow to another creature, give it a second animation in the asset.
 
-## 6. Testing
+The coral's Attack plays its three attack pictures and then rests on its idle picture for seven more, so it fires
+once per loop instead of without a break: the rest is the idle picture listed seven times. Fewer of them fire faster.
+
+## 6. Telling the player about a new page
+
+A new page shouldn't wait for the player to wander into the log, so it's pointed out twice: once in the dive, the
+moment it happens, and once at the base, until the page has been read.
+
+### In the dive: the new page tag
+
+The **first time ever** a creature's core comes out, a small paper tag slides in from the right edge, just under the
+salvage and depth tag:
+
+| Part | What it shows |
+|---|---|
+| **The window** | The creature, drawn exactly like its card's small window in the log |
+| **The text** | "No. 3 in the creature log", and the creature's name under it |
+| **The stamp** | A rust **NEW** stamp on the tag's top right corner |
+
+It stays **3 seconds** and slides back out. It sits at the screen's edge like the other HUD tags, so it doesn't
+cover the tug of war. Some details:
+
+- **Only the first time.** Extracting a second worm, in this dive or a later one, shows nothing.
+- **It waits while the game is frozen.** If a tutorial card freezes the world right after the extraction, the tag's
+  3 seconds stop counting until the game goes on, so it isn't missed behind the card.
+- **Two at once** (two new creatures extracted close together) show one after the other.
+- The page is still only saved when the dive ends (section 2): the tag only says what the save will hold.
+
+### At the base: NEW stamps
+
+- **On the CREATURE LOG button**, a rust **NEW** stamp, while any unlocked page hasn't been looked at yet.
+- **On each such card** in the log, the same stamp.
+- **Opening the log goes to the first new page.** Picking a card takes its stamp off; when none are left, the button's
+  goes too.
+- **It's saved the moment a page is looked at**, so the stamps don't come back after quitting.
+
+Saves from before this change don't know which pages were read, so their pages start without stamps.
+
+## 7. Testing
 
 The F1 cheat panel has a new line, **L: Open every creature log page**. It unlocks all six and saves; the page shows
 them the next time it's opened. **B (Beat the boss)** now unlocks the lionfish's page too, like a real extraction.
+
+The six pages opened by **L** all start with a NEW stamp, which is a quick way to see the stamps. To see the dive's
+tag, delete the save file and extract a fish in a dive.
 
 To see the locked pages again, delete the save file (**Del** in the cheat panel).
 
@@ -96,10 +157,13 @@ To see the locked pages again, delete the save file (**Del** in the cheat panel)
 
 ## Still open
 
-- **Not played yet.** The page was checked only by building the code outside Unity. It needs one look in Play mode.
+- **Not played yet.** The page, the new page tag and the NEW stamps were checked only by building the code outside
+  Unity. They need one look in Play mode.
 - **One drag in Unity:** the CreatureLog asset goes into the **Creature Log** field of the **BaseScreen** prefab
   (until then the button stays greyed out), and into DevCheats' **Creature Log** field on the GameFlow prefab for
   the L cheat.
 - **Picture sizes are first guesses**, made from the pictures alone. Each creature should be checked in the window
   and its Picture Size or Offset adjusted.
+- **The tag's place** (140 px from the top, under the salvage tag) was worked out from the tag sizes, not seen.
+  If it overlaps the salvage tag, change `top` in `.new-page-tag` (Hud.uss).
 - **A screenshot of the page** for this log, once it has been played.

@@ -17,6 +17,7 @@ MonoBehaviour:
     displayName: Fish
     description: "A small specimen, which swims idly back and forth. It is biologically distinct from the fish of our lost home, and seems to be further transformed by the presence of its core. While the cores seem so clearly organic, it does not appear to be a part of the fish\u2019s natural physiology."
     pictureSize: 2.4
+    stats: {fileID: 11400000, guid: 41089f050d8db9d458bf962972ef73a8, type: 2}
     animations:
     - name: Idle
       framesPerSecond: 8
@@ -28,8 +29,9 @@ MonoBehaviour:
         offset: {x: 0, y: 0}
   - id: coral
     displayName: Coral
-    description: "A marine invertebrate that is stationary. Despite this, the coral of The Gorge is aggressive and launches projectiles. Upon further inspection, these projectiles are polyps, little pieces of the coral itself. I believe that it uses the power of its core to harden these polyps, which is why they can inflict serious damage."
+    description: A marine invertebrate that is stationary. Despite this, the coral of The Gorge is aggressive and launches projectiles. Upon further inspection, these projectiles are polyps, little pieces of the coral itself. I believe that it uses the power of its core to harden these polyps, which is why they can inflict serious damage.
     pictureSize: 1.5
+    stats: {fileID: 11400000, guid: 5a571136ac05e4e4788d9d713eb9a3b1, type: 2}
     animations:
     - name: Idle
       framesPerSecond: 8
@@ -37,10 +39,33 @@ MonoBehaviour:
       - frames:
         - {fileID: 21300000, guid: 2fd6d226b2d977a438733f2e20bbc21e, type: 3}
         offset: {x: 0, y: 0.2}
+    - name: Attack
+      framesPerSecond: 8
+      parts:
+      - frames:
+        - {fileID: 21300000, guid: 9a5a1fd9a5b8f294eb67fe0e1ab0fed5, type: 3}
+        - {fileID: 21300000, guid: f5f3dd48c13c5bd4dbb80b88ce4a6daf, type: 3}
+        - {fileID: 21300000, guid: a934cf299a201f5439ca5f27472ad5fe, type: 3}
+        - {fileID: 21300000, guid: 2fd6d226b2d977a438733f2e20bbc21e, type: 3}
+        - {fileID: 21300000, guid: 2fd6d226b2d977a438733f2e20bbc21e, type: 3}
+        - {fileID: 21300000, guid: 2fd6d226b2d977a438733f2e20bbc21e, type: 3}
+        - {fileID: 21300000, guid: 2fd6d226b2d977a438733f2e20bbc21e, type: 3}
+        - {fileID: 21300000, guid: 2fd6d226b2d977a438733f2e20bbc21e, type: 3}
+        - {fileID: 21300000, guid: 2fd6d226b2d977a438733f2e20bbc21e, type: 3}
+        - {fileID: 21300000, guid: 2fd6d226b2d977a438733f2e20bbc21e, type: 3}
+        offset: {x: 0, y: 0.2}
+      shot:
+        picture: {fileID: 21300000, guid: 2470ef0b04daee040b1db063a403294c, type: 3}
+        fireOnFrame: 2
+        start: {x: 0.03, y: 0.01}
+        angle: 35
+        aimError: 15
+        speed: 0.5
   - id: worm
     displayName: Worm
-    description: "A persistent predator of The Gorge. It chases me without mercy, and even attempts to attack while its core is being extracted. It also possesses the unique ability to phase through walls. This is both effective for surprise attacks as well as defensive maneuvers. An aggravating foe."
+    description: A persistent predator of The Gorge. It chases me without mercy, and even attempts to attack while its core is being extracted. It also possesses the unique ability to phase through walls. This is both effective for surprise attacks as well as defensive maneuvers. An aggravating foe.
     pictureSize: 2.2
+    stats: {fileID: 11400000, guid: 5aaa52fc36e24004db21a1908ca7f9c4, type: 2}
     animations:
     - name: Idle
       framesPerSecond: 8
@@ -70,6 +95,7 @@ MonoBehaviour:
     displayName: Crab
     description: "A massive crustacean that remains stationary until approached, where it will give chase. Like the worm, it becomes an even greater threat during extraction, where it will pull its massive body in every direction. It feels wrong to even call it a \u2018crab\u2019: The presence of the cores has clearly mutated it into something more. Long-term use of cores must be studied."
     pictureSize: 0.95
+    stats: {fileID: 11400000, guid: 76dfbe68e556ce34297378d6f165d908, type: 2}
     animations:
     - name: Idle
       framesPerSecond: 8
@@ -80,9 +106,10 @@ MonoBehaviour:
         - {fileID: 21300000, guid: 242103e53b06d1e4bbaa3a03e3006222, type: 3}
         offset: {x: 0, y: 0}
   - id: seapig
-    displayName: Sea Pig
-    description: "A terrifying creature that launches itself at its enemies. These deep-sea sea cucumbers already seemed alien on our home planet, but the sea pigs of The Gorge combine that unsettling appearance with a vicious temper. Could the core be driving it into such a frenzy? Whatever the case, avoid being trampled during extraction."
+    displayName: Crawler
+    description: A terrifying creature that launches itself at its enemies. These deep-sea sea cucumbers already seemed alien on our home planet, but the sea pigs of The Gorge combine that unsettling appearance with a vicious temper. Could the core be driving it into such a frenzy? Whatever the case, avoid being trampled during extraction.
     pictureSize: 1
+    stats: {fileID: 11400000, guid: fd5491ece52c4644b86fdeecfe2c1555, type: 2}
     animations:
     - name: Idle
       framesPerSecond: 8
@@ -108,7 +135,8 @@ MonoBehaviour:
   - id: lionfish
     displayName: Ancient Lionfish
     description: "A majestic and wrathful adversary that awaited me at Kurseon\u2019s deepest, darkest depths. Each time I recall my encounter with it, I realize even more just how lucky I am to be alive. The lionfish was able to channel many powerful abilities, including one that resembled lightning. The core extracted from it is unmatched in both size and luster.\n\nDue to the damage my submarine sustained during combat, I was unable to inspect the lionfish\u2019s corpse for long before I had to surface, but I still made some important observations. Chiefly among them was the excellent condition of the tissue and bone which had surrounded its core. Every other creature seemed sickly, somewhat corrupted by their respective cores\u2019 influence, but the lionfish had complete control. I wonder if it was the source of these cores, or one of an unknown amount of lifeforms that has become able to wield such power effectively."
-    pictureSize: 1
+    pictureSize: 1.35
+    stats: {fileID: 11400000, guid: 36f8297277a3e60409191c5af1eb3137, type: 2}
     animations:
     - name: Idle
       framesPerSecond: 5

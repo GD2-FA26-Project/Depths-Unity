@@ -27,8 +27,8 @@ namespace Depths.UI
     ///                   and why not, comes from the UpgradeTree (GetBlockReason), never from this screen.
     ///   - Creature log page (CREATURE LOG): one big card per creature of the CreatureLog asset on the left, the
     ///                   picked one on the right: its animation in a small window (its pictures flipped in the UI, no
-    ///                   camera), a paper arrow beside it to its next animation (e.g. the Sea Pig's attack), and its
-    ///                   journal notes. A creature whose core was never extracted (not unlocked in the Profile) is
+    ///                   camera), a small paper arrow inside it to its next animation (e.g. the Crawler's attack), its
+    ///                   stats beside it (read from its EnemyData), and its journal notes. A creature whose core was never extracted (not unlocked in the Profile) is
     ///                   listed as ??? with a black shape, and its page shows only that shape under a lock.
     ///                   Its code is in BaseScreen.CreatureLog.cs (the same class, in a second file).
     ///   - Loadout view: the camera glides to the sub. Two blocks show the weapons of both slots (stun and
@@ -119,6 +119,7 @@ namespace Depths.UI
         private const string SceneryBackButtonName = "scenery-back-button";   // scenery view: "To the Sub", to the shore view
         private const string UpgradesButtonName = "upgrades-button";
         private const string CreatureLogButtonName = "creature-log-button";
+        private const string CreatureLogNewStampName = "creature-log-new-stamp";   // NEW on the button
         private const string GoDivingButtonName = "go-diving-button";
         private const string StartDivingButtonName = "start-diving-button";
         private const string BackButtonName = "back-button";              // loadout view: back to the shore view
@@ -158,6 +159,7 @@ namespace Depths.UI
         private const string CreatureNameName = "creature-name";
         private const string CreatureDescriptionScrollName = "creature-description-scroll";
         private const string CreatureDescriptionName = "creature-description";
+        private const string CreatureStatsRowsName = "creature-stats-rows";
 
         // Class names in Base.uss, for the parts this script makes or finds by class instead of by name.
         private const string WeaponPictureClass = "weapon-picture";
@@ -198,7 +200,12 @@ namespace Depths.UI
         private const string CreatureItemNameClass = "creature-item-name";
         private const string CreaturePartClass = "creature-part";
         private const string CreaturePartHiddenClass = "creature-part--hidden";   // a locked creature's black shape
+        private const string NewStampClass = "new-stamp";             // the rust NEW stamp on a card not looked at yet
         private const string CreatureNameLockedClass = "creature-name--locked";
+        private const string CreatureStatRowClass = "creature-stat-row";
+        private const string CreatureStatLabelClass = "creature-stat-label";
+        private const string CreatureStatValueRowClass = "creature-stat-value-row";
+        private const string CreatureStatValueClass = "creature-stat-value";
 
         // The block reason UpgradeTree.GetBlockReason gives when only the salvage is missing. Such a card still
         // shows its price (in red), not this text.
@@ -249,17 +256,21 @@ namespace Depths.UI
         private VisualElement creatureStage;        // the window: one element per drawn part is made in it
         private VisualElement creatureStageLock;
         private Label creatureAnimationNameLabel;   // "IDLE", under the window
-        private Button creatureNextAnimationButton; // the paper arrow beside the window
+        private Button creatureNextAnimationButton; // the small paper arrow inside the window's right edge
+        private VisualElement creatureStatsRows;    // the Field Notes beside the window: one row per stat
         private Label creatureNumberLabel;
         private Label creatureNameLabel;
         private ScrollView creatureDescriptionScroll;
         private Label creatureDescriptionLabel;
         private List<Button> creatureButtons = new List<Button>();   // one per creature, same index as creatureLog.creatures
+        private List<Label> creatureNewStamps = new List<Label>();   // each card's NEW stamp, same index; null = none
+        private Label creatureLogNewStamp;          // NEW on the CREATURE LOG button
         private int selectedCreature = -1;          // the creature on show; -1 = none yet (the first unlocked one is picked)
         private int creatureAnimationIndex;         // its animation on show: an index into its animations
         private float creatureAnimationStart;       // when that animation started (a Time.unscaledTime value)
         private int creatureFrameShown;             // the picture number on show, counted from the start (not wrapped)
         private List<VisualElement> creatureStageParts = new List<VisualElement>();   // same index as the animation's parts
+        private List<FlyingCreatureShot> creatureShots = new List<FlyingCreatureShot>();   // shots flying in the window now
 
         // One slot button of the loadout: which place on the sub it shows, and the parts that show it.
         private class WeaponSlot

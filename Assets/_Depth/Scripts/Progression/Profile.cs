@@ -7,7 +7,8 @@ namespace Depths.Progression
     /// <summary>
     /// PROFILE: the player's saved progress. It lives in a save file, so it survives the scene reloading
     /// and the game being closed. It holds the banked salvage, the loadout, the owned upgrades (by id),
-    /// the deepest depth ever reached, whether the tutorial is beaten, and which creature log pages are unlocked.
+    /// the deepest depth ever reached, whether the tutorial is beaten, and which creature log pages are unlocked
+    /// (and which of those haven't been looked at yet).
     ///
     /// Upgrades are saved only as ids, the facts "this was bought". What an upgrade costs and does is always
     /// read from the UpgradeTree asset, so retuning an upgrade changes it for old saves too.
@@ -59,6 +60,7 @@ namespace Depths.Progression
             public List<string> seenTutorialSteps = new List<string>(); // ids of the once-ever tutorial cards shown (TutorialGuide)
             public bool storyIntroSeen;                               // the story intro was read to the end (a new journal shows it)
             public List<string> unlockedCreatures = new List<string>(); // creature log ids whose core was extracted, each once
+            public List<string> newCreatures = new List<string>();      // unlocked creature log ids whose page wasn't looked at yet (NEW stamps)
         }
 
         private SaveData data = new SaveData();
@@ -270,6 +272,7 @@ namespace Depths.Progression
 
         /// <summary>
         /// Unlocks a creature's page in the creature log. Unlocking one that is already unlocked changes nothing.
+        /// A page unlocked here is also new (IsCreatureNew) until MarkCreatureSeen.
         /// Doesn't save by itself: call Save() afterwards. GameFlow calls it for every creature extracted in a dive,
         /// when the results of the dive are saved.
         ///
@@ -283,6 +286,34 @@ namespace Depths.Progression
                 return;
             }
             data.unlockedCreatures.Add(creatureId);
+            data.newCreatures.Add(creatureId);
+        }
+
+        /// <summary>
+        /// Whether this creature's page is unlocked but hasn't been looked at yet: the base shows a NEW stamp on it
+        /// and on the CREATURE LOG button.
+        /// Only correct after Load() (GameFlow does that in Awake, so it is ready in every Start).
+        ///
+        /// Example:  stamp.style.display = profile.IsCreatureNew("crab") ? DisplayStyle.Flex : DisplayStyle.None;
+        /// </summary>
+        /// <param name="creatureId">The creature's id from the CreatureLog asset.</param>
+        /// <returns>true from its unlock until its page is looked at.</returns>
+        public bool IsCreatureNew(string creatureId)
+        {
+            return data.newCreatures.Contains(creatureId);
+        }
+
+        /// <summary>
+        /// Remembers that this creature's page has been looked at, so it isn't new anymore (no NEW stamp).
+        /// Doesn't save by itself: call Save() afterwards. GameFlow calls it when the BaseScreen asks
+        /// (GameFlow.MarkCreaturePageSeen).
+        ///
+        /// Example:  profile.MarkCreatureSeen("crab");  profile.Save();
+        /// </summary>
+        /// <param name="creatureId">The creature's id. Nothing happens if it isn't new.</param>
+        public void MarkCreatureSeen(string creatureId)
+        {
+            data.newCreatures.Remove(creatureId);
         }
 
         /// <summary>

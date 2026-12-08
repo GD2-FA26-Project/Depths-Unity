@@ -16,13 +16,14 @@ namespace Depths.UI
     ///
     /// Owns: the menu's motion (the page sways), how deep the sea behind it is while it shows (it asks SeaBackdrop),
     ///       changing what the page says (settings, the "Tear out every page?" check before a new journal) and the
-    ///       leaving animation (the page floats up and the menu fades out while the view moves back to the base).
+    ///       leaving animation (the page floats up off the screen while the view moves back to the base).
     /// Never does: decide phases, delete the save or quit by itself. It only ASKS GameFlow.ContinueFromMainMenu(),
     ///       GameFlow.StartNewJournal() and GameFlow.QuitGame(). It only reads the Profile.
     ///
     /// Visibility rule: shown while GameFlow's phase is MainMenu. When the phase moves on (Continue), it plays its
     /// leaving animation: dark water covers the screen, the view jumps back to the base behind it, then the water
-    /// clears (BACK from the base does the same the other way). Then it hides. After the story intro, the sea
+    /// clears while the page floats up off the screen, at the same pace (BACK from the base does the same the
+    /// other way). Then it hides. After the story intro, the sea
     /// glides quickly from the story's depth to the menu's. If the scene starts without the main menu (a return from a
     /// dive, a new journal, Show Main Menu At Game Start unticked), it stays hidden. When the phase comes back to
     /// MainMenu later (BACK on the base's shore view), the page sinks back in from above, showing its front side
@@ -64,16 +65,18 @@ namespace Depths.UI
         [Tooltip("How far the old text runs down while it washes out, in pixels.")]
         [SerializeField] private float inkRunDistance = 10f;
 
-        [Tooltip("Seconds for the page to float away and the menu to fade out after Continue. " +
-                 "Also the seconds it takes to sink back in after BACK on the base.")]
+        [Tooltip("Seconds for the page to float up off the screen after Continue (and the dark water to clear " +
+                 "at the same pace). Also the seconds it takes to sink back in after BACK on the base.")]
         [Min(0.05f)]
         [SerializeField] private float leaveSeconds = 1.2f;
 
-        [Tooltip("How far up the page floats while leaving (and comes down from when it sinks back in), in pixels.")]
+        [Tooltip("How far above its place the page starts when it sinks back in (after BACK on the base), in " +
+                 "pixels. (Leaving, it always floats up until it is off the screen.)")]
         [SerializeField] private float leaveRise = 900f;
 
         [Tooltip("Seconds the dark water takes to cover the screen before the view jumps between the sea and the " +
-                 "base (Continue, BACK on the base). Then it clears over Leave Seconds.")]
+                 "base (Continue, BACK on the base). Then it clears over Leave Seconds, at the same pace as the " +
+                 "page moves.")]
         [Min(0.05f)]
         [SerializeField] private float coverSeconds = 0.4f;
 
@@ -96,6 +99,10 @@ namespace Depths.UI
 
         // The page's tilt in MainMenu.uss (.page rotate). The sway rocks around it.
         private const float PageTilt = -5f;
+
+        // Leaving: how far above the top of the screen the page's bottom edge ends up, in pixels (room for its tilt
+        // and sway, so no corner stays in view).
+        private const float LeaveClearance = 80f;
 
         private VisualElement screen;
         private VisualElement page;
@@ -198,6 +205,7 @@ namespace Depths.UI
                 leaving = true;
                 arriving = false;
                 leaveStartTime = Time.unscaledTime;
+                screen.style.opacity = 1f;   // The page leaves by floating off the screen, not by fading.
                 // The sea is far from the base: the view jumps there behind the water cover.
                 dipping = sea != null && sea.IsShowing();
                 viewJumped = false;
@@ -329,8 +337,7 @@ namespace Depths.UI
 
             if (leaving)
             {
-                float progress = GetLeaveProgress();
-                y -= progress * progress * leaveRise;   // Slow at first, then faster.
+                y -= GetLeaveAmount() * GetLeaveRise();   // Slow at first, then faster, until it's off the screen.
             }
             else if (arriving)
             {
@@ -396,15 +403,28 @@ namespace Depths.UI
 
         // ---------------------------------------------------------------- Leaving
 
-        // 0 when the leaving starts, 1 when it's done.
-        private float GetLeaveProgress()
+        // How far the page has floated away, 0 to 1: slow at first, then faster (the time's share squared), over
+        // Leave Seconds. 1 = it has left the screen. Through the water cover it starts once the water has covered the
+        // screen (after Cover Seconds); until then it is 0.
+        // The water clears at this same pace (UpdateLeaving), so the page and the view behind it move together.
+        private float GetLeaveAmount()
         {
-            return Mathf.Clamp01((Time.unscaledTime - leaveStartTime) / leaveSeconds);
+            float floatStartTime = dipping ? leaveStartTime + coverSeconds : leaveStartTime;
+            float progress = Mathf.Clamp01((Time.unscaledTime - floatStartTime) / leaveSeconds);
+            return progress * progress;
         }
 
-        // The whole menu fades out while the page floats up (SwayPage); then it hides for good.
-        // Through the water cover (the sea was showing): the water covers the screen, the view jumps to the base
-        // behind it, then the whole menu (the water with it) fades out.
+        // How far up the page floats while leaving, in pixels: from its place to just above the top of the screen
+        // (its bottom edge, plus room for its tilt and sway). So it leaves the screen by floating, without fading.
+        private float GetLeaveRise()
+        {
+            return page.layout.yMax + LeaveClearance;
+        }
+
+        // The page floats up off the screen (SwayPage), at the pace of GetLeaveAmount; then the menu hides for good.
+        // Through the water cover (the sea was showing): first the water covers the screen (Cover Seconds) while the
+        // page waits, and the view jumps to the base behind it. Then the page floats up and the water clears at
+        // the same pace, both over Leave Seconds.
         private void UpdateLeaving()
         {
             if (!leaving)
@@ -412,29 +432,27 @@ namespace Depths.UI
                 return;
             }
 
-            if (dipping)
+            if (dipping && !viewJumped)
             {
-                float elapsed = Time.unscaledTime - dipStartTime;
-                waterCover.style.opacity = Mathf.Clamp01(elapsed / coverSeconds);
-                if (elapsed >= coverSeconds && !viewJumped)
+                float covered = Mathf.Clamp01((Time.unscaledTime - leaveStartTime) / coverSeconds);
+                waterCover.style.opacity = covered;
+                if (covered >= 1f)
                 {
                     viewJumped = true;
                     sea.Hide();
                 }
-                float clearing = Mathf.Clamp01((elapsed - coverSeconds) / leaveSeconds);
-                screen.style.opacity = 1f - clearing;
-                if (clearing >= 1f)
-                {
-                    dipping = false;
-                    Hide();
-                }
                 return;
             }
 
-            float progress = GetLeaveProgress();
-            screen.style.opacity = 1f - progress;
-            if (progress >= 1f)
+            float amount = GetLeaveAmount();
+            if (dipping)
             {
+                waterCover.style.opacity = 1f - amount;
+            }
+
+            if (amount >= 1f)
+            {
+                dipping = false;
                 Hide();
             }
         }

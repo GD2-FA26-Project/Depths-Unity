@@ -631,6 +631,31 @@ namespace Depths.Core
         }
 
         /// <summary>
+        /// Whether this creature's page in the creature log was unlocked before this dive (its core was extracted
+        /// in an earlier one). The Hud uses it to show its "new page" tag only the first time.
+        ///
+        /// Example:  if (!GameFlow.Current.HasCreaturePage("crab")) { /* first crab ever: show the tag */ }
+        /// </summary>
+        /// <param name="creatureId">The creature's id from the CreatureLog asset.</param>
+        /// <returns>true if unlocked before (or without a Profile, so nothing claims to be new).</returns>
+        public bool HasCreaturePage(string creatureId)
+        {
+            return profile == null || profile.HasCreature(creatureId);
+        }
+
+        /// <summary>
+        /// Remembers and saves at once that the player has looked at this creature's page, so its NEW stamp at the
+        /// base goes for good. The BaseScreen calls it when the creature is picked in the creature log.
+        ///
+        /// Example:  GameFlow.Current.MarkCreaturePageSeen("crab");
+        /// </summary>
+        /// <param name="creatureId">The creature's id. Nothing is saved if its page wasn't new.</param>
+        public void MarkCreaturePageSeen(string creatureId)
+        {
+            SaveCreaturePageSeen(creatureId);
+        }
+
+        /// <summary>
         /// Whether the player owns this upgrade (bought in the skill tree). The TutorialGuide uses it to show an
         /// upgrade's cards after it's bought.
         ///
@@ -1189,6 +1214,18 @@ namespace Depths.Core
                 return;
             }
             profile.MarkTutorialStepSeen(stepId);
+            profile.Save();
+        }
+
+        // Called when a creature log page is looked at for the first time (MarkCreaturePageSeen): saved at once, so
+        // its NEW stamp at the base doesn't come back after quitting.
+        private void SaveCreaturePageSeen(string creatureId)
+        {
+            if (profile == null || !profile.IsCreatureNew(creatureId))
+            {
+                return;
+            }
+            profile.MarkCreatureSeen(creatureId);
             profile.Save();
         }
 

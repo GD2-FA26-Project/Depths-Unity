@@ -425,6 +425,67 @@
     display: none;
 }
 
+/* ---------- New creature log page (top right, under the salvage tag) ----------
+   Hud.cs adds .new-page-tag--shown for New Page Seconds the first time a creature's core is extracted: the tag
+   slides in from off the right edge (the translate transition), then slides back out. */
+
+.new-page-tag {
+    position: absolute;
+    top: 140px;
+    right: 24px;
+    flex-direction: row;
+    align-items: center;
+    padding: 10px 22px 12px 12px;
+    rotate: 1deg;
+    translate: 130% 0;
+    transition-property: translate;
+    transition-duration: 0.35s;
+    transition-timing-function: ease-out;
+}
+
+.new-page-tag--shown {
+    translate: 0 0;
+}
+
+/* The creature's small window, like a card's in the creature log (Hud.cs draws the creature in it).
+   CHANGE CHECKLIST: keep it 16:9 (CreatureDrawing.WindowAspect). */
+.new-page-thumb {
+    width: 112px;
+    height: 63px;
+    flex-shrink: 0;
+    margin-right: 12px;
+    overflow: hidden;
+    background-color: rgb(26, 51, 61);
+    border-width: 2px;
+    border-color: rgb(58, 42, 34);
+    border-radius: 2px;
+}
+
+/* (".panel" in front so these win over ".panel Label".) */
+.panel .new-page-number {
+    font-size: 14px;
+    color: rgb(107, 88, 72);
+}
+
+.panel .new-page-name {
+    font-size: 24px;
+}
+
+/* The rust NEW stamp on the tag's top right corner (the base screen has the same one, Base.uss .new-stamp). */
+.panel .new-stamp {
+    position: absolute;
+    top: -14px;
+    right: -12px;
+    padding: 0 8px;
+    border-width: 3px;
+    border-color: rgb(184, 65, 15);
+    border-radius: 3px;
+    background-color: rgba(233, 224, 201, 0.9);
+    color: rgb(184, 65, 15);
+    font-size: 18px;
+    rotate: -9deg;
+}
+
 /* ---------- Fonts ----------
    Every text on the HUD (titles, labels and numbers: salvage, depth, oxygen %, the extraction time) uses the
    typewriter font (Special Elite, Art/Fonts), like the base screen. ".unity-text-element" is the class Unity gives

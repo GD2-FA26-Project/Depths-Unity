@@ -94,6 +94,17 @@
                 <ui:Label name="oxygen-label" text="100%"/>
             </ui:VisualElement>
         </ui:VisualElement>
+        <!-- The new creature log page tag: slides in under the salvage tag the first time a creature's core is
+             extracted, then back out. Hud.cs fills it in (the creature drawn in the small window, its number and
+             name) and slides it in and out (a class in Hud.uss). -->
+        <ui:VisualElement name="new-page-tag" class="panel new-page-tag" picking-mode="Ignore">
+            <ui:VisualElement name="new-page-thumb" class="new-page-thumb" picking-mode="Ignore" />
+            <ui:VisualElement class="new-page-text" picking-mode="Ignore">
+                <ui:Label name="new-page-number" text="No. 3 in the creature log" class="new-page-number" />
+                <ui:Label name="new-page-name" text="Worm" class="new-page-name" />
+            </ui:VisualElement>
+            <ui:Label text="NEW" class="new-stamp" picking-mode="Ignore" />
+        </ui:VisualElement>
         <!-- The cooldown ring around the mouse, while the active slot is reloading. Hud.cs places and draws it. -->
         <ui:VisualElement name="cooldown-ring" picking-mode="Ignore" class="cooldown-ring"/>
     </ui:VisualElement>
