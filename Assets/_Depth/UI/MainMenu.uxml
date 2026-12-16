@@ -3,8 +3,8 @@
          (the real game sea, SeaBackdrop.cs: no background picture here).
          Structure only: how it looks is in MainMenu.uss, the behavior (and the motion) in MainMenu.cs.
          Elements with a "name" are the ones MainMenu.cs looks up; don't rename them without changing MainMenu.cs.
-         The page has three sides, one shown at a time: the front (the contents = the menu), the back (settings),
-         and the "tear out every page?" check before a new journal.
+         The page has four sides, one shown at a time: the front (the contents = the menu), the back (settings),
+         the credits, and the "tear out every page?" check before a new journal.
          Before it, the story pages (StoryScreen.cs): the journal's first entry (shown once in a new journal) and its
          last (the ending). They come first so they draw below the menu: the menu fades in on top when the intro is
          turned. -->
@@ -80,8 +80,12 @@
                         <ui:Label text="III." class="entry-number" />
                         <ui:Label text="Settings" class="entry-name" />
                     </ui:Button>
-                    <ui:Button name="quit-button" class="entry">
+                    <ui:Button name="credits-button" class="entry">
                         <ui:Label text="IV." class="entry-number" />
+                        <ui:Label text="Credits" class="entry-name" />
+                    </ui:Button>
+                    <ui:Button name="quit-button" class="entry">
+                        <ui:Label text="V." class="entry-number" />
                         <ui:Label text="Quit" class="entry-name" />
                     </ui:Button>
                 </ui:VisualElement>
@@ -112,6 +116,38 @@
                 <ui:Button name="settings-back-button" text="Back" class="menu-button" />
             </ui:VisualElement>
 
+            <!-- CREDITS: who made the game. THE NAMES ARE WRITTEN ONLY HERE: MainMenu.cs also copies this list onto
+                 the black opening credits at game start (opening-credits, at the bottom of this file).
+                 Edit freely: one credits-person per line, holding the person's credits-name Label and their
+                 credits-role Label (several roles: separate them with commas). -->
+            <ui:VisualElement name="page-credits" class="page-side">
+                <ui:Label text="THE SURVEY TEAM" class="kicker" />
+                <ui:Label text="Credits" class="side-title" />
+                <ui:VisualElement name="credits-list" class="credits-list">
+                    <ui:VisualElement class="credits-person">
+                        <ui:Label text="Jaden Nhan" class="hand credits-name" />
+                        <ui:Label text="Art" class="credits-role" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="credits-person">
+                        <ui:Label text="Nzoyisaba Clovis" class="hand credits-name" />
+                        <ui:Label text="Programmer" class="credits-role" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="credits-person">
+                        <ui:Label text="Rene Lavergne" class="hand credits-name" />
+                        <ui:Label text="Programmer, Producer" class="credits-role" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="credits-person">
+                        <ui:Label text="Thomas Mazza" class="hand credits-name" />
+                        <ui:Label text="Level Designer" class="credits-role" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="credits-person">
+                        <ui:Label text="Waldron Wang" class="hand credits-name" />
+                        <ui:Label text="Programmer, UI/UX" class="credits-role" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:Button name="credits-back-button" text="Back" class="menu-button" />
+            </ui:VisualElement>
+
             <!-- The check before a new journal: it deletes the save. -->
             <ui:VisualElement name="page-confirm" class="page-side">
                 <ui:Label text="A NEW JOURNAL" class="kicker" />
@@ -123,5 +159,13 @@
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
+    </ui:VisualElement>
+
+    <!-- THE OPENING CREDITS: the team's names on a black screen at game start, before the story intro and the
+         main menu (MainMenu.cs, phase OpeningCredits). Last in this file so it draws on top of everything above.
+         The list starts empty: MainMenu.cs fills it with a copy of credits-list (the credits page, above), so the
+         names are only written once. A click anywhere skips it. -->
+    <ui:VisualElement name="opening-credits" class="main-menu opening-credits">
+        <ui:VisualElement name="opening-credits-list" class="opening-credits-list" />
     </ui:VisualElement>
 </ui:UXML>

@@ -17,6 +17,9 @@ namespace Depths.Core
     /// </summary>
     public enum GamePhase
     {
+        OpeningCredits,   // the opening credits: the team's names on a black screen (MainMenu), before the story intro
+                          // or the main menu. Only once per game start (Show Opening Credits). MainMenu asks
+                          // FinishOpeningCredits() when the names have faded out (or a click skipped them).
         StoryIntro,       // the story intro (a journal page, StoryScreen) before the main menu; the sub waits at the
                           // base. Only in a new journal (the Profile hasn't seen it yet): the first game start, or
                           // after "Start a new journal". FinishStory() goes on to the main menu.
@@ -71,11 +74,12 @@ namespace Depths.Core
     /// GAME FLOW: the one place that decides WHAT HAPPENS WHEN. Start reading here.
     ///
     /// Owns:
-    ///   - the phase ((StoryIntro →) (MainMenu →) AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → scene reload
+    ///   - the phase ((OpeningCredits →) (StoryIntro →) (MainMenu →) AtBase → Launching → Diving → DiveEnding → Results → ReturningToBase → scene reload
     ///     → AtBase) and every move between phases. Beating the boss: Diving → DiveEnding → (fade) Ending → (fade)
     ///     scene reload → MainMenu
     ///   - the popups that open by themselves, once per game start (each has a tick box, to switch it off while
-    ///     developing): the main menu before the base, and the story intro before it in a new journal
+    ///     developing): the main menu before the base, the story intro before it in a new journal, and the
+    ///     opening credits before both
     ///   - who controls the sub: GameFlow at the base, during the launch, while paused and after the dive;
     ///     the player during the dive, except while something holds the sub (HoldSub / ReleaseSub, e.g. a boss intro)
     ///   - when the run starts (full hull and air)
@@ -100,6 +104,8 @@ namespace Depths.Core
     /// (Submarine), HUD values (Hud), how the save file is read or written (Profile).
     ///
     /// How the others relate to it (knowledge only points one way: screens → GameFlow → Submarine, DiveExit):
+    ///   - MainMenu (opening credits): the black credits screen shows during OpeningCredits. When the names have
+    ///                    faded out it asks for FinishOpeningCredits().
     ///   - StoryScreen:   shown during StoryIntro (then the page floats away) and Ending. Its TURN THE PAGE and
     ///                    CLOSE THE JOURNAL buttons ask for FinishStory().
     ///   - MainMenu:      shown during MainMenu (then plays its leaving animation). "Continue the dive" asks for
@@ -107,7 +113,7 @@ namespace Depths.Core
     ///   - BaseScreen:    shown only while AtBase (hidden behind the main menu, its starting view's camera already on: the scenery at game start).
     ///                    Its START DIVING button asks for StartDive(), its upgrade page's BUY for BuyUpgrade(),
     ///                    its shore view's BACK for ReturnToMainMenu().
-    ///   - Hud:           hidden during StoryIntro, MainMenu, AtBase and Ending (shown while paused).
+    ///   - Hud:           hidden during OpeningCredits, StoryIntro, MainMenu, AtBase and Ending (shown while paused).
     ///   - ResultsScreen: shown during Results and ReturningToBase. Its RETURN TO BASE button asks for ReturnToBase().
     ///   - PauseMenu:     its pages show while GetPausePage() is Menu, Tutorial or TutorialCard. RESUME asks for
     ///                    Resume(), TUTORIAL and MAP for OpenPausePage(), END DIVE for EndDiveEarly(), the tutorial
@@ -136,8 +142,10 @@ namespace Depths.Core
     ///   - when the game can be paused:   OpenPausePage().   When the world is frozen:   FreezeWorldWhenNeeded().
     ///   - what Escape and M do:          UpdatePauseKeys(). Which keys they are: the Menu map in DepthsControls.inputactions.
     ///   - where closing a page goes:     ClosePausePage().
-    ///   - the popups that open by themselves:  the story intro and the main menu in Start(). Their tick boxes:
-    ///                                    the "Popups that open by themselves" header. The story's text: MainMenu.uxml.
+    ///   - the popups that open by themselves:  the opening credits, the story intro and the main menu in Start()
+    ///                                    and EnterFirstPage(). Their tick boxes:
+    ///                                    the "Popups that open by themselves" header. The story's text and the credits'
+    ///                                    names: MainMenu.uxml.
     ///   - when progress is saved:        the "Saved progress" section. What is saved: the Profile.
     ///
     /// Setup: exactly ONE per scene that has a sub (there is a GameFlow prefab). A GameObject with a UIDocument
@@ -161,6 +169,10 @@ namespace Depths.Core
         [Tooltip("Show the story intro (a journal page) before the main menu in a new journal: once per save, until " +
                  "it is read. Only with Show Main Menu At Game Start.")]
         [SerializeField] private bool showStoryIntro = true;
+
+        [Tooltip("Show the opening credits (the team's names on a black screen) when the game starts, before the " +
+                 "story intro and the main menu. Once per game start. Only with Show Main Menu At Game Start.")]
+        [SerializeField] private bool showOpeningCredits = true;
 
         [Header("Shared assets (in _Depth/Settings)")]
         [Tooltip("The InputReader asset. GameFlow only reads the menu keys from it " +
@@ -261,12 +273,17 @@ namespace Depths.Core
         // reload after each dive: the main menu opens once per game start, not once per dive.
         private static bool mainMenuShownSinceGameStart;
 
+        // Whether the opening credits have played since the game started. Static, like the one above, so a new
+        // journal (which reloads the scene into the story intro) doesn't play them again.
+        private static bool openingCreditsShownSinceGameStart;
+
         // Static fields also survive between Play sessions in the editor (domain reload is off), so Unity calls this
         // each time Play mode starts (and once when a built game starts) to reset them.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetWhenGameStarts()
         {
             mainMenuShownSinceGameStart = false;
+            openingCreditsShownSinceGameStart = false;
         }
 
         // ---------------------------------------------------------------- Unity events
@@ -336,13 +353,13 @@ namespace Depths.Core
             }
             else if (showMainMenuAtGameStart && !mainMenuShownSinceGameStart)
             {
-                if (showStoryIntro && !profile.StoryIntroSeen)
+                if (showOpeningCredits && !openingCreditsShownSinceGameStart)
                 {
-                    EnterStoryIntro();
+                    EnterOpeningCredits();   // Then FinishOpeningCredits() goes on to EnterFirstPage().
                 }
                 else
                 {
-                    EnterMainMenu();
+                    EnterFirstPage();
                 }
             }
             else
@@ -437,6 +454,21 @@ namespace Depths.Core
                 return;
             }
             EnterBase();
+        }
+
+        /// <summary>
+        /// Asks to end the opening credits and move on to the story intro (in a new journal) or the main menu.
+        /// The MainMenu calls it once the names have faded out. Ignored unless the opening credits are showing.
+        ///
+        /// Example:  GameFlow.Current.FinishOpeningCredits();
+        /// </summary>
+        public void FinishOpeningCredits()
+        {
+            if (phase != GamePhase.OpeningCredits)
+            {
+                return;
+            }
+            EnterFirstPage();
         }
 
         /// <summary>
@@ -872,8 +904,8 @@ namespace Depths.Core
             {
                 UpdateEnding();
             }
-            // StoryIntro, MainMenu, AtBase and Results have nothing to do every frame: they wait for a screen's request
-            // (FinishStory, ContinueFromMainMenu / StartNewJournal / QuitGame, StartDive, ReturnToBase).
+            // OpeningCredits, StoryIntro, MainMenu, AtBase and Results have nothing to do every frame: they wait for a
+            // screen's request (FinishOpeningCredits, FinishStory, ContinueFromMainMenu / StartNewJournal / QuitGame, StartDive, ReturnToBase).
         }
 
         // The sub glides along the launch path (BuildLaunchPath). Once it has reached the landing, the player
@@ -1091,6 +1123,30 @@ namespace Depths.Core
         }
 
         // ---------------------------------------------------------------- Phase changes
+
+        // OpeningCredits: the black credits screen covers the screen; the sub waits, like at the base.
+        // FinishOpeningCredits() goes on to the story intro or the main menu. Entered at game start, once.
+        private void EnterOpeningCredits()
+        {
+            openingCreditsShownSinceGameStart = true;
+            phase = GamePhase.OpeningCredits;
+            sub.SetPlayerControl(false);
+            sub.SetAutoSteering(Vector2.zero);
+        }
+
+        // The first journal page of a game start: the story intro in a new journal (until it is read), else the
+        // main menu.
+        private void EnterFirstPage()
+        {
+            if (showStoryIntro && !profile.StoryIntroSeen)
+            {
+                EnterStoryIntro();
+            }
+            else
+            {
+                EnterMainMenu();
+            }
+        }
 
         // StoryIntro: the story page covers the screen; the sub waits, like at the base. FinishStory() opens the
         // main menu. Entered at game start in a new journal.

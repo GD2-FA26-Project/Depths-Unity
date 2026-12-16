@@ -359,11 +359,11 @@ namespace Depths.UI
                 ChooseStartingView();
             }
 
-            // Visibility rule: the base is only open while the game is at the base. During the story intro and the
-            // main menu (before the base) the menus wait hidden, with the starting view's camera already on behind them.
+            // Visibility rule: the base is only open while the game is at the base. During the opening credits, the
+            // story intro and the main menu (before the base) the menus wait hidden, with the starting view's camera already on behind them.
             // Between the main menu and the base they fade (UpdateFade), behind the main menu's dark water.
             GamePhase phase = GameFlow.Current.GetPhase();
-            if (phase == GamePhase.StoryIntro || phase == GamePhase.MainMenu)
+            if (phase == GamePhase.OpeningCredits || phase == GamePhase.StoryIntro || phase == GamePhase.MainMenu)
             {
                 UpdateFade(false);
             }
@@ -397,7 +397,8 @@ namespace Depths.UI
         private void ChooseStartingView()
         {
             GamePhase phase = GameFlow.Current.GetPhase();
-            bool gameJustStarted = phase == GamePhase.StoryIntro || phase == GamePhase.MainMenu;
+            bool gameJustStarted = phase == GamePhase.OpeningCredits || phase == GamePhase.StoryIntro ||
+                                   phase == GamePhase.MainMenu;
             if (gameJustStarted && sceneryView != null)
             {
                 OpenScenery();

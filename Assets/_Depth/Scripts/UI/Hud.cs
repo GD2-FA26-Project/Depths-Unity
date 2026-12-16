@@ -312,13 +312,13 @@ namespace Depths.UI
 
         // ---------------------------------------------------------------- Each part of the HUD
 
-        // Visibility rule: hidden during the story intro, the main menu, at the base and during the ending; shown from
+        // Visibility rule: hidden during the opening credits, the story intro, the main menu, at the base and during the ending; shown from
         // the launch on.
         private void ShowOnlyDuringDive()
         {
             GamePhase phase = GameFlow.Current.GetPhase();
-            if (phase == GamePhase.StoryIntro || phase == GamePhase.MainMenu || phase == GamePhase.AtBase ||
-                phase == GamePhase.Ending)
+            if (phase == GamePhase.OpeningCredits || phase == GamePhase.StoryIntro || phase == GamePhase.MainMenu ||
+                phase == GamePhase.AtBase || phase == GamePhase.Ending)
             {
                 hud.style.display = DisplayStyle.None;
             }

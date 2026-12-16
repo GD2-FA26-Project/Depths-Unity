@@ -267,6 +267,74 @@
     background-color: rgba(184, 65, 15, 0.1);
 }
 
+/* ---------- The credits page ----------
+   One person per line: the name, then their roles in softer ink. The names take a fixed width so the roles
+   line up in a column. */
+
+.credits-list {
+    flex-grow: 1;
+}
+
+.credits-person {
+    flex-direction: row;
+    align-items: flex-end;
+    margin: 0 0 18px 0;
+}
+
+.credits-name {
+    width: 320px;
+    margin: 0;
+    padding: 0;
+    font-size: 30px;
+    color: rgb(58, 42, 34);
+}
+
+.credits-role {
+    flex-shrink: 1;
+    margin: 0;
+    padding: 0 0 3px 0;
+    font-size: 22px;
+    color: rgb(107, 88, 72);
+    white-space: normal;
+}
+
+/* ---------- The opening credits (black screen at game start) ----------
+   The same lines and labels as the credits page (MainMenu.cs copies them), restyled here: pale text on black,
+   centred on a middle line (names to its left, roles to its right). MainMenu.cs fades the names in and out
+   (.opening-credits-list opacity) and then the black away (.opening-credits opacity), so no transitions on those
+   here. */
+
+.opening-credits {
+    background-color: rgb(0, 0, 0);
+    justify-content: center;
+    align-items: center;
+}
+
+.opening-credits-list {
+    width: 1200px;
+}
+
+.opening-credits .credits-person {
+    align-items: center;
+    margin: 0 0 26px 0;
+}
+
+.opening-credits .credits-name {
+    width: 50%;
+    padding-right: 24px;
+    font-size: 40px;
+    color: rgb(233, 224, 201);
+    -unity-text-align: middle-right;
+}
+
+.opening-credits .credits-role {
+    width: 50%;
+    padding: 0 0 0 24px;
+    font-size: 26px;
+    color: rgb(154, 143, 122);
+    -unity-text-align: middle-left;
+}
+
 /* ---------- Fonts ----------
    All text uses the typewriter font, like the base screen. ".hand" marks handwritten text (the owner line,
    the last entry, the player's notes); it uses the same font until a handwriting font is added, then

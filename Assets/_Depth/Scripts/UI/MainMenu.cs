@@ -10,13 +10,14 @@ namespace Depths.UI
     /// THE MAIN MENU: a page torn from a former researcher's field journal, sinking slowly through the deep sea.
     /// The sea behind it is the real game sea (SeaBackdrop, with its bubbles) at the deepest depth the player has
     /// reached, so the menu looks deeper and darker as the journal goes on (just below the surface in a new one).
-    /// Its contents are the menu: I. Continue the dive, II. Start a new journal, III. Settings, IV. Quit.
+    /// Its contents are the menu: I. Continue the dive, II. Start a new journal, III. Settings, IV. Credits, V. Quit.
     /// The page also shows the researcher's washed-out last entry (story text, in MainMenu.uxml) and the player's
     /// own notes: the deepest depth and the banked salvage, from the Profile.
     ///
     /// Owns: the menu's motion (the page sways), how deep the sea behind it is while it shows (it asks SeaBackdrop),
-    ///       changing what the page says (settings, the "Tear out every page?" check before a new journal) and the
-    ///       leaving animation (the page floats up off the screen while the view moves back to the base).
+    ///       changing what the page says (settings, the credits, the "Tear out every page?" check before a new
+    ///       journal) and the leaving animation (the page floats up off the screen while the view moves back to the
+    ///       base). Also the OPENING CREDITS: the same names on a black screen at game start (see below).
     /// Never does: decide phases, delete the save or quit by itself. It only ASKS GameFlow.ContinueFromMainMenu(),
     ///       GameFlow.StartNewJournal() and GameFlow.QuitGame(). It only reads the Profile.
     ///
@@ -28,6 +29,12 @@ namespace Depths.UI
     /// dive, a new journal, Show Main Menu At Game Start unticked), it stays hidden. When the phase comes back to
     /// MainMenu later (BACK on the base's shore view), the page sinks back in from above, showing its front side
     /// and the player's notes as they are now.
+    ///
+    /// Opening credits: shown while GameFlow's phase is OpeningCredits (once per game start, before the story intro
+    /// or the main menu). The names fade in on black, stay, fade out (a click anywhere skips ahead to the fade out),
+    /// then it ASKS GameFlow.FinishOpeningCredits(). When the phase moves on, the black fades away over the story
+    /// page or the main menu. The names are written once, on the credits page in MainMenu.uxml ("credits-list");
+    /// Start copies them onto the black screen ("opening-credits-list").
     ///
     /// The layout is in _Depth/UI/MainMenu.uxml and its looks in MainMenu.uss. The art is in _Depth/Art/UI
     /// (menu_page, ink_smudge).
@@ -80,6 +87,19 @@ namespace Depths.UI
         [Min(0.05f)]
         [SerializeField] private float coverSeconds = 0.4f;
 
+        [Header("Opening credits (the names on black at game start)")]
+        [Tooltip("Seconds the names take to fade in, and again to fade out.")]
+        [Min(0.05f)]
+        [SerializeField] private float creditsFadeSeconds = 1f;
+
+        [Tooltip("Seconds the names stay fully shown between fading in and out.")]
+        [Min(0f)]
+        [SerializeField] private float creditsHoldSeconds = 4f;
+
+        [Tooltip("Seconds the black takes to fade away once the names are gone, showing the story page or the menu.")]
+        [Min(0.05f)]
+        [SerializeField] private float creditsBlackFadeSeconds = 1f;
+
         // Element names in MainMenu.uxml. If you rename an element there, change it here too.
         private const string ScreenName = "main-menu";
         private const string PageName = "page";
@@ -87,11 +107,17 @@ namespace Depths.UI
         private const string FrontName = "page-front";
         private const string BackName = "page-back";
         private const string ConfirmName = "page-confirm";
+        private const string CreditsName = "page-credits";
+        private const string CreditsListName = "credits-list";
+        private const string OpeningCreditsName = "opening-credits";
+        private const string OpeningCreditsListName = "opening-credits-list";
         private const string DeepestLabelName = "deepest-label";
         private const string BankedLabelName = "banked-label";
         private const string ContinueButtonName = "continue-button";
         private const string NewJournalButtonName = "new-journal-button";
         private const string SettingsButtonName = "settings-button";
+        private const string CreditsButtonName = "credits-button";
+        private const string CreditsBackButtonName = "credits-back-button";
         private const string QuitButtonName = "quit-button";
         private const string SettingsBackButtonName = "settings-back-button";
         private const string ConfirmNewButtonName = "confirm-new-button";
@@ -110,6 +136,7 @@ namespace Depths.UI
         private VisualElement front;
         private VisualElement back;
         private VisualElement confirm;
+        private VisualElement credits;
         private SeaBackdrop sea;
 
         private bool hasShown;            // the menu was open this scene (so it leaves with an animation)
@@ -122,12 +149,19 @@ namespace Depths.UI
         private bool arriving;            // sinking back in from above after BACK on the base (Reopen)
         private float arriveStartTime;    // a Time.unscaledTime value
 
-        private VisualElement shownSide;  // the side the page shows now (front, back or confirm)
+        private VisualElement shownSide;  // the side the page shows now (front, back, credits or confirm)
         private bool washing;             // changing what the page says (StartWash)
         private VisualElement washFrom;   // the side washing out
         private VisualElement washTo;     // the side soaking in
         private bool washSwapped;         // the old side is gone, the new one is showing (the second half)
         private float washStartTime;      // a Time.unscaledTime value
+
+        private VisualElement openingCredits;      // the black screen
+        private VisualElement openingCreditsList;  // the names on it (faded in and out on their own)
+        private bool openingShowing;               // the black screen is up (from the OpeningCredits phase until it has faded away)
+        private float openingStartTime;            // a Time.unscaledTime value: when the names started fading in
+        private bool openingAsked;                 // FinishOpeningCredits() was asked for
+        private float openingBlackFadeStartTime;   // a Time.unscaledTime value: when the black started fading away
 
         // ---------------------------------------------------------------- Unity events
 
@@ -151,13 +185,16 @@ namespace Depths.UI
             front = root.Q<VisualElement>(FrontName);
             back = root.Q<VisualElement>(BackName);
             confirm = root.Q<VisualElement>(ConfirmName);
+            credits = root.Q<VisualElement>(CreditsName);
 
             // A click can't be polled, so each button gets the method to run when it is clicked.
             root.Q<Button>(ContinueButtonName).clicked += Continue;
             root.Q<Button>(NewJournalButtonName).clicked += AskNewJournal;
             root.Q<Button>(SettingsButtonName).clicked += OpenSettings;
+            root.Q<Button>(CreditsButtonName).clicked += OpenCredits;
             root.Q<Button>(QuitButtonName).clicked += Quit;
             root.Q<Button>(SettingsBackButtonName).clicked += BackToFront;
+            root.Q<Button>(CreditsBackButtonName).clicked += BackToFront;
             root.Q<Button>(ConfirmNewButtonName).clicked += ConfirmNewJournal;
             root.Q<Button>(CancelNewButtonName).clicked += BackToFront;
 
@@ -170,6 +207,14 @@ namespace Depths.UI
             ShowNotes(root);
             ShowSide(front);
 
+            // The opening credits: the names from the credits page, copied onto the black screen. Hidden until
+            // Update sees the OpeningCredits phase.
+            openingCredits = root.Q<VisualElement>(OpeningCreditsName);
+            openingCreditsList = root.Q<VisualElement>(OpeningCreditsListName);
+            CopyCredits(root.Q<VisualElement>(CreditsListName), openingCreditsList);
+            openingCredits.RegisterCallback<PointerDownEvent>(SkipOpeningCredits);
+            openingCredits.style.display = DisplayStyle.None;
+
             // Hidden until Update sees the phase (GameFlow decides it in its Start, which may run after this one).
             screen.style.display = DisplayStyle.None;
         }
@@ -177,6 +222,8 @@ namespace Depths.UI
         // Real time (unscaledTime), so the motion never depends on whether the world is frozen.
         private void Update()
         {
+            UpdateOpeningCredits();   // On its own: it doesn't depend on the menu's state below.
+
             // Visibility rule: open during MainMenu; when the phase moves on, leave with an animation.
             if (GameFlow.Current.GetPhase() == GamePhase.MainMenu)
             {
@@ -254,12 +301,14 @@ namespace Depths.UI
             bankedLabel.text = "banked: " + profile.BankedSalvage.ToString("N0", CultureInfo.InvariantCulture);
         }
 
-        // Shows one side of the page (front, back or confirm) at once and hides the other two.
+        // Shows one side of the page (front, back, credits or confirm) at once and hides the others.
+        // A new side? Add it here, or it shows on top of the others.
         private void ShowSide(VisualElement side)
         {
             shownSide = side;
             front.style.display = side == front ? DisplayStyle.Flex : DisplayStyle.None;
             back.style.display = side == back ? DisplayStyle.Flex : DisplayStyle.None;
+            credits.style.display = side == credits ? DisplayStyle.Flex : DisplayStyle.None;
             confirm.style.display = side == confirm ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
@@ -307,6 +356,15 @@ namespace Depths.UI
             StartWash(back);
         }
 
+        private void OpenCredits()
+        {
+            if (IsBusy())
+            {
+                return;
+            }
+            StartWash(credits);
+        }
+
         private void BackToFront()
         {
             if (IsBusy())
@@ -351,7 +409,7 @@ namespace Depths.UI
 
         // ---------------------------------------------------------------- Changing what the page says
 
-        // Changes what the page says (to settings, to the new-journal check, and back), like ink in water:
+        // Changes what the page says (to settings, to the credits, to the new-journal check, and back), like ink in water:
         // the old text runs down and washes out, then the new text soaks in. The page itself doesn't move.
         private void StartWash(VisualElement side)
         {
@@ -399,6 +457,115 @@ namespace Depths.UI
                 washTo.style.opacity = 1f;
                 washTo.style.translate = new Translate(0f, 0f);
             }
+        }
+
+        // ---------------------------------------------------------------- Opening credits (black screen)
+
+        // Copies the credits page's list (each person's line and its labels, with their USS classes) into the black screen's list,
+        // so the names are written only once, in MainMenu.uxml. MainMenu.uss restyles the copy for the black screen.
+        private void CopyCredits(VisualElement from, VisualElement to)
+        {
+            foreach (VisualElement child in from.Children())
+            {
+                VisualElement copy;
+                Label label = child as Label;
+                if (label != null)
+                {
+                    copy = new Label(label.text);
+                }
+                else
+                {
+                    copy = new VisualElement();
+                }
+                foreach (string className in child.GetClasses())
+                {
+                    copy.AddToClassList(className);
+                }
+                to.Add(copy);
+                CopyCredits(child, copy);   // a line's labels
+            }
+        }
+
+        // During OpeningCredits: the names fade in, stay, fade out, then GameFlow is asked to move on.
+        // After it (the phase moved on): the black fades away over the story page or the menu, then hides for good.
+        private void UpdateOpeningCredits()
+        {
+            bool isCreditsPhase = GameFlow.Current.GetPhase() == GamePhase.OpeningCredits;
+            if (!openingShowing)
+            {
+                if (!isCreditsPhase)
+                {
+                    return;   // Not this game start, or already done.
+                }
+                openingShowing = true;
+                openingAsked = false;
+                openingStartTime = Time.unscaledTime;
+                openingBlackFadeStartTime = -1f;
+                openingCredits.style.opacity = 1f;
+                openingCreditsList.style.opacity = 0f;
+                openingCreditsList.style.display = DisplayStyle.Flex;
+                openingCredits.pickingMode = PickingMode.Position;
+                openingCredits.style.display = DisplayStyle.Flex;
+            }
+
+            if (isCreditsPhase)
+            {
+                float elapsed = Time.unscaledTime - openingStartTime;
+                openingCreditsList.style.opacity = GetCreditsNamesOpacity(elapsed);
+                if (!openingAsked && elapsed >= creditsFadeSeconds * 2f + creditsHoldSeconds)
+                {
+                    openingAsked = true;
+                    GameFlow.Current.FinishOpeningCredits();   // Next frame the phase has moved on.
+                }
+                return;
+            }
+
+            if (openingBlackFadeStartTime < 0f)
+            {
+                // The names are gone; the fading black lets clicks through to the page below it.
+                openingBlackFadeStartTime = Time.unscaledTime;
+                openingCreditsList.style.display = DisplayStyle.None;
+                openingCredits.pickingMode = PickingMode.Ignore;
+            }
+            float cleared = Mathf.Clamp01((Time.unscaledTime - openingBlackFadeStartTime) / creditsBlackFadeSeconds);
+            openingCredits.style.opacity = 1f - cleared;
+            if (cleared >= 1f)
+            {
+                openingShowing = false;
+                openingCredits.style.display = DisplayStyle.None;
+            }
+        }
+
+        // How visible the names are this many seconds after they started: fading in, fully shown, fading out.
+        private float GetCreditsNamesOpacity(float elapsed)
+        {
+            if (elapsed < creditsFadeSeconds)
+            {
+                return elapsed / creditsFadeSeconds;
+            }
+            if (elapsed < creditsFadeSeconds + creditsHoldSeconds)
+            {
+                return 1f;
+            }
+            return Mathf.Clamp01(1f - (elapsed - creditsFadeSeconds - creditsHoldSeconds) / creditsFadeSeconds);
+        }
+
+        // A click anywhere on the black screen: the names start fading out now, from how visible they are (no jump).
+        // Ignored once they are already fading out.
+        private void SkipOpeningCredits(PointerDownEvent click)
+        {
+            if (GameFlow.Current.GetPhase() != GamePhase.OpeningCredits)
+            {
+                return;
+            }
+            float elapsed = Time.unscaledTime - openingStartTime;
+            if (elapsed >= creditsFadeSeconds + creditsHoldSeconds)
+            {
+                return;
+            }
+            float opacity = GetCreditsNamesOpacity(elapsed);
+            float skippedTo = creditsFadeSeconds + creditsHoldSeconds + (1f - opacity) * creditsFadeSeconds;
+            openingStartTime = Time.unscaledTime - skippedTo;
         }
 
         // ---------------------------------------------------------------- Leaving
